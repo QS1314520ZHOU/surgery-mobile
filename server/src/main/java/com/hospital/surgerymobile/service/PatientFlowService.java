@@ -116,6 +116,13 @@ public class PatientFlowService {
         out.put("publishedBy", publication == null ? null : publication.getString("publishedBy"));
         out.put("publishedAt", publication == null ? null : publication.getString("publishedAt"));
         out.put("publishedVersion", publication == null ? null : publication.getInteger("version"));
+        String publishedAckAt = publication == null ? null
+                : publishedAckAt(binding.getString("visitID"),
+                        String.valueOf(timeline.get("operId")),
+                        publication.getInteger("version"));
+        out.put("publishedAckAt", publishedAckAt);
+        out.put("publishedAckStatus", publication == null ? null
+                : publishedAckAt == null ? "pending" : "acknowledged");
         return out;
     }
 
@@ -147,17 +154,69 @@ public class PatientFlowService {
             throw new SecurityException("无权确认该手术的准备事项");
         }
         String canonicalOperId = ProgressService.idToString(op.get("_id"));
+        // S06 按发布版本记录确认：前端可传 publishedVersion/publicationVersion；
+        // 未传则默认确认当前最新发布版本（无发布时为 null，仅记通用清单确认）。
+        Integer publicationVersion = parsePublicationVersion(body);
+        Document latest = latestPrepPublication(canonicalOperId);
+        if (publicationVersion == null && latest != null) {
+            publicationVersion = latest.getInteger("version");
+        }
+        if (publicationVersion != null
+                && (latest == null || !publicationVersion.equals(latest.getInteger("version")))) {
+            // 确认的不是当前版本：须确有该历史版本才记录，避免伪造版本。
+            Document target = app.findOne(new Query(Criteria.where("operId")
+                            .is(canonicalOperId)
+                            .and("version").is(publicationVersion)),
+                    Document.class, "prep_publications");
+            if (target == null) {
+                throw new IllegalArgumentException("准备事项发布版本不存在，请刷新后重新确认");
+            }
+        }
         Document filter = new Document("visitID", binding.getString("visitID"))
                 .append("operId", canonicalOperId)
                 .append("contentVersion", version);
+        if (publicationVersion != null) {
+            filter.append("publicationVersion", publicationVersion);
+        }
         app.getCollection("prep_acknowledgements").updateOne(filter,
                 new Document("$setOnInsert", new Document(filter)
                         .append("ackedAt", Instant.now().toString())),
                 new UpdateOptions().upsert(true));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
-        out.put("acknowledgedAt", acknowledgedAt(binding.getString("visitID"), canonicalOperId));
+        out.put("publishedVersion", publicationVersion);
+        out.put("acknowledgedAt", publicationVersion == null
+                ? acknowledgedAt(binding.getString("visitID"), canonicalOperId)
+                : publishedAckAt(binding.getString("visitID"), canonicalOperId,
+                        publicationVersion));
         return out;
+    }
+
+    static Integer parsePublicationVersion(Map<String, Object> body) {
+        if (body == null) return null;
+        Object raw = body.get("publishedVersion") != null
+                ? body.get("publishedVersion") : body.get("publicationVersion");
+        if (raw == null || (raw instanceof String && ((String) raw).isBlank())) {
+            return null;
+        }
+        try {
+            int v = raw instanceof Number
+                    ? ((Number) raw).intValue()
+                    : Integer.parseInt(String.valueOf(raw).trim());
+            if (v <= 0) throw new NumberFormatException();
+            return v;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("publishedVersion 不合法");
+        }
+    }
+
+    private String publishedAckAt(String visitID, String operId, Integer version) {
+        if (version == null) return null;
+        Document ack = app.findOne(new Query(Criteria.where("visitID").is(visitID)
+                        .and("operId").is(operId)
+                        .and("publicationVersion").is(version)),
+                Document.class, "prep_acknowledgements");
+        return ack == null ? null : ack.getString("ackedAt");
     }
 
     private String acknowledgedAt(String visitID, String operId) {

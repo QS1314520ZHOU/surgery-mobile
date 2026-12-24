@@ -7,6 +7,34 @@
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="loadStats">重试</button></view>
   <block wx:else>
     <view class="card">
+      <view class="h2">自然语言统计</view>
+      <view class="muted small" style="margin-bottom:14rpx">按固定指标查询，如「近7天取消率」「近30天科室手术量」；不生成任意数据库查询。</view>
+      <view class="field">
+        <input class="input" placeholder="输入统计问题" value="{{statsQuestion}}"
+          bindinput="onStatsQuestion" confirm-type="search" bindconfirm="queryStats" />
+      </view>
+      <button class="btn mint" loading="{{statsQuerying}}" bindtap="queryStats">查询</button>
+      <view wx:if="{{statsQueryError}}" class="muted" style="margin-top:14rpx">{{statsQueryError}}</view>
+      <block wx:if="{{statsAnswer}}">
+        <block wx:if="{{statsAnswer.recognized}}">
+          <view class="muted small" style="margin-top:16rpx">查询条件：{{statsAnswer.conditionText}}</view>
+          <view wx:for="{{statsAnswer.lines}}" wx:key="index" class="kv">
+            <text class="k">{{item}}</text></view>
+          <view wx:if="{{statsAnswer.metaText}}" class="muted small">{{statsAnswer.metaText}}</view>
+          <view wx:if="{{statsAnswer.cancelReasonNote}}" class="muted small">{{statsAnswer.cancelReasonNote}}</view>
+          <view wx:if="{{statsAnswer.note}}" class="muted small">{{statsAnswer.note}}</view>
+        </block>
+        <block wx:else>
+          <view class="notice" style="margin-top:16rpx">{{statsAnswer.message}}</view>
+          <view class="muted small">可选指标（点击查询）：</view>
+          <view class="chips" style="margin-top:10rpx">
+            <view wx:for="{{statsAnswer.options}}" wx:key="metricKey" class="chip"
+              data-q="{{item.example}}" bindtap="askStatsExample">{{item.label}}</view>
+          </view>
+        </block>
+      </block>
+    </view>
+    <view class="card">
       <view class="h2">质控指标</view>
       <view wx:if="{{metaText}}" class="muted small" style="margin-bottom:14rpx">数据来源：{{metaText}}</view>
       <view wx:if="{{definitionText}}" class="muted small" style="margin-bottom:14rpx">适用范围与口径：{{definitionText}}</view>
@@ -30,7 +58,15 @@
       <view wx:for="{{roomUtilization}}" wx:key="room" class="kv">
         <text class="k">{{item.room}} · {{item.count}} 台</text>
         <text class="v">{{item.avgTurnoverMinutes == null ? '样本不足' : '均值 ' + item.avgTurnoverMinutes + ' 分钟 · 中位 ' + item.medianTurnoverMinutes + ' 分钟（' + item.turnoverSamples + ' 样本）'}}</text></view>
-      <view class="muted small" style="margin-top:12rpx">计划时间差推算，非实际占用时长；人员维度工作量后端暂无接口，待后端提供后展示，不推算利用率。</view>
+      <view class="muted small" style="margin-top:12rpx">计划时间差推算，非实际占用时长。{{workloadNote}}</view>
+    </view>
+    <view class="card">
+      <view class="h2">工作量（人员维度 · 应用内操作量）</view>
+      <view wx:if="{{!byPerson.length}}" class="muted">该周期暂无可归属到人的应用内操作记录。</view>
+      <view wx:for="{{byPerson}}" wx:key="staffName" class="kv">
+        <text class="k">{{item.staffName}} · 共 {{item.total || 0}}</text>
+        <text class="v">访视分配 {{item.visitAssigned || 0}} · 访视完成 {{item.visitCompleted || 0}} · 待办认领 {{item.taskClaimed || 0}} · 待办处理 {{item.taskProcessed || 0}} · 核查 {{item.checkConfirmed || 0}} · 交接确认 {{item.handoverConfirmed || 0}} · 咨询回复 {{item.consultReplied || 0}} · 准备发布 {{item.prepPublished || 0}}</text></view>
+      <view wx:if="{{byPersonNote}}" class="muted small" style="margin-top:12rpx">{{byPersonNote}}</view>
     </view>
     <view wx:if="{{deptVolume.length}}" class="card">
       <view class="h2">工作量（科室维度）</view>

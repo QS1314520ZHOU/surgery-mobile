@@ -9,7 +9,7 @@ import {
   SummaryDraftSource,
   CompletenessData,
   PreopQuestionnaire,
-  PrepPublishData,
+  PrepPublishData, PrepPublishVersion,
   PrepPublishItem,
   QuestionnaireAnswer,
   TimelineNode,
@@ -251,6 +251,10 @@ export class PatientDetailPage implements OnInit {
     });
   }
 
+  prepItemsText(v: PrepPublishVersion): string {
+    return (v.items || []).map((i) => i.title).filter(Boolean).join('、');
+  }
+
   loadPrepPublish(): void {
     this.prepLoading = true;
     this.prepError = '';
@@ -299,6 +303,7 @@ export class PatientDetailPage implements OnInit {
         if (res.code === 0) {
           this.prepPublished = { ...(res.data || {}), items: res.data?.items?.length ? res.data.items : items };
           this.prepFeedback = '准备事项已发布，等待患者阅读确认。';
+          this.loadPrepPublish();
         } else {
           this.prepError = res.message || '发布失败，编辑内容已保留，请重试';
         }

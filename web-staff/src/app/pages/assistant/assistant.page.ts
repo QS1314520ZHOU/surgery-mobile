@@ -3,7 +3,7 @@ import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ApiService, KnowledgeEntry, KnowledgeItem } from '../../core/api.service';
+import { ApiService, KnowledgeEntry, KnowledgeItem, StatsQueryData, WorkSummaryData } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 
 @Component({
@@ -98,8 +98,92 @@ export class AssistantPage implements OnInit {
   newEntry = { title: '', body: '', stage: 'preop', source: '' };
   private entriesSeq = 0;
 
+  // A03 今日工作汇总 / A04 自然语言统计（模板与固定指标映射）
+  workSummary: WorkSummaryData | null = null;
+  summaryLoading = true;
+  summaryError = '';
+  statsQuestion = '';
+  statsQuerying = false;
+  statsAnswer: StatsQueryData | null = null;
+  statsQueryError = '';
+
   ngOnInit(): void {
     this.loadEntries();
+    this.loadWorkSummary();
+  }
+
+  loadWorkSummary(): void {
+    this.summaryLoading = true;
+    this.summaryError = '';
+    this.api.workSummary().subscribe({
+      next: (res) => {
+        this.summaryLoading = false;
+        if (res.code === 0) this.workSummary = res.data;
+        else this.summaryError = res.message || '工作汇总加载失败';
+      },
+      error: (err) => {
+        this.summaryLoading = false;
+        this.summaryError = err?.error?.message || '工作汇总加载失败，请重试';
+      },
+    });
+  }
+
+  summaryLink(entry: string): string {
+    return { tasks: '/notifications', consult: '/consult-messages',
+      visits: '/visits', handover: '/handover' }[entry] || '/notifications';
+  }
+
+  queryStats(example?: string): void {
+    const q = (example ?? this.statsQuestion).trim();
+    if (!q || this.statsQuerying) return;
+    this.statsQuestion = q;
+    this.statsQuerying = true;
+    this.statsQueryError = '';
+    this.statsAnswer = null;
+    this.api.statsQuery(q).subscribe({
+      next: (res) => {
+        this.statsQuerying = false;
+        if (res.code === 0) this.statsAnswer = res.data;
+        else this.statsQueryError = res.message || '查询失败，请重试';
+      },
+      error: (err) => {
+        this.statsQuerying = false;
+        this.statsQueryError = err?.error?.message || '查询失败，请检查网络后重试';
+      },
+    });
+  }
+
+  statsConditionText(a: StatsQueryData): string {
+    const c = a.conditions || {};
+    return `指标 ${a.matchedKeyword || c.metricKey || ''} · 近${c.days ?? a.days ?? ''}天 · 科室 ${c.dept || '全部'}` +
+      (a.deptMatched === false ? '（未匹配到该科室）' : '');
+  }
+
+  statsResultLines(a: StatsQueryData): string[] {
+    const r = a.result;
+    const rate = (v: unknown) => typeof v === 'number'
+      ? `${(v <= 1 ? v * 100 : v).toFixed(1)}%` : '—';
+    if (Array.isArray(r)) {
+      if (!r.length) return ['该条件下暂无数据'];
+      return r.map((row) => {
+        const o = row as Record<string, unknown>;
+        if (o['dept'] != null) return `${o['dept']}：${o['count'] ?? 0} 台`;
+        if (o['reason'] != null) return `${o['reason']}：${o['count'] ?? 0} 台 · ${rate(o['rate'])}`;
+        if (o['room'] != null) return `${o['room']}：${o['count'] ?? 0} 台` +
+          (o['avgTurnoverMinutes'] == null ? '，周转样本不足'
+            : `，平均周转 ${o['avgTurnoverMinutes']} 分钟`);
+        return JSON.stringify(row);
+      });
+    }
+    if (r && typeof r === 'object') {
+      const o = r as Record<string, unknown>;
+      const lines: string[] = [];
+      if (o['label']) lines.push(`${o['label']}：${rate(o['rate'])}` +
+        (o['denominator'] != null ? `（${o['numerator'] ?? 0}/${o['denominator']}）` : ''));
+      if (o['definition']) lines.push(`口径：${o['definition']}`);
+      return lines.length ? lines : [JSON.stringify(r)];
+    }
+    return [r == null ? '暂无结果' : String(r)];
   }
 
   loadEntries(): void {

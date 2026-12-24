@@ -73,6 +73,15 @@ public class RealtimeEventService {
                     d.getString("repliedAt"), d.getString("operId"), d.getString("id")));
         }
 
+        for (Document d : find("consult_messages", Criteria.where("visitID").is(visitID)
+                .and("transferStatus").is("transferred")
+                .and("transferredAt").gt(sinceIso))) {
+            if (d.getString("transferredAt") == null) continue;
+            events.add(event("consult_transfer", "咨询留言已转人工处理",
+                    d.getString("transferredAt"), d.getString("operId"),
+                    d.getString("id")));
+        }
+
         List<String> operIds = patientOperIds(visitID);
         if (!operIds.isEmpty()) {
             for (Document d : find("prep_publications",
@@ -141,6 +150,23 @@ public class RealtimeEventService {
             events.add(event("consult",
                     pending ? "新的咨询留言待回复" : "新的咨询留言",
                     d.getString("createdAt"), d.getString("operId"),
+                    d.getString("id")));
+        }
+
+        for (Document d : find("consult_messages",
+                Criteria.where("transferStatus").is("transferred")
+                        .and("transferredAt").gt(sinceIso))) {
+            if (d.getString("transferredAt") == null) continue;
+            events.add(event("consult", "咨询留言已转人工，待人工处理",
+                    d.getString("transferredAt"), d.getString("operId"),
+                    d.getString("id")));
+        }
+        for (Document d : find("consult_messages",
+                Criteria.where("transferStatus").is("resolved")
+                        .and("transferResolvedAt").gt(sinceIso))) {
+            if (d.getString("transferResolvedAt") == null) continue;
+            events.add(event("consult", "咨询留言转人工已办结",
+                    d.getString("transferResolvedAt"), d.getString("operId"),
                     d.getString("id")));
         }
 

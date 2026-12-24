@@ -346,6 +346,11 @@ public class StaffService {
         out.put("type", type);
         out.put("operId", operId);
         out.put("found", doc != null);
+        out.put("source", "ORDB." + coll + "（原系统只读）");
+        Map<String, Object> times = StaffWorkbenchService.documentTimes(doc);
+        out.put("updatedAt", times.get("updatedAt"));
+        out.put("updatedAtField", times.get("updatedAtField"));
+        out.put("createdAt", times.get("createdAt"));
         out.put("data", doc);
         return out;
     }
@@ -450,7 +455,7 @@ public class StaffService {
                 });
         out.put("deptVolume", deptVolume);
         out.put("roomUtilization", roomUtilization(periodOps));
-        out.put("workload", workload(periodOps, deptCounts));
+        out.put("workload", workload(periodOps, deptCounts, personWorkload(from, to)));
         out.put("trend", dailyTrend(periodOps,
                 distinctOperIdSet("mazuiDan", operIds, true), fromDate, days));
 
@@ -682,12 +687,18 @@ public class StaffService {
 
 
     /**
-     * S11 工作量与效率：按科室（全量）/手术间台次；人员维度无可靠归属数据不推算；
+     * S11 工作量与效率：按科室（全量）/手术间台次；人员维度为自有库应用内操作量；
      * 占用时长仅取 status.inRoomTime/outRoomTime 成对且合理的样本，
      * 样本不足 2 时不展示均值/中位数。利用率需院方开放时段，不推算。
      */
     static Map<String, Object> workload(List<Document> periodOps,
                                         Map<String, Long> deptCounts) {
+        return workload(periodOps, deptCounts, List.of());
+    }
+
+    static Map<String, Object> workload(List<Document> periodOps,
+                                        Map<String, Long> deptCounts,
+                                        List<Map<String, Object>> personRows) {
         List<Map<String, Object>> byDept = new ArrayList<>();
         deptCounts.entrySet().stream()
                 .sorted(Map.Entry.<String, Long>comparingByValue(Comparator.reverseOrder()))
@@ -732,8 +743,13 @@ public class StaffService {
         occ.put("definition", "占用时长仅统计进出室时间成对记录且时长在 24 小时内的台次；"
                 + "已取消不计，缺失/异常时间计入 excluded；样本不足 2 不展示");
         Map<String, Object> person = new LinkedHashMap<>();
-        person.put("available", false);
-        person.put("note", "人员工作量无可靠归属字段（主刀/麻醉人员口径待院方确认），不推算");
+        person.put("available", personRows != null && !personRows.isEmpty());
+        person.put("list", personRows == null ? List.of() : personRows);
+        person.put("note", personRows == null || personRows.isEmpty()
+                ? "统计周期内自有库无可归属到人的应用内操作记录，人员工作量为空，不推算手术归属"
+                : "人员维度为应用内操作量（访视分配/完成、待办处理、核查确认、交接确认、"
+                        + "咨询回复、准备发布），非临床工作量，不推算手术归属；"
+                        + "部分记录仅有姓名，同名人员可能合并");
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("byDept", byDept);
         out.put("byRoom", byRoom);
@@ -742,6 +758,119 @@ public class StaffService {
         out.put("utilizationNote", "手术间利用率需院方提供开放时段，资料不足不展示推算值；"
                 + "周转间隔见 roomUtilization（计划口径）");
         return out;
+    }
+
+    /** 周期内自有库可归属记录的人员操作量（应用内口径，非临床工作量）。 */
+    private List<Map<String, Object>> personWorkload(Instant from, Instant to) {
+        return aggregatePersonWorkload(
+                app.find(new Query().limit(10000), Document.class, "staff_visit_records"),
+                app.find(new Query().limit(10000), Document.class, "staff_task_processes"),
+                app.find(new Query().limit(10000), Document.class, "preop_checks"),
+                app.find(new Query().limit(10000), Document.class, "staff_handovers"),
+                app.find(new Query().limit(10000), Document.class, "consult_messages"),
+                app.find(new Query().limit(10000), Document.class, "prep_publications"),
+                from, to);
+    }
+
+    /**
+     * 纯函数聚合：按姓名归集（有 staffId 时一并记录），时间落在 [from,to) 才计数；
+     * 字段缺失不计数、不推断。返回按 total 倒序的行列表，无记录为空列表。
+     */
+    static List<Map<String, Object>> aggregatePersonWorkload(
+            List<Document> visits, List<Document> tasks, List<Document> checks,
+            List<Document> handovers, List<Document> consults,
+            List<Document> preps, Instant from, Instant to) {
+        Map<String, Map<String, Object>> byName = new LinkedHashMap<>();
+        if (visits != null) {
+            for (Document d : visits) {
+                countPerson(byName, d.getString("assignee"), null,
+                        "visitAssigned", d.getString("updatedAt"), from, to);
+                if ("done".equals(d.getString("status"))) {
+                    countPerson(byName, d.getString("visitedBy"), null,
+                            "visitCompleted", d.getString("visitedAt"), from, to);
+                }
+            }
+        }
+        if (tasks != null) {
+            for (Document d : tasks) {
+                countPerson(byName, d.getString("claimedBy"), d.getString("staffId"),
+                        "taskClaimed", d.getString("claimedAt"), from, to);
+                if ("processed".equals(d.getString("status"))) {
+                    countPerson(byName, d.getString("processedBy"),
+                            d.getString("staffId"), "taskProcessed",
+                            d.getString("processedAt"), from, to);
+                }
+            }
+        }
+        if (checks != null) {
+            for (Document d : checks) {
+                if (Boolean.TRUE.equals(d.getBoolean("checked"))) {
+                    countPerson(byName, d.getString("staffName"),
+                            d.getString("staffId"), "checkConfirmed",
+                            d.getString("updatedAt"), from, to);
+                }
+            }
+        }
+        if (handovers != null) {
+            for (Document d : handovers) {
+                if ("confirmed".equals(d.getString("status"))) {
+                    countPerson(byName, d.getString("confirmedBy"), null,
+                            "handoverConfirmed", d.getString("confirmedAt"),
+                            from, to);
+                }
+            }
+        }
+        if (consults != null) {
+            for (Document d : consults) {
+                countPerson(byName, d.getString("repliedBy"), null,
+                        "consultReplied", d.getString("repliedAt"), from, to);
+            }
+        }
+        if (preps != null) {
+            for (Document d : preps) {
+                countPerson(byName, d.getString("publishedBy"),
+                        d.getString("staffId"), "prepPublished",
+                        d.getString("publishedAt"), from, to);
+            }
+        }
+        List<Map<String, Object>> rows = new ArrayList<>(byName.values());
+        for (Map<String, Object> row : rows) {
+            long total = 0;
+            for (String key : List.of("visitAssigned", "visitCompleted",
+                    "taskClaimed", "taskProcessed", "checkConfirmed",
+                    "handoverConfirmed", "consultReplied", "prepPublished")) {
+                total += ((Number) row.get(key)).longValue();
+            }
+            row.put("total", total);
+        }
+        rows.removeIf(r -> ((Number) r.get("total")).longValue() == 0);
+        rows.sort(Comparator.comparingLong(
+                (Map<String, Object> r) -> ((Number) r.get("total")).longValue())
+                .reversed());
+        return rows;
+    }
+
+    private static void countPerson(Map<String, Map<String, Object>> byName,
+                                    String name, String staffId, String key,
+                                    String at, Instant from, Instant to) {
+        if (name == null || name.isBlank()) return;
+        Instant t = ProgressService.toInstantValue(at);
+        if (t == null || t.isBefore(from) || !t.isBefore(to)) return;
+        Map<String, Object> row = byName.computeIfAbsent(name.trim(), n -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("staffName", n);
+            m.put("staffId", null);
+            for (String k : List.of("visitAssigned", "visitCompleted",
+                    "taskClaimed", "taskProcessed", "checkConfirmed",
+                    "handoverConfirmed", "consultReplied", "prepPublished")) {
+                m.put(k, 0L);
+            }
+            return m;
+        });
+        if (row.get("staffId") == null && staffId != null && !staffId.isBlank()) {
+            row.put("staffId", staffId);
+        }
+        row.put(key, ((Number) row.get(key)).longValue() + 1);
     }
 
     static List<Double> turnoverGapsMinutes(List<Instant> planTimes) {

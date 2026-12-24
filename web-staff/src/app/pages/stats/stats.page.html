@@ -117,6 +117,27 @@
         <p class="source-note" style="margin: 0 20px">周转时间为相邻台次间隔的平均值（应用口径），样本不足时不计算，正式口径需院方确认。</p>
       }
 
+      <div class="section-title">工作量 · 人员维度（应用内操作量）</div>
+      @if (d.workload?.byPerson?.list?.length) {
+        <div class="chart room-table" role="table" aria-label="人员工作量">
+          @for (p of d.workload!.byPerson!.list; track p.staffName) {
+            <div class="room-row" role="row">
+              <span>{{ p.staffName }}</span>
+              <span class="num">共 {{ p.total ?? 0 }}</span>
+              <small class="room-def">访视分配 {{ p.visitAssigned ?? 0 }} · 访视完成 {{ p.visitCompleted ?? 0 }} · 待办认领 {{ p.taskClaimed ?? 0 }} · 待办处理 {{ p.taskProcessed ?? 0 }} · 核查 {{ p.checkConfirmed ?? 0 }} · 交接确认 {{ p.handoverConfirmed ?? 0 }} · 咨询回复 {{ p.consultReplied ?? 0 }} · 准备发布 {{ p.prepPublished ?? 0 }}</small>
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="state-view"><p>该周期暂无可归属到人的应用内操作记录。</p></div>
+      }
+      @if (d.workload?.byPerson?.note) {
+        <p class="source-note" style="margin: 0 20px">{{ d.workload?.byPerson?.note }}</p>
+      }
+      @if (d.workload?.utilizationNote) {
+        <p class="source-note" style="margin: 0 20px">{{ d.workload?.utilizationNote }}</p>
+      }
+
       @if (d.trend?.length) {
         <div class="section-title">趋势 · 急诊与文书率</div>
         <div class="chart trend-chart">

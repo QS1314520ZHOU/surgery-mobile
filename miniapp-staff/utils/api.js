@@ -116,6 +116,11 @@ module.exports = {
   // 咨询回复（非急诊通道）
   consultMessages: (status) => get('/api/staff/consult-messages', status && status !== 'all' ? { status } : {}),
   replyConsult: (id, reply) => post('/api/staff/consult-messages/' + enc(id) + '/reply', { reply }),
+  transferConsult: (id, note) => post('/api/staff/consult-messages/' + enc(id) + '/transfer', note ? { note } : {}),
+  resolveConsult: (id, note) => post('/api/staff/consult-messages/' + enc(id) + '/resolve', note ? { note } : {}),
+  // A03 工作汇总 / A04 自然语言统计（模板与固定指标映射）
+  workSummary: () => get('/api/staff/work-summary'),
+  statsQuery: (question) => post('/api/staff/stats/query', { question }),
   // 质控与整改
   stats: (days) => get('/api/staff/stats', days ? { days } : {}),
   qualityIssues: (status) => get('/api/staff/quality-issues', status && status !== 'all' ? { status } : {}),

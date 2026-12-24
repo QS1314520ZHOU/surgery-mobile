@@ -99,6 +99,12 @@
             {{prep.publishedBy ? '发布：' + prep.publishedBy + ' ' : ''}}{{prepAckText}}</view>
         </view>
         <view wx:else class="muted">尚未发布准备事项，患者端显示通用清单。</view>
+        <block wx:if="{{prepHistory.length}}">
+          <view style="font-weight:600;margin-top:20rpx">历史版本（共 {{prep.historyTotal || prepHistory.length}} 版）</view>
+          <view wx:for="{{prepHistory}}" wx:key="version" class="kv">
+            <text class="k">v{{item.version}} · {{item.publishedBy || '发布人未记录'}} {{item.publishedText}}</text>
+            <text class="v">{{item.ackText}}{{item.itemsText ? ' · ' + item.itemsText : ''}}</text></view>
+        </block>
       </block>
       <view wx:for="{{prepItems}}" wx:key="index" style="margin-top:18rpx">
         <view class="field"><input class="input" placeholder="事项标题" value="{{item.title}}"

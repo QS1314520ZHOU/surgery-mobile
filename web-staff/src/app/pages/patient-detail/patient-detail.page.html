@@ -132,6 +132,23 @@
             }
           </div>
         }
+        @if (prepPublished?.history?.length) {
+          <div class="loop-history">
+            <p class="muted">历史版本（共 {{ prepPublished?.historyTotal ?? prepPublished?.history?.length }} 版）</p>
+            @for (v of prepPublished?.history; track v.version) {
+              <div class="doc-line">
+                <span class="k">v{{ v.version }} · {{ v.publishedBy || '发布人未记录' }}
+                  @if (v.publishedAt) { <span class="num">{{ v.publishedAt | date: 'MM-dd HH:mm' }}</span> }</span>
+                <span class="v">
+                  @if (v.patientAckStatus === 'acknowledged') {
+                    患者已确认 @if (v.patientAckAt) { <span class="num">{{ v.patientAckAt | date: 'MM-dd HH:mm' }}</span> }（未读 {{ v.unreadCount ?? 0 }}）
+                  } @else { 患者尚未确认（未读 {{ v.unreadCount ?? 1 }}） }
+                  @if (v.items?.length) { · {{ prepItemsText(v) }} }
+                </span>
+              </div>
+            }
+          </div>
+        }
         @if (prepError) {
           <p class="error" role="alert">{{ prepError }}</p>
           @if (!prepPublished) { <button type="button" class="retry-btn loop-retry" (click)="loadPrepPublish()">重试加载</button> }
@@ -316,6 +333,12 @@
           <button type="button" class="retry-btn" (click)="retryDoc()">重试</button>
         </div>
       } @else if (doc) { @if (doc; as sd) {
+        <p class="source-note">
+          来源：{{ sd.source || '原手术麻醉系统文书（只读）' }} ·
+          更新时间：@if (sd.updatedAt) { <span class="num">{{ sd.updatedAt | date: 'yyyy-MM-dd HH:mm' }}</span> } @else { 未记录 }
+          @if (sd.updatedAtField) { （字段 {{ sd.updatedAtField }}） }
+          @if (sd.createdAt) { · 创建：<span class="num">{{ sd.createdAt | date: 'yyyy-MM-dd HH:mm' }}</span> }
+        </p>
         @if (!sd.found) {
           <div class="state-view"><p>该文书尚未生成 / 暂无记录。</p></div>
         } @else {

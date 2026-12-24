@@ -31,3 +31,9 @@ input { min-width: 0; flex: 1; padding: 12px; border: 1px solid var(--line-stron
 .entry-form-row select { min-height: 44px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line-strong); font-size: 16px; background: #fff; }
 .entry-form textarea { padding: 12px; border: 1px solid var(--line-strong); border-radius: 12px; font-size: 16px; font-family: inherit; resize: vertical; }
 .entry-create-btn { min-height: 48px; font-weight: 800; cursor: pointer; }
+
+.summary-sections { display: grid; gap: 8px; margin-top: 10px; }
+.summary-section { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px;
+  border-radius: 14px; background: #fff; border: 1px solid var(--line);
+  color: var(--primary-deep); text-decoration: none; font-size: 14px; }
+.summary-section span { color: var(--ink-2); }

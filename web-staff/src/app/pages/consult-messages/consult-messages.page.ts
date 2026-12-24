@@ -8,7 +8,7 @@ import { ApiService, ConsultMessage } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { TokenService } from '../../core/token.service';
 
-type ConsultFilter = 'pending' | 'all';
+type ConsultFilter = 'pending' | 'all' | 'transferred' | 'resolved';
 
 /** 医护咨询留言：患者留言脱敏展示，医护回复留痕；不替代正式医患沟通渠道。 */
 @Component({
@@ -29,11 +29,15 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
   readonly filters: { value: ConsultFilter; label: string }[] = [
     { value: 'pending', label: '待回复' },
     { value: 'all', label: '全部' },
+    { value: 'transferred', label: '已转人工' },
+    { value: 'resolved', label: '转人工已办结' },
   ];
 
   filter: ConsultFilter = 'pending';
   list: ConsultMessage[] = [];
   pendingCount: number | null = null;
+  transferredCount: number | null = null;
+  transferNotes: Record<string, string> = {};
   loading = true;
   error = '';
   drafts: Record<string, string> = {};
@@ -48,7 +52,7 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     const s = this.route.snapshot.queryParamMap.get('status');
-    if (s === 'pending' || s === 'all') this.filter = s;
+    if (s === 'pending' || s === 'all' || s === 'transferred' || s === 'resolved') this.filter = s;
     this.load();
     this.subs.add(this.realtime.events$.subscribe((events) => {
       if (!events.some((e) => /consult|留言/i.test(e.type || ''))) return;
@@ -76,6 +80,7 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
         this.loading = false;
         if (res.code === 0) {
           this.list = res.data.list || [];
+          this.transferredCount = res.data.transferredCount ?? this.transferredCount;
           this.pendingCount =
             res.data.pendingCount ??
             (this.filter === 'pending'
@@ -112,6 +117,41 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
 
   statusLabel(m: ConsultMessage): string {
     return this.isReplied(m) ? '已回复' : '待回复';
+  }
+
+  transferLabel(m: ConsultMessage): string {
+    return m.transferStatus === 'transferred' ? '已转人工'
+      : m.transferStatus === 'resolved' ? '转人工已办结' : '';
+  }
+
+  transferAct(m: ConsultMessage, action: 'transfer' | 'resolve'): void {
+    if (this.submittingId) return;
+    const note = (this.transferNotes[m.id] || '').trim() || undefined;
+    this.submittingId = m.id;
+    this.actionError = '';
+    this.actionDone = '';
+    const req = action === 'transfer'
+      ? this.api.transferConsultMessage(m.id, note)
+      : this.api.resolveConsultMessage(m.id, note);
+    req.subscribe({
+      next: (res) => {
+        this.submittingId = '';
+        if (res.code === 0) {
+          Object.assign(m, res.data || {});
+          m.transferStatus = res.data?.transferStatus ||
+            (action === 'transfer' ? 'transferred' : 'resolved');
+          this.transferNotes[m.id] = '';
+          this.actionDone = action === 'transfer' ? '已转人工处理。' : '转人工已办结。';
+          this.load(true);
+        } else {
+          this.actionError = res.message || '操作失败，请重试（输入已保留）';
+        }
+      },
+      error: (err) => {
+        this.submittingId = '';
+        this.actionError = err?.error?.message || '操作失败，请检查网络后重试（输入已保留）';
+      },
+    });
   }
 
   /** 脱敏：优先后端脱敏名，否则本地只保留首字。 */

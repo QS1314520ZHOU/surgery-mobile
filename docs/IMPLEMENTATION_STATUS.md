@@ -253,9 +253,20 @@
 | A03 工作事项汇总 | 本次补齐 | `GET /api/staff/work-summary`：基于待办（含咨询/访视/交接汇总）模板生成当日摘要，含来源条数、时间范围、入口标识、超时/高优先级计数，注明非模型 |
 | A04 自然语言统计 | 本次补齐 | `POST /api/staff/stats/query {question}`：固定指标/周期（7/14/30）/科室映射复用质控统计，返回口径与条件；无法识别返回可选指标；不生成/执行任意数据库查询 |
 | A05 资料缺项 | 本次补强 | 完整性 items 增加 `applicability`（applicable/unknown/not_applicable）、`locator/target/source` 原始记录定位；汇总增加 `missingItems/unknownItems/notApplicableItems`（`missing` 兼容保留） |
-| S11 工作量效率 | 本次补强 | stats 增加 `workload{byDept（全量）,byRoom,byPerson,occupancy,utilizationNote}`；人员无可靠归属不推算；占用时长仅进出室成对样本并注明样本量/排除，样本不足不展示；利用率待院方开放时段 |
+| S11 工作量效率 | 本次补强 | stats 增加 `workload{byDept（全量）,byRoom,byPerson,occupancy,utilizationNote}`；人员维度为自有库应用内操作量（见下节）；占用时长仅进出室成对样本并注明样本量/排除，样本不足不展示；利用率待院方开放时段 |
 | C01 消息联动 | 已实现 | RealtimeEventService 轮询、稳定事件标识、去重与游标 |
 | C02 微信登录订阅 | 后端已实现 | 登录换 openid/绑定、订阅发送与日志；真实 AppID/模板待平台联调 |
 | C03 企微/钉钉 | 后端已实现 | 免登换 userid/绑定/推送；前端免登跳转属前端范围，真实参数待联调 |
 
 后端测试 134/134 通过（新增 StaffAssistServiceTest 7 个）。
+
+## S04/S06/S08/S11 后端字段缺口补齐（2026-12-24）
+
+| 编号 | 接口契约 | 说明 |
+|---|---|---|
+| S04 文书来源/更新时间 | 文书接口（结构化与原始）新增 `source/updatedAt/updatedAtField/createdAt` | `source=ORDB.<集合>（原系统只读）`；`updatedAt` 依次取文书真实字段 `updateTime/updatedAt/lastEditTime/modifyTime/editTime/lastModifiedTime`，无则回退创建时间字段并以 `updatedAtField` 注明实际字段；全缺失为 `null` 不推断；Date/字符串/epoch 统一 ISO；四类文书一致 |
+| S06 准备历史版本 | `GET /api/staff/patients/{operId}/prep-publish` 新增 `current/history[{version,publishedBy,publishedAt,items,patientAckStatus:pending\|acknowledged,patientAckAt,unreadCount}]/historyTotal` | `prep_publications` 每次发布一条保留历史（倒序上限 50）；顶层旧字段兼容；患者确认按 `publicationVersion` 记录：`POST /api/patient/surgeries/prep/ack` 可传 `publishedVersion`（未传默认当前最新版，版本不存在报错），`GET prep` 新增 `publishedAckAt/publishedAckStatus`；旧确认无版本字段不归属具体版本 |
+| S08 咨询转人工 | `POST /api/staff/consult-messages/{id}/transfer {note?}`、`POST .../resolve {note?}`；列表 `status` 新增 `transferred/resolved`，响应新增 `transferredCount` | 留言新增 `transferStatus:none\|transferred\|resolved/transferNote/transferredBy/transferredAt/transferResolvedBy/transferResolvedAt/transferResolveNote`（旧数据视图默认 `none`）；仅待回复可转、仅已转可办结、重复调用幂等、不存在 404；`pending/pendingCount` 与医护待办排除已办结，待办标题标注含转人工条数；患者事件新增 `consult_transfer`，医护事件新增转人工/办结；审计不记 note 正文 |
+| S11 人员工作量 | `GET /api/staff/stats` 的 `workload.byPerson{available,list[{staffName,staffId,visitAssigned,visitCompleted,taskClaimed,taskProcessed,checkConfirmed,handoverConfirmed,consultReplied,prepPublished,total}],note}` | 基于自有库可归属记录按统计周期计数：访视分配/完成、待办认领/处理、核查确认、交接确认、咨询回复、准备发布；口径为应用内操作量、非临床工作量，不推算手术归属；无记录 `available=false,list=[]` 并注明；部分记录仅姓名，同名可能合并 |
+
+后端测试 143/143 通过（新增 BackendFieldGapsTest 9 个；javac --release 15 编译 main+test）。未连 Mongo 运行时联调，文书真实时间字段落点待真库核对。

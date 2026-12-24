@@ -247,6 +247,10 @@ public class QualityConsultService {
                 .append("operId", canonicalOperId)
                 .append("content", content)
                 .append("status", "pending")
+                .append("transferStatus", "none")
+                .append("transferNote", null)
+                .append("transferredBy", null)
+                .append("transferredAt", null)
                 .append("createdAt", now)
                 .append("reply", null)
                 .append("repliedBy", null)
@@ -273,27 +277,142 @@ public class QualityConsultService {
         return out;
     }
 
-    /** 医护留言列表：status=all|pending|replied，患者姓名脱敏展示。 */
+    /**
+     * 医护留言列表：status=all|pending|replied|transferred|resolved。
+     * pending 为待回复且未转人工办结（transferStatus != resolved，与待办口径一致）；
+     * transferred/resolved 按 transferStatus 筛选。患者姓名脱敏展示。
+     */
     public Map<String, Object> staffConsultMessages(String token, String status) {
         staffService.requireStaff(token);
         String wanted = status == null || status.isBlank()
                 ? "all" : status.trim().toLowerCase();
-        if (!List.of("all", "pending", "replied").contains(wanted)) {
-            throw new IllegalArgumentException("status 仅支持 all/pending/replied");
+        if (!List.of("all", "pending", "replied", "transferred", "resolved")
+                .contains(wanted)) {
+            throw new IllegalArgumentException(
+                    "status 仅支持 all/pending/replied/transferred/resolved");
         }
-        Query query = "all".equals(wanted)
-                ? new Query() : new Query(Criteria.where("status").is(wanted));
+        Query query;
+        switch (wanted) {
+            case "pending":
+                query = new Query(new Criteria().andOperator(
+                        Criteria.where("status").is("pending"),
+                        Criteria.where("transferStatus").ne("resolved")));
+                break;
+            case "transferred":
+            case "resolved":
+                query = new Query(Criteria.where("transferStatus").is(wanted));
+                break;
+            case "replied":
+                query = new Query(Criteria.where("status").is("replied"));
+                break;
+            default:
+                query = new Query();
+        }
         List<Document> docs = app.find(query
                         .with(Sort.by(Sort.Direction.DESC, "createdAt")).limit(100),
                 Document.class, "consult_messages");
         List<Map<String, Object>> list = new ArrayList<>();
         if (docs != null) for (Document d : docs) list.add(consultView(d, true));
-        long pendingCount = app.count(new Query(Criteria.where("status").is("pending")),
+        long pendingCount = app.count(new Query(new Criteria().andOperator(
+                        Criteria.where("status").is("pending"),
+                        Criteria.where("transferStatus").ne("resolved"))),
+                "consult_messages");
+        long transferredCount = app.count(
+                new Query(Criteria.where("transferStatus").is("transferred")),
                 "consult_messages");
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("list", list);
         out.put("pendingCount", pendingCount);
+        out.put("transferredCount", transferredCount);
         out.put("disclaimer", CONSULT_DISCLAIMER);
+        return out;
+    }
+
+    /**
+     * S08 转人工：超出咨询服务范围时标记 transferred，记录说明/操作人/时间；
+     * 仅待回复留言可转，已转人工重复调用幂等返回原记录；审计不记 note 正文。
+     */
+    public Map<String, Object> transferConsultMessage(String token, String id,
+                                                      Map<String, Object> body) {
+        Document session = staffService.requireStaff(token);
+        Document doc = requireConsult(id);
+        String current = transferStatusOf(doc);
+        if ("transferred".equals(current)) {
+            return transferOut(doc);
+        }
+        if ("resolved".equals(current)) {
+            throw new IllegalArgumentException("该留言转人工已办结，不能再次转人工");
+        }
+        if (!"pending".equals(doc.getString("status"))) {
+            throw new IllegalArgumentException("已回复留言不能转人工");
+        }
+        String note = optionalText(body == null ? null : body.get("note"),
+                "转人工说明", 500);
+        String now = Instant.now().toString();
+        app.getCollection("consult_messages").updateOne(
+                new Document("id", doc.getString("id")),
+                new Document("$set", new Document()
+                        .append("transferStatus", "transferred")
+                        .append("transferNote", note)
+                        .append("transferredBy", session.getString("trueName"))
+                        .append("transferredAt", now)));
+        audit("consult_message_transfer", doc.getString("id"),
+                doc.getString("visitID"), session, "transferred");
+        doc.append("transferStatus", "transferred")
+                .append("transferNote", note)
+                .append("transferredBy", session.getString("trueName"))
+                .append("transferredAt", now);
+        return transferOut(doc);
+    }
+
+    /** S08 转人工办结：仅 transferred 可办结，重复调用幂等；办结后不再计入待回复待办。 */
+    public Map<String, Object> resolveConsultTransfer(String token, String id,
+                                                      Map<String, Object> body) {
+        Document session = staffService.requireStaff(token);
+        Document doc = requireConsult(id);
+        String current = transferStatusOf(doc);
+        if ("resolved".equals(current)) {
+            return transferOut(doc);
+        }
+        if (!"transferred".equals(current)) {
+            throw new IllegalArgumentException("该留言未转人工，不能办结");
+        }
+        String note = optionalText(body == null ? null : body.get("note"),
+                "办结说明", 500);
+        String now = Instant.now().toString();
+        Document set = new Document()
+                .append("transferStatus", "resolved")
+                .append("transferResolvedBy", session.getString("trueName"))
+                .append("transferResolvedAt", now);
+        if (note != null) set.append("transferResolveNote", note);
+        app.getCollection("consult_messages").updateOne(
+                new Document("id", doc.getString("id")),
+                new Document("$set", set));
+        audit("consult_message_transfer_resolve", doc.getString("id"),
+                doc.getString("visitID"), session, "resolved");
+        doc.append("transferStatus", "resolved")
+                .append("transferResolvedBy", session.getString("trueName"))
+                .append("transferResolvedAt", now);
+        if (note != null) doc.append("transferResolveNote", note);
+        return transferOut(doc);
+    }
+
+    private Document requireConsult(String id) {
+        if (id == null || id.isBlank()) throw new IllegalArgumentException("缺少留言 id");
+        Document doc = app.findOne(new Query(Criteria.where("id").is(id.trim())),
+                Document.class, "consult_messages");
+        if (doc == null) throw new ApiException(404, "咨询留言不存在");
+        return doc;
+    }
+
+    static String transferStatusOf(Document d) {
+        String s = d.getString("transferStatus");
+        return s == null || s.isBlank() ? "none" : s;
+    }
+
+    private Map<String, Object> transferOut(Document doc) {
+        Map<String, Object> out = consultView(doc, true);
+        out.put("ok", true);
         return out;
     }
 
@@ -348,6 +467,13 @@ public class QualityConsultService {
         m.put("reply", d.getString("reply"));
         m.put("repliedBy", d.getString("repliedBy"));
         m.put("repliedAt", d.getString("repliedAt"));
+        m.put("transferStatus", transferStatusOf(d));
+        m.put("transferNote", d.getString("transferNote"));
+        m.put("transferredBy", d.getString("transferredBy"));
+        m.put("transferredAt", d.getString("transferredAt"));
+        m.put("transferResolvedBy", d.getString("transferResolvedBy"));
+        m.put("transferResolvedAt", d.getString("transferResolvedAt"));
+        m.put("transferResolveNote", d.getString("transferResolveNote"));
         m.put("disclaimer", CONSULT_DISCLAIMER);
         return m;
     }

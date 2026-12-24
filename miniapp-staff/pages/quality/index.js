@@ -1,9 +1,43 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const DAYS = [{ key: 7, label: '近7天' }, { key: 14, label: '近14天' }, { key: 30, label: '近30天' }];
+function formatStatsAnswer(a) {
+  if (!a) return null;
+  if (!a.recognized) {
+    return { recognized: false, message: a.message || '无法识别该统计问题',
+      options: a.options || [] };
+  }
+  const c = a.conditions || {};
+  const lines = [];
+  const r = a.result;
+  if (Array.isArray(r)) {
+    if (!r.length) lines.push('该条件下暂无数据');
+    r.forEach(row => {
+      if (row.dept != null) lines.push(row.dept + '：' + (row.count || 0) + ' 台');
+      else if (row.reason != null) lines.push(row.reason + '：' + (row.count || 0) + ' 台 · ' + fmt.fmtRate(row.rate));
+      else if (row.room != null) lines.push(row.room + '：' + (row.count || 0) + ' 台' +
+        (row.avgTurnoverMinutes == null ? '，周转样本不足' : '，平均周转 ' + row.avgTurnoverMinutes + ' 分钟'));
+      else lines.push(JSON.stringify(row));
+    });
+  } else if (r && typeof r === 'object') {
+    if (r.label) lines.push(r.label + '：' + fmt.fmtRate(r.rate) +
+      (r.denominator != null ? '（' + (r.numerator || 0) + '/' + r.denominator + '）' : ''));
+    if (r.definition) lines.push('口径：' + r.definition);
+    if (!lines.length) lines.push(JSON.stringify(r));
+  } else if (r != null) lines.push(String(r));
+  else lines.push('暂无结果');
+  const meta = a.meta || {};
+  return { recognized: true,
+    conditionText: '指标 ' + (a.matchedKeyword || c.metricKey || '') + ' · 近' + (c.days || a.days || '') +
+      '天 · 科室 ' + (c.dept || '全部') + (a.deptMatched === false ? '（未匹配到该科室）' : ''),
+    lines, note: a.note || '', cancelReasonNote: a.cancelReasonNote || '',
+    metaText: [meta.period, meta.source].filter(Boolean).join(' · ') };
+}
 Page({
   data: { loading: true, error: '', daysList: DAYS, days: 14, stats: null, metrics: [],
     cancelReasons: [], deptVolume: [], roomUtilization: [], metaText: '',
+    byPerson: [], byPersonNote: '', workloadNote: '',
+    statsQuestion: '', statsQuerying: false, statsAnswer: null, statsQueryError: '',
     issues: [], issuesError: '', openCount: 0, notes: {},
     showForm: false, form: { title: '', assignee: '', metricKey: '', detail: '', dueDate: '' }, creating: false },
   onShow() { if (api.ensureLogin()) this.load(); },
@@ -21,8 +55,12 @@ Page({
       const cancelReasons = ((s && s.cancelReasons) || []).map(r => Object.assign({}, r, {
         rateText: fmt.fmtRate(r.rate) }));
       const meta = (s && s.meta) || {};
+      const workload = (s && s.workload) || {};
+      const byPerson = workload.byPerson || {};
       this.setData({ loading: false, stats: s || {}, metrics, cancelReasons,
         deptVolume: (s && s.deptVolume) || [], roomUtilization: (s && s.roomUtilization) || [],
+        byPerson: byPerson.list || [], byPersonNote: byPerson.note || '',
+        workloadNote: workload.utilizationNote || '',
         metaText: [meta.period, meta.source, meta.generatedAt ? '生成 ' + fmt.fmtTime(meta.generatedAt) : '']
           .filter(Boolean).join(' · '),
         definitionText: meta.definition || (s && s.definition) || '' });
@@ -39,6 +77,25 @@ Page({
         openCount: data && data.openCount != null ? data.openCount
           : issues.filter(i => i.status !== 'closed').length });
     } catch (e) { this.setData({ issuesError: e.message || '整改列表加载失败' }); }
+  },
+  onStatsQuestion(e) { this.setData({ statsQuestion: e.detail.value }); },
+  askStatsExample(e) {
+    const q = e.currentTarget.dataset.q;
+    this.setData({ statsQuestion: q });
+    this.queryStats(q);
+  },
+  async queryStats(qArg) {
+    const question = (typeof qArg === 'string' ? qArg : this.data.statsQuestion || '').trim();
+    if (!question || this.data.statsQuerying) {
+      if (!question) wx.showToast({ title: '请输入统计问题', icon: 'none' });
+      return;
+    }
+    this.setData({ statsQuerying: true, statsQueryError: '', statsAnswer: null });
+    try {
+      const a = await api.statsQuery(question);
+      this.setData({ statsAnswer: formatStatsAnswer(a) });
+    } catch (e) { this.setData({ statsQueryError: e.message || '查询失败，请重试' }); }
+    this.setData({ statsQuerying: false });
   },
   toggleForm() { this.setData({ showForm: !this.data.showForm }); },
   onForm(e) { this.setData({ ['form.' + e.currentTarget.dataset.field]: e.detail.value }); },

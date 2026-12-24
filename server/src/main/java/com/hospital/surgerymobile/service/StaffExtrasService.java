@@ -341,8 +341,9 @@ public class StaffExtrasService {
         }
 
         // 待回复咨询留言汇总（只一条；ID 含最新留言 id，新留言到达会重新提醒）
-        List<Document> pendingConsults = app.find(new Query(
-                        Criteria.where("status").is("pending"))
+        List<Document> pendingConsults = app.find(new Query(new Criteria().andOperator(
+                        Criteria.where("status").is("pending"),
+                        Criteria.where("transferStatus").ne("resolved")))
                         .with(org.springframework.data.domain.Sort.by(
                                 org.springframework.data.domain.Sort.Direction.DESC, "createdAt"))
                         .limit(50),
@@ -360,8 +361,13 @@ public class StaffExtrasService {
                     earliestConsult = created;
                 }
             }
+            long transferredConsults = pendingConsults.stream()
+                    .filter(c -> "transferred".equals(c.getString("transferStatus")))
+                    .count();
             list.add(note("staff-consult-pending-" + latestConsultId,
-                    "咨询留言待回复 " + pendingConsults.size() + " 条",
+                    "咨询留言待回复 " + pendingConsults.size() + " 条"
+                            + (transferredConsults > 0
+                                    ? "（含已转人工 " + transferredConsults + " 条）" : ""),
                     "患者咨询留言待回复（非急诊通道），打开咨询留言列表回复",
                     "mid",
                     latestConsult.getString("createdAt") != null

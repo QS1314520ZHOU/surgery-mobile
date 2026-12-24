@@ -28,6 +28,74 @@
       <button class="send" type="submit" [disabled]="busy || !question.trim()">发送</button>
     </form>
 
+    <section class="knowledge" aria-label="今日工作汇总">
+      <h2>今日工作汇总</h2>
+      @if (summaryLoading) {
+        <div class="state-view knowledge-state" role="status">正在汇总今日事项…</div>
+      } @else if (summaryError) {
+        <div class="state-view is-error knowledge-state" role="alert">
+          <p>{{ summaryError }}</p>
+          <button type="button" class="retry-btn" (click)="loadWorkSummary()">重试</button>
+        </div>
+      } @else if (workSummary) {
+        <p class="notice">{{ workSummary.summary }}</p>
+        <div class="knowledge-meta">
+          <span>{{ workSummary.date }}</span>
+          <span>待处理 {{ workSummary.pendingCount ?? 0 }}</span>
+          <span>高优先级 {{ workSummary.highPriorityCount ?? 0 }}</span>
+          <span>已超时 {{ workSummary.overdueCount ?? 0 }}</span>
+          <span>模板汇总</span>
+        </div>
+        <div class="summary-sections">
+          @for (s of workSummary.sections; track s.key) {
+            <a class="summary-section" [routerLink]="summaryLink(s.entry)">
+              <strong>{{ s.label }}</strong>
+              <span>{{ s.pendingCount }} 待处理 / 共 {{ s.count }} ›</span>
+            </a>
+          }
+        </div>
+        @if (workSummary.note) { <p class="notice">{{ workSummary.note }}</p> }
+      }
+    </section>
+
+    <section class="knowledge" aria-label="自然语言统计">
+      <h2>自然语言统计</h2>
+      <p class="notice">按固定指标查询，如「近7天取消率」「近30天科室手术量」；不生成任意数据库查询。</p>
+      <form class="knowledge-form" (ngSubmit)="queryStats()">
+        <input name="statsQuestion" [(ngModel)]="statsQuestion" maxlength="100"
+          placeholder="输入统计问题" aria-label="统计问题" />
+        <button class="send" type="submit" [disabled]="statsQuerying || !statsQuestion.trim()">
+          {{ statsQuerying ? '查询中…' : '查询' }}
+        </button>
+      </form>
+      @if (statsQueryError) { <p class="entry-error" role="alert">{{ statsQueryError }}</p> }
+      @if (statsAnswer; as a) {
+        @if (a.recognized) {
+          <p class="notice">查询条件：{{ statsConditionText(a) }}</p>
+          <div class="knowledge-list">
+            @for (line of statsResultLines(a); track $index) {
+              <article class="knowledge-card"><p class="knowledge-snippet">{{ line }}</p></article>
+            }
+          </div>
+          @if (a.meta?.period || a.meta?.source) {
+            <div class="knowledge-meta">
+              @if (a.meta?.period) { <span>{{ a.meta?.period }}</span> }
+              @if (a.meta?.source) { <span>来源：{{ a.meta?.source }}</span> }
+            </div>
+          }
+          @if (a.cancelReasonNote) { <p class="notice">{{ a.cancelReasonNote }}</p> }
+          @if (a.note) { <p class="notice">{{ a.note }}</p> }
+        } @else {
+          <p class="notice">{{ a.message || '无法识别该统计问题' }}可选指标（点击查询）：</p>
+          <div class="suggestions">
+            @for (o of a.options; track o.metricKey) {
+              <button type="button" (click)="queryStats(o.example)" [disabled]="statsQuerying">{{ o.label }}</button>
+            }
+          </div>
+        }
+      }
+    </section>
+
     <section class="knowledge" aria-label="院内知识检索">
       <h2>院内知识检索</h2>
       <p class="notice">检索院方审核的宣教与流程资料，展示来源与版本；检索结果不构成诊疗建议。</p>

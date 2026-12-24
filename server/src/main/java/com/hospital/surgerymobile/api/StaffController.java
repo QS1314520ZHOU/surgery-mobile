@@ -724,6 +724,42 @@ public class StaffController {
         }
     }
 
+    @PostMapping("/consult-messages/{id}/transfer")
+    public ApiResponse<Map<String, Object>> transferConsultMessage(
+            @PathVariable("id") String id,
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(qualityConsult.transferConsultMessage(
+                    firstNonBlank(token, queryToken), id, body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (ApiException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/consult-messages/{id}/resolve")
+    public ApiResponse<Map<String, Object>> resolveConsultTransfer(
+            @PathVariable("id") String id,
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(qualityConsult.resolveConsultTransfer(
+                    firstNonBlank(token, queryToken), id, body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (ApiException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
     @PostMapping("/visits/batch-assign")
     public ApiResponse<Map<String, Object>> batchAssignVisits(
             @RequestBody(required = false) Map<String, Object> body,

@@ -1,7 +1,7 @@
 <div class="page">
   <div class="page-header">
     <h1>咨询留言</h1>
-    <div class="sub">患者留言脱敏展示 · 回复留痕@if (pendingCount !== null) { · 待回复 {{ pendingCount }} 条 }</div>
+    <div class="sub">患者留言脱敏展示 · 回复留痕@if (pendingCount !== null) { · 待回复 {{ pendingCount }} 条 }@if (transferredCount) { · 已转人工 {{ transferredCount }} 条 }</div>
   </div>
   <div class="content">
     @if (hasNewEvents) {
@@ -30,14 +30,30 @@
         <article class="handover-card consult-card">
           <div class="handover-top">
             <span class="handover-route">{{ maskedName(m) }}</span>
-            <span class="tag-chip" [class.is-done]="isReplied(m)" [class.is-pending]="!isReplied(m)">
-              {{ statusLabel(m) }}
+            <span>
+              @if (transferLabel(m)) { <span class="tag-chip is-pending">{{ transferLabel(m) }}</span> }
+              <span class="tag-chip" [class.is-done]="isReplied(m)" [class.is-pending]="!isReplied(m)">
+                {{ statusLabel(m) }}
+              </span>
             </span>
           </div>
           @if (m.createdAt) {
             <div class="note-meta"><span class="num">留言：{{ m.createdAt | date: 'MM-dd HH:mm' }}</span></div>
           }
           <p class="consult-content">{{ contentOf(m) }}</p>
+          @if (m.transferStatus === 'transferred') {
+            <div class="note-meta">
+              <span>已转人工 @if (m.transferredBy) { · {{ m.transferredBy }} }
+                @if (m.transferredAt) { · <span class="num">{{ m.transferredAt | date: 'MM-dd HH:mm' }}</span> }
+                @if (m.transferNote) { · {{ m.transferNote }} }</span>
+            </div>
+          } @else if (m.transferStatus === 'resolved') {
+            <div class="note-meta">
+              <span>转人工已办结 @if (m.transferResolvedBy) { · {{ m.transferResolvedBy }} }
+                @if (m.transferResolvedAt) { · <span class="num">{{ m.transferResolvedAt | date: 'MM-dd HH:mm' }}</span> }
+                @if (m.transferResolveNote) { · {{ m.transferResolveNote }} }</span>
+            </div>
+          }
           @if (m.operId) {
             <a class="handover-oper-link" [routerLink]="['/patients', m.operId]">查看关联手术详情</a>
           }
@@ -50,7 +66,7 @@
                 @if (m.repliedAt) { <span class="num">{{ m.repliedAt | date: 'MM-dd HH:mm' }}</span> }
               </div>
             </div>
-          } @else {
+          } @else if (m.transferStatus !== 'resolved') {
             <label class="visit-note-label" [attr.for]="'consult-reply-' + m.id">回复留言</label>
             <textarea class="visit-note" [id]="'consult-reply-' + m.id" rows="3" maxlength="1000"
               [(ngModel)]="drafts[m.id]" [name]="'reply' + m.id"
@@ -62,11 +78,29 @@
                 {{ submittingId === m.id ? '发送中…' : '发送回复' }}
               </button>
             </div>
+            <label class="visit-note-label" [attr.for]="'consult-transfer-' + m.id">
+              {{ m.transferStatus === 'transferred' ? '办结说明（可选）' : '转人工说明（可选）' }}
+            </label>
+            <input class="visit-note" [id]="'consult-transfer-' + m.id" maxlength="500"
+              [(ngModel)]="transferNotes[m.id]" [name]="'transferNote' + m.id"
+              [placeholder]="m.transferStatus === 'transferred' ? '办结说明…' : '超出咨询范围的原因…'"
+              [disabled]="submittingId === m.id" />
+            <div class="note-actions">
+              @if (m.transferStatus === 'transferred') {
+                <button type="button" class="process-btn" (click)="transferAct(m, 'resolve')"
+                  [disabled]="!!submittingId">转人工办结</button>
+              } @else {
+                <button type="button" class="note-link" (click)="transferAct(m, 'transfer')"
+                  [disabled]="!!submittingId">超出范围 · 转人工</button>
+              }
+            </div>
           }
         </article>
       } @empty {
         <div class="state-view">
-          <p>{{ filter === 'pending' ? '暂无待回复留言。' : '暂无咨询留言。' }}</p>
+          <p>{{ filter === 'pending' ? '暂无待回复留言。'
+            : filter === 'transferred' ? '暂无已转人工留言。'
+            : filter === 'resolved' ? '暂无转人工已办结留言。' : '暂无咨询留言。' }}</p>
         </div>
       }
     }

@@ -1,9 +1,9 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
-const FILTERS = [{ key: 'all', label: '全部' }, { key: 'pending', label: '待回复' }, { key: 'replied', label: '已回复' }];
+const FILTERS = [{ key: 'all', label: '全部' }, { key: 'pending', label: '待回复' }, { key: 'replied', label: '已回复' }, { key: 'transferred', label: '已转人工' }, { key: 'resolved', label: '转人工已办结' }];
 Page({
   data: { loading: true, error: '', list: [], filters: FILTERS, filter: 'all',
-    pendingCount: 0, disclaimer: '', replies: {} },
+    pendingCount: 0, transferredCount: 0, disclaimer: '', replies: {}, transferNotes: {} },
   onLoad(o) { if (o && o.filter) this.setData({ filter: o.filter }); },
   onShow() { if (api.ensureLogin()) this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
@@ -16,11 +16,24 @@ Page({
         timeText: fmt.fmtTime(m.createdAt), replied: m.status === 'replied' || !!m.reply,
         nameText: m.patientNameMasked || m.patientName || '患者',
         contentText: m.content || m.message || m.question || '',
-        transferText: m.transferStatus || m.escalationStatus || (m.needHuman ? '已标记转人工处理' : '')
+        transferStatus: m.transferStatus || 'none',
+        transferLabel: m.transferStatus === 'transferred' ? '已转人工'
+          : m.transferStatus === 'resolved' ? '转人工已办结' : '',
+        transferText: m.transferStatus === 'transferred'
+          ? '已转人工' + (m.transferredBy ? ' · ' + m.transferredBy : '') +
+            (m.transferredAt ? ' · ' + fmt.fmtTime(m.transferredAt) : '') +
+            (m.transferNote ? ' · ' + m.transferNote : '')
+          : m.transferStatus === 'resolved'
+            ? '转人工已办结' + (m.transferResolvedBy ? ' · ' + m.transferResolvedBy : '') +
+              (m.transferResolvedAt ? ' · ' + fmt.fmtTime(m.transferResolvedAt) : '') +
+              (m.transferResolveNote ? ' · ' + m.transferResolveNote : '')
+            : ''
       }));
       this.setData({ loading: false, list,
         pendingCount: data && data.pendingCount != null ? data.pendingCount
           : list.filter(m => !m.replied).length,
+        transferredCount: data && data.transferredCount != null ? data.transferredCount
+          : list.filter(m => m.transferStatus === 'transferred').length,
         disclaimer: (data && data.disclaimer) || '' });
     } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
@@ -37,6 +50,24 @@ Page({
     m.busy = true; this.setData({ list: this.data.list });
     try { await api.replyConsult(m.id, text); wx.showToast({ title: '已回复' }); }
     catch (err) { wx.showToast({ title: err.message || '回复失败', icon: 'none' }); }
+    this.load();
+  },
+  onTransferNote(e) {
+    const notes = Object.assign({}, this.data.transferNotes);
+    notes[e.currentTarget.dataset.id] = e.detail.value;
+    this.setData({ transferNotes: notes });
+  },
+  async transferAct(e) {
+    const m = this.data.list[e.currentTarget.dataset.index];
+    const action = e.currentTarget.dataset.action;
+    if (!m || m.busy) return;
+    const note = ((this.data.transferNotes[m.id]) || '').trim();
+    m.busy = true; this.setData({ list: this.data.list });
+    try {
+      if (action === 'transfer') await api.transferConsult(m.id, note);
+      else await api.resolveConsult(m.id, note);
+      wx.showToast({ title: action === 'transfer' ? '已转人工' : '已办结' });
+    } catch (err) { wx.showToast({ title: err.message || '操作失败', icon: 'none' }); }
     this.load();
   },
   openPatient(e) {

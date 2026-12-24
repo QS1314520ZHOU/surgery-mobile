@@ -84,6 +84,8 @@ export interface StatsData {
   metrics?: StatsMetric[];
   deptVolume?: { dept: string; count: number }[];
   roomUtilization?: RoomUtilization[];
+  workload?: WorkloadData;
+  cancelReasonNote?: string;
   trend?: TrendPoint[];
   meta?: {
     period?: string;
@@ -93,7 +95,71 @@ export interface StatsData {
     timezone?: string;
     source?: string;
     generatedAt?: string;
+    definition?: string;
   };
+}
+
+export interface PersonWorkload {
+  staffName: string;
+  visitAssigned?: number;
+  visitCompleted?: number;
+  taskClaimed?: number;
+  taskProcessed?: number;
+  checkConfirmed?: number;
+  handoverConfirmed?: number;
+  consultReplied?: number;
+  prepPublished?: number;
+  total?: number;
+}
+
+export interface WorkloadData {
+  byDept?: { dept: string; count: number }[];
+  byRoom?: { room: string; count: number }[];
+  byPerson?: { available?: boolean; list?: PersonWorkload[]; note?: string };
+  occupancy?: {
+    available?: boolean; samples?: number; excluded?: number;
+    avgMinutes?: number | null; medianMinutes?: number | null; definition?: string;
+  };
+  utilizationNote?: string;
+}
+
+export interface WorkSummarySection {
+  key: string;
+  label: string;
+  entry: string;
+  count: number;
+  pendingCount: number;
+  items?: unknown[];
+}
+
+export interface WorkSummaryData {
+  date?: string;
+  timeRange?: { from?: string; to?: string; timezone?: string };
+  mode?: string;
+  summary?: string;
+  pendingCount?: number;
+  overdueCount?: number;
+  highPriorityCount?: number;
+  sections?: WorkSummarySection[];
+  generatedAt?: string;
+  note?: string;
+}
+
+export interface StatsQueryData {
+  recognized: boolean;
+  question?: string;
+  days?: number;
+  metricKey?: string;
+  matchedKeyword?: string;
+  dept?: string;
+  deptMatched?: boolean;
+  conditions?: { metricKey?: string; days?: number; dept?: string };
+  result?: unknown;
+  meta?: StatsData['meta'];
+  cancelReasonNote?: string;
+  note?: string;
+  message?: string;
+  options?: { metricKey: string; label: string; example: string }[];
 }
 
 export interface RoomUtilization {
@@ -146,6 +212,13 @@ export interface ConsultMessage {
   reply?: string;
   repliedBy?: string;
   repliedAt?: string;
+  transferStatus?: 'none' | 'transferred' | 'resolved' | string;
+  transferNote?: string;
+  transferredBy?: string;
+  transferredAt?: string;
+  transferResolvedBy?: string;
+  transferResolvedAt?: string;
+  transferResolveNote?: string;
   [key: string]: unknown;
 }
 
@@ -282,12 +355,26 @@ export interface PrepPublishItem {
   detail?: string;
 }
 
+export interface PrepPublishVersion {
+  version?: number;
+  publishedBy?: string;
+  publishedAt?: string;
+  items?: PrepPublishItem[];
+  patientAckStatus?: 'pending' | 'acknowledged' | string;
+  patientAckAt?: string | null;
+  unreadCount?: number;
+}
+
 export interface PrepPublishData {
   items?: PrepPublishItem[];
   publishedBy?: string;
   publishedAt?: string;
   patientAckAt?: string | null;
   status?: string;
+  version?: number;
+  current?: PrepPublishVersion | null;
+  history?: PrepPublishVersion[];
+  historyTotal?: number;
 }
 
 export type VisitStatus = 'pending' | 'done';
@@ -405,6 +492,10 @@ export interface StructuredDoc {
   operId: string;
   found: boolean;
   title: string;
+  source?: string;
+  updatedAt?: string | null;
+  updatedAtField?: string | null;
+  createdAt?: string | null;
   sections: DocSection[];
 }
 
@@ -449,6 +540,16 @@ export class ApiService {
     return this.http.get<ApiResponse<StatsData>>('/api/staff/stats', {
       params: days ? { days } : {},
     });
+  }
+
+  /** A03 今日工作事项汇总（模板生成，仅辅助导航）。 */
+  workSummary(): Observable<ApiResponse<WorkSummaryData>> {
+    return this.http.get<ApiResponse<WorkSummaryData>>('/api/staff/work-summary');
+  }
+
+  /** A04 自然语言统计：固定指标映射，不执行任意查询。 */
+  statsQuery(question: string): Observable<ApiResponse<StatsQueryData>> {
+    return this.http.post<ApiResponse<StatsQueryData>>('/api/staff/stats/query', { question });
   }
 
   /** 生成摘要草稿（确定性拼装，需医护审核后使用）。 */
@@ -686,8 +787,8 @@ export class ApiService {
     );
   }
 
-  consultMessages(status?: string): Observable<ApiResponse<{ list: ConsultMessage[]; total?: number; pendingCount?: number }>> {
-    return this.http.get<ApiResponse<{ list: ConsultMessage[]; total?: number; pendingCount?: number }>>(
+  consultMessages(status?: string): Observable<ApiResponse<{ list: ConsultMessage[]; total?: number; pendingCount?: number; transferredCount?: number }>> {
+    return this.http.get<ApiResponse<{ list: ConsultMessage[]; total?: number; pendingCount?: number; transferredCount?: number }>>(
       '/api/staff/consult-messages',
       { params: status && status !== 'all' ? { status } : {} }
     );
@@ -700,6 +801,26 @@ export class ApiService {
     return this.http.post<ApiResponse<{ ok: boolean } & Partial<ConsultMessage>>>(
       `/api/staff/consult-messages/${encodeURIComponent(id)}/reply`,
       { reply }
+    );
+  }
+
+  transferConsultMessage(
+    id: string,
+    note?: string
+  ): Observable<ApiResponse<{ ok: boolean } & Partial<ConsultMessage>>> {
+    return this.http.post<ApiResponse<{ ok: boolean } & Partial<ConsultMessage>>>(
+      `/api/staff/consult-messages/${encodeURIComponent(id)}/transfer`,
+      note ? { note } : {}
+    );
+  }
+
+  resolveConsultMessage(
+    id: string,
+    note?: string
+  ): Observable<ApiResponse<{ ok: boolean } & Partial<ConsultMessage>>> {
+    return this.http.post<ApiResponse<{ ok: boolean } & Partial<ConsultMessage>>>(
+      `/api/staff/consult-messages/${encodeURIComponent(id)}/resolve`,
+      note ? { note } : {}
     );
   }
 

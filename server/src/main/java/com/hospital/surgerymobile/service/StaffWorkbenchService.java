@@ -114,12 +114,61 @@ public class StaffWorkbenchService {
         out.put("operId", operId);
         out.put("found", Boolean.TRUE.equals(raw.get("found")));
         out.put("title", docTitle(type));
+        // S04 来源与更新时间：取文书真实时间字段，缺失如实 null 不推断。
+        out.put("source", raw.get("source"));
+        out.put("updatedAt", raw.get("updatedAt"));
+        out.put("updatedAtField", raw.get("updatedAtField"));
+        out.put("createdAt", raw.get("createdAt"));
         if (data == null) {
             out.put("sections", List.of());
             return out;
         }
         out.put("sections", sectionsFor(type, data));
         return out;
+    }
+
+    /** 文书更新时间候选字段（按优先级）；四类文书一致。 */
+    static final List<String> DOC_UPDATED_FIELDS = List.of(
+            "updateTime", "updatedAt", "lastEditTime", "modifyTime",
+            "editTime", "lastModifiedTime");
+    static final List<String> DOC_CREATED_FIELDS = List.of(
+            "createTime", "createdAt", "insertTime");
+
+    /** 返回 {updatedAt, updatedAtField, createdAt}；无真实字段时均为 null。 */
+    static Map<String, Object> documentTimes(Document doc) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        String[] updated = firstTimeField(doc, DOC_UPDATED_FIELDS);
+        String[] created = firstTimeField(doc, DOC_CREATED_FIELDS);
+        // 只有创建时间时以创建时间作为更新时间展示并注明字段，避免误读为编辑时间。
+        if (updated == null) updated = created;
+        out.put("updatedAt", updated == null ? null : updated[1]);
+        out.put("updatedAtField", updated == null ? null : updated[0]);
+        out.put("createdAt", created == null ? null : created[1]);
+        return out;
+    }
+
+    private static String[] firstTimeField(Document doc, List<String> fields) {
+        if (doc == null) return null;
+        for (String field : fields) {
+            String formatted = formatDocTime(doc.get(field));
+            if (formatted != null) return new String[]{field, formatted};
+        }
+        return null;
+    }
+
+    /** Date/Instant/ISO/本地时间字符串/epoch 秒或毫秒统一为 ISO；无法解析的非空字符串原样保留。 */
+    static String formatDocTime(Object value) {
+        if (value == null) return null;
+        if (value instanceof Number) {
+            long n = ((Number) value).longValue();
+            if (n <= 0) return null;
+            long millis = n < 100_000_000_000L ? n * 1000L : n;
+            return java.time.Instant.ofEpochMilli(millis).toString();
+        }
+        java.time.Instant instant = ProgressService.toInstantValue(value);
+        if (instant != null) return instant.toString();
+        String text = String.valueOf(value).trim();
+        return text.isEmpty() ? null : text;
     }
 
     private String docTitle(String type) {

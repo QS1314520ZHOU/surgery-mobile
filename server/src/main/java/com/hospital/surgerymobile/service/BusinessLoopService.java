@@ -306,12 +306,30 @@ public class BusinessLoopService {
         return out;
     }
 
-    /** 医护查看最新发布与患者确认时间（闭环完成情况）。 */
+    /**
+     * 医护查看准备发布：current 为最新版，history 为全部历史版本（倒序，上限 50），
+     * 每版带患者确认状态/时间（按 publicationVersion 匹配；旧确认无版本字段，
+     * 不归属到具体版本，仅保留在顶层 patientAckAt 兼容字段）。
+     * 顶层 items/publishedBy/publishedAt/version/patientAckAt 为旧字段兼容。
+     */
     public Map<String, Object> prepPublication(String token, String operId) {
         staffService.requireStaff(token);
         Document op = requireOperation(operId);
         String canonicalOperId = ProgressService.idToString(op.get("_id"));
-        Document latest = latestPublication(canonicalOperId);
+        List<Document> publications = app.find(new Query(
+                        Criteria.where("operId").is(canonicalOperId))
+                        .with(org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.DESC,
+                                "publishedAt"))
+                        .limit(50),
+                Document.class, "prep_publications");
+        if (publications == null) publications = List.of();
+        Map<Integer, String> ackByVersion = ackByVersion(canonicalOperId);
+        List<Map<String, Object>> history = new ArrayList<>();
+        for (Document pub : publications) {
+            history.add(publicationView(pub, ackByVersion));
+        }
+        Document latest = publications.isEmpty() ? null : publications.get(0);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("operId", canonicalOperId);
         out.put("items", latest == null ? List.of() : publicationItems(latest));
@@ -319,6 +337,42 @@ public class BusinessLoopService {
         out.put("publishedAt", latest == null ? null : latest.getString("publishedAt"));
         out.put("version", latest == null ? null : latest.getInteger("version"));
         out.put("patientAckAt", patientAckAt(canonicalOperId));
+        out.put("current", history.isEmpty() ? null : history.get(0));
+        out.put("history", history);
+        out.put("historyTotal", history.size());
+        return out;
+    }
+
+    static Map<String, Object> publicationView(Document pub,
+                                               Map<Integer, String> ackByVersion) {
+        Integer version = pub.getInteger("version");
+        String ackAt = version == null ? null : ackByVersion.get(version);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("version", version);
+        m.put("publishedBy", pub.getString("publishedBy"));
+        m.put("publishedAt", pub.getString("publishedAt"));
+        m.put("items", publicationItems(pub));
+        m.put("patientAckStatus", ackAt == null ? "pending" : "acknowledged");
+        m.put("patientAckAt", ackAt);
+        m.put("unreadCount", ackAt == null ? 1 : 0);
+        return m;
+    }
+
+    /** 按发布版本索引患者确认时间（同版多条取最早确认）。 */
+    private Map<Integer, String> ackByVersion(String operId) {
+        Map<Integer, String> out = new LinkedHashMap<>();
+        List<Document> acks = app.find(new Query(Criteria.where("operId").is(operId)
+                        .and("publicationVersion").exists(true)),
+                Document.class, "prep_acknowledgements");
+        if (acks == null) return out;
+        for (Document ack : acks) {
+            Object v = ack.get("publicationVersion");
+            String at = ack.getString("ackedAt");
+            if (!(v instanceof Number) || at == null) continue;
+            int version = ((Number) v).intValue();
+            String prev = out.get(version);
+            if (prev == null || at.compareTo(prev) < 0) out.put(version, at);
+        }
         return out;
     }
 
