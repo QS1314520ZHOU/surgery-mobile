@@ -24,6 +24,18 @@
       <view style="margin-top:16rpx;font-weight:600">{{next.name || '患者'}} · {{next.operName || '手术名称未记录'}}</view>
       <view class="muted">{{next.operRoom || '手术间待定'}} · 计划 {{next.timeText}}（可能调整）</view>
     </view>
+    <view wx:if="{{emergency.length}}" class="card">
+      <view class="h2">急诊看板（{{emergency.length}}）</view>
+      <view wx:for="{{emergency}}" wx:key="operId" class="kv" data-oper-id="{{item.operId}}" bindtap="openCase">
+        <text class="k">{{item.name || '患者'}} · {{item.operName || '手术未记录'}}</text>
+        <text class="v">{{item.operRoom || '手术间待定'}} {{item.timeText}}</text></view>
+    </view>
+    <view wx:if="{{myCases.length}}" class="card">
+      <view class="h2">我的病例（{{myCases.length}}）</view>
+      <view wx:for="{{myCases}}" wx:key="operId" class="kv" data-oper-id="{{item.operId}}" bindtap="openCase">
+        <text class="k">{{item.name || '患者'}} · {{item.operName || '手术未记录'}}</text>
+        <text class="v">{{item.operRoom || '手术间待定'}} {{item.timeText}}</text></view>
+    </view>
     <view class="card">
       <view class="h2">快捷入口</view>
       <view class="btn-row">

@@ -87,6 +87,30 @@
     </view>
 
     <view class="card">
+      <view class="h2">准备事项发布</view>
+      <view wx:if="{{prepError}}" class="muted">{{prepError}}<button class="btn sm ghost" bindtap="loadPrep">重试</button></view>
+      <block wx:elif="{{prep}}">
+        <view wx:if="{{prep.items && prep.items.length}}">
+          <view wx:for="{{prep.items}}" wx:key="title" class="kv">
+            <text class="k">{{item.title}}</text><text class="v">{{item.detail || ''}}</text></view>
+          <view class="muted small" style="margin-top:12rpx">
+            {{prep.publishedBy ? '发布：' + prep.publishedBy + ' ' : ''}}{{prepAckText}}</view>
+        </view>
+        <view wx:else class="muted">尚未发布准备事项，患者端显示通用清单。</view>
+      </block>
+      <view wx:for="{{prepItems}}" wx:key="index" style="margin-top:18rpx">
+        <view class="field"><input class="input" placeholder="事项标题" value="{{item.title}}"
+          data-index="{{index}}" data-field="title" bindinput="onPrepItem" /></view>
+        <view class="field"><input class="input" placeholder="说明（可选）" value="{{item.detail}}"
+          data-index="{{index}}" data-field="detail" bindinput="onPrepItem" /></view>
+      </view>
+      <view class="btn-row">
+        <button class="btn sm ghost" bindtap="addPrepItem">添加事项</button>
+        <button class="btn sm mint" loading="{{prepBusy}}" bindtap="publishPrep">发布给患者</button>
+      </view>
+    </view>
+
+    <view class="card">
       <view class="row"><view class="h2" style="margin:0">AI 摘要草稿</view>
         <text wx:if="{{summaryReview}}" class="tag mint">{{summaryReview}}</text></view>
       <view class="notice" style="margin-top:16rpx">{{summaryDisclaimer || '草稿由结构化字段确定性拼装，缺失写未记录；需医护审核后使用，不构成医疗结论。'}}</view>

@@ -20,7 +20,7 @@ Page({
     docTypes: DOC_TYPES, docType: '', doc: null, docLoading: false, docError: '',
     questionnaire: null, qRows: [], qError: '', qComment: '', qBusy: '',
     summary: '', summarySources: [], summaryMeta: '', summaryError: '', summaryBusy: '',
-    reviewComment: ''
+    reviewComment: '', prep: null, prepError: '', prepItems: [{ title: '', detail: '' }], prepBusy: false
   },
   onLoad(options) { this.setData({ operId: options.operId || '' }); },
   onShow() { if (api.ensureLogin() && this.data.operId) this.loadAll(); },
@@ -41,7 +41,7 @@ Page({
         phaseLabel: ((d || {}).timeline || {}).phaseLabel || '' });
     } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); return; }
     // 以下区块独立加载，失败不阻断详情
-    this.loadCompleteness(); this.loadChecks(); this.loadQuestionnaire(); this.loadSummary();
+    this.loadCompleteness(); this.loadChecks(); this.loadQuestionnaire(); this.loadSummary(); this.loadPrep();
   },
   async loadCompleteness() {
     try {
@@ -118,6 +118,32 @@ Page({
       this.loadQuestionnaire();
     } catch (err) { wx.showToast({ title: err.message || '审核失败', icon: 'none' }); }
     this.setData({ qBusy: '' });
+  },
+  async loadPrep() {
+    try {
+      const p = await api.prepPublish(this.data.operId);
+      this.setData({ prep: p || {}, prepError: '',
+        prepAckText: p && p.patientAckAt ? '患者已确认 ' + fmt.fmtTime(p.patientAckAt) : '患者尚未确认' });
+    } catch (e) { this.setData({ prepError: e.message || '准备发布加载失败' }); }
+  },
+  onPrepItem(e) {
+    const items = this.data.prepItems.slice();
+    items[e.currentTarget.dataset.index][e.currentTarget.dataset.field] = e.detail.value;
+    this.setData({ prepItems: items });
+  },
+  addPrepItem() { this.setData({ prepItems: this.data.prepItems.concat([{ title: '', detail: '' }]) }); },
+  async publishPrep() {
+    const items = this.data.prepItems.filter(i => i.title.trim())
+      .map(i => ({ title: i.title.trim(), detail: i.detail.trim() }));
+    if (!items.length || this.data.prepBusy) { wx.showToast({ title: '至少填写一条准备事项', icon: 'none' }); return; }
+    this.setData({ prepBusy: true });
+    try {
+      await api.publishPrep(this.data.operId, items);
+      wx.showToast({ title: '已发布给患者' });
+      this.setData({ prepItems: [{ title: '', detail: '' }] });
+      this.loadPrep(); this.loadCompleteness();
+    } catch (e) { wx.showToast({ title: e.message || '发布失败', icon: 'none' }); }
+    this.setData({ prepBusy: false });
   },
   async loadSummary() {
     try {

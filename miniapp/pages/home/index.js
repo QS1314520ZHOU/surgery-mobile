@@ -48,6 +48,7 @@ Page({
     if (item.tab) wx.switchTab({ url: item.url });
     else wx.navigateTo({ url: item.url });
   },
+  goPrep() { wx.navigateTo({ url: '/pages/prep/index' }); },
   goBind() { wx.navigateTo({ url: '/pages/bind/index' }); },
   async ackNeed() {
     const m = this.data.needAck;

@@ -3,7 +3,7 @@ const fmt = require('../../utils/format');
 const DAYS = [{ key: 7, label: '近7天' }, { key: 14, label: '近14天' }, { key: 30, label: '近30天' }];
 Page({
   data: { loading: true, error: '', daysList: DAYS, days: 14, stats: null, metrics: [],
-    cancelReasons: [], deptVolume: [], metaText: '',
+    cancelReasons: [], deptVolume: [], roomUtilization: [], metaText: '',
     issues: [], issuesError: '', openCount: 0, notes: {},
     showForm: false, form: { title: '', assignee: '', metricKey: '', detail: '', dueDate: '' }, creating: false },
   onShow() { if (api.ensureLogin()) this.load(); },
@@ -22,7 +22,7 @@ Page({
         rateText: fmt.fmtRate(r.rate) }));
       const meta = (s && s.meta) || {};
       this.setData({ loading: false, stats: s || {}, metrics, cancelReasons,
-        deptVolume: (s && s.deptVolume) || [],
+        deptVolume: (s && s.deptVolume) || [], roomUtilization: (s && s.roomUtilization) || [],
         metaText: [meta.period, meta.source, meta.generatedAt ? '生成 ' + fmt.fmtTime(meta.generatedAt) : '']
           .filter(Boolean).join(' · ') });
     } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }

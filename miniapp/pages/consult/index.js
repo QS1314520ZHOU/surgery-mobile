@@ -10,8 +10,10 @@ Page({
     this.stopPoll();
     this._timer = setInterval(async () => {
       try {
+        const first = !this._since;
         const r = await api.events(this._since);
         if (r && r.serverTime) this._since = r.serverTime;
+        if (first) return; // 首次只建基线，避免把近24h旧回复误报为新回复
         const evts = (r && r.events) || [];
         if (evts.some(e => e.type === 'consult_reply' || e.type === 'consult')) {
           wx.showToast({ title: '医护有新回复', icon: 'none' });

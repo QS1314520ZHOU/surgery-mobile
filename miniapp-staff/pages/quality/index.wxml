@@ -24,6 +24,13 @@
         <text class="v">{{item.count}} 台 · {{item.rateText}}</text></view>
       <view wx:if="{{stats.cancelReasonNote}}" class="muted small" style="margin-top:12rpx">{{stats.cancelReasonNote}}</view>
     </view>
+    <view wx:if="{{roomUtilization.length}}" class="card">
+      <view class="h2">手术间周转（计划口径）</view>
+      <view wx:for="{{roomUtilization}}" wx:key="room" class="kv">
+        <text class="k">{{item.room}} · {{item.count}} 台</text>
+        <text class="v">{{item.avgTurnoverMinutes == null ? '样本不足' : '均值 ' + item.avgTurnoverMinutes + ' 分钟 · 中位 ' + item.medianTurnoverMinutes + ' 分钟（' + item.turnoverSamples + ' 样本）'}}</text></view>
+      <view class="muted small" style="margin-top:12rpx">计划时间差推算，非实际占用时长。</view>
+    </view>
     <view wx:if="{{deptVolume.length}}" class="card">
       <view class="h2">科室手术量</view>
       <view wx:for="{{deptVolume}}" wx:key="dept" class="kv">

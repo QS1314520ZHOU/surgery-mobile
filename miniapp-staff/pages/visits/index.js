@@ -3,7 +3,7 @@ const fmt = require('../../utils/format');
 const FILTERS = [{ key: 'all', label: '全部' }, { key: 'pending', label: '待访视' }, { key: 'done', label: '已完成' }];
 Page({
   data: { loading: true, error: '', list: [], filters: FILTERS, filter: 'all',
-    pendingCount: 0, surveyPendingCount: 0, notes: {} },
+    pendingCount: 0, surveyPendingCount: 0, notes: {}, selected: {}, batchBusy: false },
   onShow() { if (api.ensureLogin()) this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   setFilter(e) { this.setData({ filter: e.currentTarget.dataset.key }); this.load(); },
@@ -40,6 +40,24 @@ Page({
         wx.showToast({ title: action === 'done' ? '访视已完成' : '已退回待访视' });
       }
     } catch (err) { wx.showToast({ title: err.message || '操作失败', icon: 'none' }); }
+    this.load();
+  },
+  toggleSelect(e) {
+    const selected = Object.assign({}, this.data.selected);
+    const id = e.currentTarget.dataset.operId;
+    if (selected[id]) delete selected[id]; else selected[id] = true;
+    this.setData({ selected, selectedCount: Object.keys(selected).length });
+  },
+  async batchAssign() {
+    const operIds = Object.keys(this.data.selected);
+    if (!operIds.length || this.data.batchBusy) return;
+    this.setData({ batchBusy: true });
+    try {
+      const r = await api.batchAssignVisits(operIds);
+      wx.showToast({ title: '已分配 ' + ((r && r.assigned) || 0) + ' 台' + (r && r.skipped ? '，跳过 ' + r.skipped : ''), icon: 'none' });
+      this.setData({ selected: {}, selectedCount: 0 });
+    } catch (err) { wx.showToast({ title: err.message || '批量分配失败', icon: 'none' }); }
+    this.setData({ batchBusy: false });
     this.load();
   },
   openPatient(e) {

@@ -92,6 +92,13 @@ module.exports = {
   saveSummary: (operId, content) => post('/api/staff/patients/' + enc(operId) + '/summary-draft/save', { content }),
   reviewSummary: (operId, result, comment) =>
     post('/api/staff/patients/' + enc(operId) + '/summary-draft/review', { result, comment }),
+  prepPublish: (operId) => get('/api/staff/patients/' + enc(operId) + '/prep-publish'),
+  publishPrep: (operId, items) => post('/api/staff/patients/' + enc(operId) + '/prep-publish', { items }),
+  emergency: () => get('/api/staff/emergency'),
+  myCases: () => get('/api/staff/my-cases'),
+  events: (since) => get('/api/staff/events', since ? { since } : {}),
+  batchAssignVisits: (operIds, assignee) =>
+    post('/api/staff/visits/batch-assign', assignee ? { operIds, assignee } : { operIds }),
   // 统一待办
   notifications: () => get('/api/staff/notifications'),
   claimTask: (id) => post('/api/staff/notifications/' + enc(id) + '/claim', {}),
