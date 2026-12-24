@@ -21,6 +21,8 @@ export class IconComponent {
     home: 'M3 11l9-8 9 8 M5 10v11h14V10 M10 21v-6h4v6',
     clipboard: 'M6 4h12v17H6z M9 2h6v4H9z M9 11h6 M9 15h6',
     bell: 'M6 16v-5a6 6 0 1 1 12 0v5l2 3H4z M10 21a2 2 0 0 0 4 0',
-    chart: 'M4 20V4 M4 20h17 M8 16v-5 M13 16V6 M18 16V9'
+    chart: 'M4 20V4 M4 20h17 M8 16v-5 M13 16V6 M18 16V9',
+    users: 'M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M2 21c0-5 3-8 7-8s7 3 7 8 M17 5c5 0 6 7 1 8 M19 15c3 1 4 3 4 6',
+    share: 'M12 3v13 M7 8l5-5 5 5 M5 13v8h14v-8'
   };
 }

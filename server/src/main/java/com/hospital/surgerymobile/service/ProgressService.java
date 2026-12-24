@@ -158,7 +158,17 @@ public class ProgressService {
         return i == null ? null : i.toString();
     }
 
-    private Instant toInstant(Object value) {
+    /** 已完成/术后阶段判定（随访任务与术后访视共用）。 */
+    public static boolean isPostopPhase(String phase) {
+        return "done".equals(phase) || "outRoom".equals(phase)
+                || "anesEnd".equals(phase) || "operEnd".equals(phase);
+    }
+
+    public static Instant toInstantValue(Object value) {
+        return toInstant(value);
+    }
+
+    private static Instant toInstant(Object value) {
         if (value == null) return null;
         if (value instanceof Instant) return (Instant) value;
         if (value instanceof java.util.Date) return ((java.util.Date) value).toInstant();

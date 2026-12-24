@@ -1,0 +1,66 @@
+<div class="page family-page">
+  <header class="family-header">
+    <div class="home-brand"><span class="brand-symbol"><ui-icon name="pulse" /></span> 手术进度</div>
+    @if (!invalidTitle) {
+      <button class="refresh" type="button" (click)="load()" [disabled]="loading || refreshing" aria-label="刷新手术进度">
+        <ui-icon name="refresh" /></button>
+    }
+  </header>
+  <main class="family-content">
+    @if (loading) { <div class="state-view family-state" role="status">正在加载手术进度…</div> }
+    @else if (invalidTitle) {
+      <section class="invalid-card" role="alert">
+        <span class="invalid-icon"><ui-icon name="users" /></span>
+        <h1>{{ invalidTitle }}</h1>
+        <p>{{ invalidBody }}</p>
+      </section>
+    } @else if (error && !data) {
+      <div class="state-view error-view family-state" role="alert"><p>{{ error }}</p>
+        <button type="button" class="retry-btn" (click)="load()">重试</button></div>
+    } @else if (data) {
+      @if (data; as f) {
+      <section class="family-hero">
+        <span class="hero-status"><i></i>{{ scopeLabel() }} · 脱敏信息</span>
+        <p class="family-name">{{ f.patientNameMasked }}</p>
+        <h1>{{ f.phaseLabel }}</h1>
+        @if (f.surgeryName) { <p class="family-surgery">{{ f.surgeryName }}</p> }
+        <div class="family-meta num">
+          @if (f.roomName) { <span>{{ f.roomName }}</span> }
+          @if (f.planTime) { <span>计划 {{ f.planTime | date:'MM月dd日 HH:mm' }}</span> }
+        </div>
+        @if (f.estimatedEndTime) {
+          <p class="family-eta num">预计结束 {{ f.estimatedEndTime | date:'MM月dd日 HH:mm' }}
+            <span>预计时间可能随手术情况变化</span></p>
+        }
+      </section>
+      @if (error) { <p class="family-refresh-error" role="alert">{{ error }}</p> }
+      <div class="family-line num">
+        <span>@if (updatedAt) { 更新于 {{ updatedAt | date:'MM-dd HH:mm:ss' }} }</span>
+        <button type="button" class="refresh-btn" (click)="load()" [disabled]="refreshing">
+          <ui-icon name="refresh" />{{ refreshing ? '刷新中…' : '刷新' }}</button>
+      </div>
+      <div class="section-title family-section">进度节点</div>
+      @if (f.nodes.length) {
+        <section class="panel family-nodes">
+          @for (n of f.nodes; track $index) {
+            <div class="node" [class.done]="n.done">
+              <span class="dot"></span>
+              <span class="lb">{{ n.label }}<small>{{ n.done ? '已完成' : '待完成' }}</small></span>
+              <span class="tm num">{{ n.time ? (n.time | date:'HH:mm') : '—' }}</span>
+            </div>
+          }
+        </section>
+      } @else {
+        <div class="empty">暂无进度节点<br><span class="muted">手术安排更新后会自动显示</span></div>
+      }
+      @if (f.expiresAt) {
+        <p class="family-expires num">本链接授权到期时间：{{ f.expiresAt | date:'yyyy-MM-dd HH:mm' }}</p>
+      }
+      }
+    }
+    <footer class="family-footer">
+      本页为患者授权家属查看的脱敏进度，不展示诊断与文书信息。<br />
+      具体情况以医护人员现场通知为准 · 每 60 秒自动刷新
+    </footer>
+  </main>
+</div>

@@ -4,6 +4,30 @@
     <div class="sub">疼痛与恢复情况反馈</div>
   </div>
   <div class="content">
+    @if (tasks.length) {
+      <section class="task-banner" aria-label="随访任务">
+        <div class="task-banner-top">
+          <strong>随访任务</strong>
+          @if (pendingCount) { <span class="task-tag pending">{{ pendingCount }} 项待填写</span> }
+          @else { <span class="task-tag submitted">已全部提交</span> }
+        </div>
+        @for (t of tasks; track t.operId) {
+          <div class="task-row">
+            <span class="task-main">{{ t.surgeryName || '术后随访' }}
+              <small class="num">
+                @if (t.status === 'pending') {
+                  待填写@if (t.dueAt) { · 截止 {{ t.dueAt | date:'MM-dd HH:mm' }} }
+                } @else {
+                  已提交@if (t.submittedAt) { · {{ t.submittedAt | date:'MM-dd HH:mm' }} }
+                }
+              </small>
+            </span>
+            <span class="task-tag" [class.pending]="t.status === 'pending'"
+              [class.submitted]="t.status !== 'pending'">{{ t.status === 'pending' ? '待填写' : '已提交' }}</span>
+          </div>
+        }
+      </section>
+    }
     @if (loading) { <div class="state-view" role="status">正在加载随访信息…</div> }
     @else if (loadError) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
       <button type="button" class="retry-btn" (click)="load()">重试</button></div> }

@@ -10,6 +10,8 @@ import { WaitingPage } from './pages/waiting/waiting.page';
 import { SurveyPage } from './pages/survey/survey.page';
 import { SettingsPage } from './pages/settings/settings.page';
 import { SurgeriesPage } from './pages/surgeries/surgeries.page';
+import { FamilySharesPage } from './pages/family-shares/family-shares.page';
+import { FamilyPage } from './pages/family/family.page';
 import { authGuard } from './core/auth.guard';
 
 export const routes: Routes = [
@@ -24,5 +26,8 @@ export const routes: Routes = [
   { path: 'education', component: EducationPage, canActivate: [authGuard] },
   { path: 'messages', component: MessagesPage, canActivate: [authGuard] },
   { path: 'settings', component: SettingsPage, canActivate: [authGuard] },
+  { path: 'family-shares', component: FamilySharesPage, canActivate: [authGuard] },
+  // 家属只读分享页：凭分享 token 访问，不要求患者登录。
+  { path: 'family/:token', component: FamilyPage },
   { path: '**', redirectTo: '' },
 ];

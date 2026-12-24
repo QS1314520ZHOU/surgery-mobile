@@ -11,6 +11,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -238,6 +240,22 @@ public class StaffExtrasService {
             }
         }
 
+        // 术后访视待处理汇总（只一条，避免刷屏）
+        List<Map<String, Object>> visitPending = new ArrayList<>();
+        for (Map<String, Object> row : visitRows()) {
+            if ("pending".equals(row.get("visitStatus"))) visitPending.add(row);
+        }
+        if (!visitPending.isEmpty()) {
+            Object firstOper = visitPending.get(0).get("operId");
+            list.add(note("staff-visit-pending-" + today,
+                    "术后访视待处理 " + visitPending.size() + " 台",
+                    "近7天已完成手术中有 " + visitPending.size()
+                            + " 台尚未完成术后访视，打开术后访视列表分配/记录",
+                    "mid", dayStart, "术后访视",
+                    firstOper == null ? null : String.valueOf(firstOper),
+                    session.getString("trueName")));
+        }
+
         // 合并处理状态
         List<String> taskIds = new ArrayList<>();
         for (Map<String, Object> m : list) taskIds.add(String.valueOf(m.get("id")));
@@ -261,6 +279,219 @@ public class StaffExtrasService {
         out.put("list", list);
         out.put("pendingCount", pendingCount);
         return out;
+    }
+
+    /**
+     * 术后访视列表（S08）：近 7 天已完成/术后手术，
+     * 合并 patient_surveys（患者问卷）与 staff_visit_records（访视分配/记录）。
+     * pendingCount / surveyPendingCount 为全量口径，不随 status 筛选变化。
+     */
+    public Map<String, Object> visits(String token, String status) {
+        staffService.requireStaff(token);
+        String wanted = status == null || status.isBlank() ? "all" : status.trim().toLowerCase();
+        if (!List.of("all", "pending", "done").contains(wanted)) {
+            throw new IllegalArgumentException("status 仅支持 all/pending/done");
+        }
+        List<Map<String, Object>> all = visitRows();
+        List<Map<String, Object>> list = new ArrayList<>();
+        int pendingCount = 0;
+        int surveyPendingCount = 0;
+        for (Map<String, Object> row : all) {
+            if ("pending".equals(row.get("visitStatus"))) pendingCount++;
+            if (!Boolean.TRUE.equals(row.get("surveySubmitted"))) surveyPendingCount++;
+            if ("all".equals(wanted) || wanted.equals(row.get("visitStatus"))) list.add(row);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("list", list);
+        out.put("pendingCount", pendingCount);
+        out.put("surveyPendingCount", surveyPendingCount);
+        out.put("scope", "近7天已完成/术后手术（按计划时间，无计划时间按创建时间）");
+        return out;
+    }
+
+    /** 分配术后访视：默认当前医护，状态置 pending（重新打开）。 */
+    public Map<String, Object> assignVisit(String token, String operId, Map<String, Object> body) {
+        Document session = staffService.requireStaff(token);
+        Document op = requireOperation(operId);
+        String canonicalOperId = ProgressService.idToString(op.get("_id"));
+        String assignee = body == null || body.get("assignee") == null
+                || String.valueOf(body.get("assignee")).isBlank()
+                ? session.getString("trueName")
+                : String.valueOf(body.get("assignee")).trim();
+        String now = Instant.now().toString();
+        upsertVisitRecord(canonicalOperId, new Document()
+                .append("assignee", assignee)
+                .append("status", "pending")
+                .append("updatedAt", now));
+        auditVisit("staff_visit_assign", canonicalOperId, session, "pending");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("assignee", assignee);
+        return out;
+    }
+
+    /** 记录术后访视：status=done|pending，审计（不记录 note 内容）。 */
+    public Map<String, Object> recordVisit(String token, String operId, Map<String, Object> body) {
+        Document session = staffService.requireStaff(token);
+        Document op = requireOperation(operId);
+        String canonicalOperId = ProgressService.idToString(op.get("_id"));
+        String status = body == null || body.get("status") == null
+                ? "done" : String.valueOf(body.get("status")).trim().toLowerCase();
+        if (!"done".equals(status) && !"pending".equals(status)) {
+            throw new IllegalArgumentException("status 仅支持 done/pending");
+        }
+        String note = body == null || body.get("note") == null
+                ? null : String.valueOf(body.get("note")).trim();
+        if (note != null && note.length() > 1000) {
+            throw new IllegalArgumentException("访视记录不能超过 1000 字");
+        }
+        String now = Instant.now().toString();
+        Document fields = new Document()
+                .append("note", note)
+                .append("status", status)
+                .append("visitedBy", session.getString("trueName"))
+                .append("updatedAt", now);
+        if ("done".equals(status)) fields.append("visitedAt", now);
+        upsertVisitRecord(canonicalOperId, fields);
+        auditVisit("staff_visit_record", canonicalOperId, session, status);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("visitStatus", status);
+        return out;
+    }
+
+    private Document requireOperation(String operId) {
+        if (operId == null || operId.isBlank()) throw new IllegalArgumentException("缺少 operId");
+        Document op = patientService.findOperation(operId.trim());
+        if (op == null) throw new IllegalArgumentException("手术记录不存在");
+        return op;
+    }
+
+    private void upsertVisitRecord(String operId, Document fields) {
+        app.getCollection("staff_visit_records").updateOne(
+                new Document("operId", operId),
+                new Document("$set", fields)
+                        .append("$setOnInsert", new Document("_id", UUID.randomUUID().toString())
+                                .append("operId", operId)
+                                .append("createdAt", Instant.now().toString())),
+                new UpdateOptions().upsert(true));
+    }
+
+    private void auditVisit(String action, String operId, Document session, String status) {
+        app.getCollection("audit_logs").insertOne(new Document()
+                .append("_id", UUID.randomUUID().toString())
+                .append("action", action)
+                .append("operId", operId)
+                .append("staffId", session.getString("staffId"))
+                .append("staffName", session.getString("trueName"))
+                .append("status", status)
+                .append("createdAt", Instant.now().toString()));
+    }
+
+    /** 近 7 天已完成/术后手术行（访视列表与待办汇总共用）。 */
+    private List<Map<String, Object>> visitRows() {
+        Instant from = LocalDate.now(ZONE).minusDays(6).atStartOfDay(ZONE).toInstant();
+        Map<String, Document> byId = new LinkedHashMap<>();
+        for (Document op : ordb.find(new Query(Criteria.where("schedule.planTime")
+                        .gte(java.util.Date.from(from)))
+                        .with(org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.DESC, "schedule.planTime"))
+                        .limit(300),
+                Document.class, "operation")) {
+            byId.put(ProgressService.idToString(op.get("_id")), op);
+        }
+        for (Document op : ordb.find(new Query(Criteria.where("createTime")
+                        .gte(java.util.Date.from(from)))
+                        .with(org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.DESC, "createTime"))
+                        .limit(300),
+                Document.class, "operation")) {
+            byId.putIfAbsent(ProgressService.idToString(op.get("_id")), op);
+        }
+
+        List<Document> postop = new ArrayList<>();
+        Map<String, Map<String, Object>> timelineById = new HashMap<>();
+        for (Document op : byId.values()) {
+            Instant plan = null;
+            Document schedule = op.get("schedule", Document.class);
+            if (schedule != null) plan = ProgressService.toInstantValue(schedule.get("planTime"));
+            Instant basis = plan != null ? plan : ProgressService.toInstantValue(op.get("createTime"));
+            if (basis == null || basis.isBefore(from)) continue;
+            Map<String, Object> t = progress.buildTimeline(op);
+            if (!ProgressService.isPostopPhase(String.valueOf(t.get("phase")))) continue;
+            postop.add(op);
+            timelineById.put(ProgressService.idToString(op.get("_id")), t);
+        }
+
+        List<String> operIds = new ArrayList<>();
+        for (Document op : postop) operIds.add(ProgressService.idToString(op.get("_id")));
+        Map<String, Document> surveyByOper = new HashMap<>();
+        Map<String, Document> recordByOper = new HashMap<>();
+        if (!operIds.isEmpty()) {
+            for (Document d : app.find(new Query(Criteria.where("operId").in(operIds)),
+                    Document.class, "patient_surveys")) {
+                String key = d.getString("operId");
+                Document prev = surveyByOper.get(key);
+                String at = surveyTime(d);
+                if (prev == null || (at != null && at.compareTo(
+                        surveyTime(prev) == null ? "" : surveyTime(prev)) > 0)) {
+                    surveyByOper.put(key, d);
+                }
+            }
+            for (Document d : app.find(new Query(Criteria.where("operId").in(operIds)),
+                    Document.class, "staff_visit_records")) {
+                if (d.getString("operId") != null) recordByOper.put(d.getString("operId"), d);
+            }
+        }
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Document op : postop) {
+            String operId = ProgressService.idToString(op.get("_id"));
+            Map<String, Object> t = timelineById.get(operId);
+            Document patient = op.get("patient", Document.class);
+            Document applied = op.get("appliedInfo", Document.class);
+            Document survey = surveyByOper.get(operId);
+            Document record = recordByOper.get(operId);
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("operId", operId);
+            row.put("patientName", patient == null ? null : patient.getString("name"));
+            row.put("age", patient == null ? null : patient.getString("strAge"));
+            row.put("sex", patient == null ? null : patient.getString("sex"));
+            row.put("surgeryName", applied == null ? null : applied.getString("nishiOper"));
+            row.put("roomName", t.get("operRoom"));
+            row.put("planTime", t.get("planTime"));
+            row.put("phaseLabel", t.get("phaseLabel"));
+            row.put("surveySubmitted", survey != null);
+            row.put("surveyAt", survey == null ? null : surveyTime(survey));
+            row.put("survey", survey == null ? null : surveyView(survey));
+            row.put("visitStatus", record != null && "done".equals(record.getString("status"))
+                    ? "done" : "pending");
+            row.put("assignee", record == null ? null : record.getString("assignee"));
+            row.put("visitNote", record == null ? null : record.getString("note"));
+            row.put("visitedAt", record == null ? null : record.getString("visitedAt"));
+            row.put("visitedBy", record == null ? null : record.getString("visitedBy"));
+            rows.add(row);
+        }
+        rows.sort(Comparator.comparing(
+                r -> r.get("planTime") == null ? "" : String.valueOf(r.get("planTime")),
+                Comparator.reverseOrder()));
+        return rows;
+    }
+
+    private String surveyTime(Document d) {
+        return d.getString("submittedAt") != null
+                ? d.getString("submittedAt") : d.getString("createdAt");
+    }
+
+    private Map<String, Object> surveyView(Document d) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("pain", d.get("pain") != null ? d.get("pain") : d.get("painScore"));
+        m.put("nausea", d.get("nausea"));
+        m.put("activity", d.get("activity") != null ? d.get("activity") : d.get("mobility"));
+        m.put("sleep", d.get("sleep"));
+        m.put("note", d.get("note") != null ? d.get("note") : d.get("comment"));
+        return m;
     }
 
     private Set<String> checkedItems(String operId) {

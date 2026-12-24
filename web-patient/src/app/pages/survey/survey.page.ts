@@ -1,7 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ApiService, SurgerySummary, SurveyHistory } from '../../core/api.service';
+import { ApiService, SurgerySummary, SurveyHistory, SurveyTask } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 
 @Component({selector:'app-survey',imports:[DatePipe,FormsModule,BottomNavComponent],
@@ -12,6 +12,7 @@ export class SurveyPage implements OnInit {
   painScore=2; nausea='无'; mobility='可自主活动'; sleep='尚可'; comment='';
   submitted=false; submitting=false; error='';
   loading=true; loadError=''; history:SurveyHistory[]=[]; historyError='';
+  tasks:SurveyTask[]=[];
   private idempotencyKey=this.newKey();
 
   ngOnInit(){ this.load(); }
@@ -24,11 +25,30 @@ export class SurveyPage implements OnInit {
         this.surgeries=res.data||[];
         this.eligible=this.surgeries.filter(s=>this.isPostOp(s));
         this.operId=this.eligible[0]?.operId||'';
+        this.applyPendingTask();
       },
       error:err=>{ this.loading=false; this.loadError=err?.error?.message||'加载失败，请检查网络后重试'; }
     });
+    this.loadTasks();
     this.loadHistory();
   }
+  loadTasks(){
+    // 任务接口失败不阻断填表：静默保留现有逻辑。
+    this.api.surveyTasks().subscribe({
+      next:res=>{ if(res.code===0){ this.tasks=res.data?.list||[]; this.applyPendingTask(); } },
+      error:()=>{ /* 忽略 */ }
+    });
+  }
+  private applyPendingTask(){
+    const pending=this.tasks.find(t=>t.status==='pending');
+    if(!pending) return;
+    const match=this.surgeries.find(s=>s.operId===pending.operId);
+    if(match && !this.eligible.some(s=>s.operId===match.operId)) this.eligible=[match,...this.eligible];
+    if(match) this.operId=pending.operId;
+  }
+  taskFor(operId:string){ return this.tasks.find(t=>t.operId===operId); }
+  get currentTask(){ return this.taskFor(this.operId); }
+  get pendingCount(){ return this.tasks.filter(t=>t.status==='pending').length; }
   private isPostOp(s:SurgerySummary){
     const phase=(s.phase||'').toLowerCase();
     return ['done','completed','complete','postop','post_op','finished'].includes(phase)
@@ -52,7 +72,7 @@ export class SurveyPage implements OnInit {
       mobility:this.mobility,sleep:this.sleep,comment:this.comment,idempotencyKey:this.idempotencyKey}).subscribe({
       next:res=>{
         this.submitting=false;
-        if(res.code===0){ this.submitted=true; this.comment=''; this.idempotencyKey=this.newKey(); this.loadHistory(); }
+        if(res.code===0){ this.submitted=true; this.comment=''; this.idempotencyKey=this.newKey(); this.loadHistory(); this.loadTasks(); }
         else this.error=res.message||'提交失败，请重试';
       },
       error:err=>{ this.submitting=false; this.error=err?.error?.message||'提交失败，请重试'; }

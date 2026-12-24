@@ -90,6 +90,42 @@ export interface NotificationItem {
   processedAt?: string;
 }
 
+export type VisitStatus = 'pending' | 'done';
+export type VisitFilter = 'all' | VisitStatus;
+
+export interface VisitSurvey {
+  pain?: string | number;
+  nausea?: string;
+  activity?: string;
+  sleep?: string;
+  note?: string;
+}
+
+export interface VisitItem {
+  operId: string;
+  patientName?: string;
+  age?: string | number;
+  sex?: string;
+  surgeryName?: string;
+  roomName?: string;
+  planTime?: string;
+  phaseLabel?: string;
+  surveySubmitted?: boolean;
+  surveyAt?: string;
+  survey?: VisitSurvey | null;
+  visitStatus?: VisitStatus | string;
+  assignee?: string;
+  visitNote?: string;
+  visitedAt?: string;
+  visitedBy?: string;
+}
+
+export interface VisitsData {
+  list: VisitItem[];
+  pendingCount?: number;
+  surveyPendingCount?: number;
+}
+
 export interface CheckItem {
   item: string;
   checked: boolean;
@@ -194,6 +230,33 @@ export class ApiService {
     return this.http.post<ApiResponse<{ ok: boolean; status?: string }>>(
       `/api/staff/notifications/${encodeURIComponent(id)}/process`,
       {}
+    );
+  }
+
+  visits(status: VisitFilter = 'all'): Observable<ApiResponse<VisitsData>> {
+    return this.http.get<ApiResponse<VisitsData>>('/api/staff/visits', {
+      params: { status },
+    });
+  }
+
+  assignVisit(
+    operId: string,
+    assignee?: string
+  ): Observable<ApiResponse<{ ok: boolean; assignee?: string }>> {
+    return this.http.post<ApiResponse<{ ok: boolean; assignee?: string }>>(
+      `/api/staff/visits/${encodeURIComponent(operId)}/assign`,
+      assignee ? { assignee } : {}
+    );
+  }
+
+  recordVisit(
+    operId: string,
+    note: string,
+    status: VisitStatus
+  ): Observable<ApiResponse<{ ok: boolean; visitStatus?: VisitStatus }>> {
+    return this.http.post<ApiResponse<{ ok: boolean; visitStatus?: VisitStatus }>>(
+      `/api/staff/visits/${encodeURIComponent(operId)}/record`,
+      { note, status }
     );
   }
 

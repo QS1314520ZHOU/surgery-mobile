@@ -54,6 +54,27 @@ export interface WaitingInfo {
   planTime?:string; estimatedEndTime?:string; urgent?:boolean; srcDeptName?:string;
   scheduleFlag?:string; nodes:{label:string;done:boolean;time?:string}[]; updatedAt?:string;
 }
+export type FamilyShareScope='progress'|'progress_waiting';
+export type FamilyShareStatus='active'|'expired'|'revoked'|string;
+export interface FamilyShare {
+  shareToken:string; operId:string; scope:FamilyShareScope|string;
+  expiresAt?:string; createdAt?:string; status:FamilyShareStatus;
+  surgeryName?:string; operName?:string;
+}
+export interface CreateFamilyShareReq {
+  operId:string; scope:FamilyShareScope; expiresInHours:number;
+}
+export interface FamilyViewNode { label:string; time?:string|null; done:boolean; }
+export interface FamilyView {
+  patientNameMasked:string; surgeryName?:string; phaseLabel:string;
+  roomName?:string; planTime?:string; estimatedEndTime?:string;
+  updatedAt?:string; scope?:FamilyShareScope|string; expiresAt?:string;
+  nodes:FamilyViewNode[]; status?:FamilyShareStatus;
+}
+export interface SurveyTask {
+  operId:string; surgeryName?:string; planTime?:string;
+  status:'pending'|'submitted'|string; dueAt?:string; submittedAt?:string|null;
+}
 export interface ConsultInfo {
   operId:string; patient?:Record<string,unknown>; operName?:string; diagnosis?:string;
   mazuiMethodHis?:string; operLevel?:string;
@@ -101,6 +122,22 @@ export class ApiService {
   }
   consult(operId:string){
     return this.http.get<ApiResponse<ConsultInfo>>('/api/patient/surgeries/consult',{params:{operId}});
+  }
+  familyShares(){
+    return this.http.get<ApiResponse<{list:FamilyShare[]}>>('/api/patient/family-shares');
+  }
+  createFamilyShare(req:CreateFamilyShareReq){
+    return this.http.post<ApiResponse<FamilyShare>>('/api/patient/family-shares',req);
+  }
+  revokeFamilyShare(shareToken:string){
+    return this.http.post<ApiResponse<{ok:boolean;status?:string}>>(
+      `/api/patient/family-shares/${encodeURIComponent(shareToken)}/revoke`,{});
+  }
+  familyView(shareToken:string){
+    return this.http.get<ApiResponse<FamilyView>>(`/api/family/${encodeURIComponent(shareToken)}`);
+  }
+  surveyTasks(){
+    return this.http.get<ApiResponse<{list:SurveyTask[]}>>('/api/patient/surveys/tasks');
   }
   appHelp(question:string){
     return this.http.post<ApiResponse<{mode:string;answer:string}>>('/api/app-help',{question,role:'patient'});

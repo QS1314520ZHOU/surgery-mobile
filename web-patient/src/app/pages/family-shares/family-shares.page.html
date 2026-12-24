@@ -1,0 +1,114 @@
+<div class="page">
+  <div class="page-header">
+    <h1>家属授权</h1>
+    <div class="sub">让家属通过链接查看脱敏手术进度</div>
+  </div>
+  <div class="content">
+    <div class="privacy-note" role="note">
+      <ui-icon name="users" />
+      <p>家属只能看到脱敏后的手术进度，<strong>不能查看诊断、文书和个人资料</strong>。
+        分享链接相当于一把钥匙，请只发给家人，不要转发给无关人员；不需要时可随时撤销。</p>
+    </div>
+
+    @if (loading) { <div class="state-view" role="status">正在加载授权信息…</div> }
+    @else if (loadError) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
+      <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
+    @else {
+      <div class="section-title">新建授权</div>
+      @if (!surgeries.length) {
+        <div class="empty">暂无可授权的手术<br><span class="muted">有手术安排后，这里可以生成家属查看链接</span></div>
+      } @else {
+        <div class="form-panel">
+          <div class="field">
+            <label for="family-surgery">选择手术</label>
+            <select id="family-surgery" [(ngModel)]="operId" class="sel" [disabled]="creating">
+              @for (s of surgeries; track s.operId) {
+                <option [value]="s.operId">{{ s.operName || '手术安排' }}（{{ s.planTime ? (s.planTime | date:'yyyy-MM-dd HH:mm') : '时间待确认' }}）</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label>授权范围</label>
+            <div class="option-list" role="radiogroup" aria-label="授权范围">
+              <button type="button" role="radio" [attr.aria-checked]="scope === 'progress'"
+                [class.on]="scope === 'progress'" [disabled]="creating" (click)="scope = 'progress'">
+                <strong>仅手术进度</strong><small>阶段与节点时间</small>
+              </button>
+              <button type="button" role="radio" [attr.aria-checked]="scope === 'progress_waiting'"
+                [class.on]="scope === 'progress_waiting'" [disabled]="creating" (click)="scope = 'progress_waiting'">
+                <strong>进度 + 等候提示</strong><small>含手术间与预计结束时间</small>
+              </button>
+            </div>
+          </div>
+          <div class="field">
+            <label>有效期</label>
+            <div class="seg" role="radiogroup" aria-label="有效期">
+              @for (h of [24, 72, 168]; track h) {
+                <button type="button" role="radio" [attr.aria-checked]="expiresInHours === h"
+                  [class.on]="expiresInHours === h" [disabled]="creating" (click)="expiresInHours = h">
+                  {{ h === 24 ? '24 小时' : h === 72 ? '72 小时' : '7 天' }}
+                </button>
+              }
+            </div>
+          </div>
+          @if (createError) { <p class="error" role="alert">{{ createError }}</p> }
+          <button class="btn" type="button" [disabled]="creating || !operId" (click)="create()">
+            {{ creating ? '生成中…' : '生成家属查看链接' }}</button>
+          @if (createdLink) {
+            <div class="share-result">
+              <p class="share-ok">✓ 授权已创建，把下面链接发给家属即可</p>
+              <p class="share-link num">{{ createdLink }}</p>
+              <button type="button" class="copy-btn" (click)="copyLink(createdLink)">
+                <ui-icon name="share" />{{ copied ? '已复制' : '复制链接' }}</button>
+              @if (copyFailed) { <p class="muted share-hint">自动复制失败，请长按上方链接手动复制</p> }
+            </div>
+          }
+        </div>
+      }
+
+      <div class="section-title">已有授权</div>
+      @if (!shares.length) {
+        <div class="empty">暂无家属授权<br><span class="muted">生成链接后，授权记录会显示在这里</span></div>
+      } @else {
+        @for (share of shares; track share.shareToken) {
+          <div class="share-card">
+            <div class="share-top">
+              <strong>{{ surgeryName(share.operId) }}</strong>
+              <span class="share-status" [class.active]="statusOf(share) === 'active'"
+                [class.expired]="statusOf(share) === 'expired'"
+                [class.revoked]="statusOf(share) === 'revoked'">{{ statusLabel(share) }}</span>
+            </div>
+            <p class="muted">{{ scopeLabel(share.scope) }}
+              @if (share.expiresAt) { · 到期 {{ share.expiresAt | date:'yyyy-MM-dd HH:mm' }} }
+              @if (share.createdAt) { · 创建 {{ share.createdAt | date:'MM-dd HH:mm' }} }
+            </p>
+            @if (statusOf(share) === 'active') {
+              <p class="share-link num">{{ shareLink(share.shareToken) }}</p>
+              <div class="share-actions">
+                <button type="button" class="copy-btn" (click)="copyLink(shareLink(share.shareToken))">
+                  <ui-icon name="share" />复制链接</button>
+                @if (confirmRevokeToken !== share.shareToken) {
+                  <button type="button" class="revoke-btn" [disabled]="!!revokingToken" (click)="askRevoke(share)">撤销授权</button>
+                }
+              </div>
+              @if (copyFailed) { <p class="muted share-hint">自动复制失败，请长按上方链接手动复制</p> }
+              @if (confirmRevokeToken === share.shareToken) {
+                <div class="confirm-box share-confirm" role="alert">
+                  <p>确认撤销？撤销后家属将立即无法通过该链接查看进度。</p>
+                  <div class="confirm-actions">
+                    <button type="button" class="cancel-btn" [disabled]="revokingToken === share.shareToken"
+                      (click)="cancelRevoke()">取消</button>
+                    <button type="button" class="danger-btn" [disabled]="revokingToken === share.shareToken"
+                      (click)="revoke(share)">{{ revokingToken === share.shareToken ? '撤销中…' : '确认撤销' }}</button>
+                  </div>
+                </div>
+              }
+            }
+          </div>
+        }
+        @if (revokeError) { <p class="error share-error" role="alert">{{ revokeError }}</p> }
+      }
+    }
+    <app-bottom-nav />
+  </div>
+</div>

@@ -41,6 +41,11 @@
         <a routerLink="/assistant"><span class="service-icon violet"><ui-icon name="spark" /></span>应用助手</a>
         <a routerLink="/settings"><span class="service-icon sand"><ui-icon name="user" /></span>个人设置</a>
       </div>
+      <a class="service-wide" routerLink="/family-shares">
+        <span class="service-icon mint"><ui-icon name="users" /></span>
+        <span class="service-wide-main"><strong>家属授权</strong><small>生成链接，让家属查看脱敏手术进度</small></span>
+        <ui-icon name="arrow" />
+      </a>
     </section>
     @if (primary && prepLoading) { <section class="prep-section"><div class="state" role="status">正在加载准备事项…</div></section> }
     @if (primary && prepError) {

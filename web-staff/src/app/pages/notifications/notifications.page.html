@@ -33,6 +33,9 @@
             @if (!isPending(n) && n.processedAt) { <span class="num">处理时间：{{ n.processedAt | date: 'MM-dd HH:mm' }}</span> }
           </div>
           <div class="note-actions">
+            @if (isVisit(n)) {
+              <a class="note-link" routerLink="/visits" [queryParams]="{ status: 'pending' }">去术后访视</a>
+            }
             @if (n.operId) {
               <a class="note-link" [routerLink]="['/patients', n.operId]">查看患者详情</a>
             }

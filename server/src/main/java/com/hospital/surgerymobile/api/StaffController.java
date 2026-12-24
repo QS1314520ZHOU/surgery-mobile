@@ -197,6 +197,50 @@ public class StaffController {
         }
     }
 
+    @GetMapping("/visits")
+    public ApiResponse<Map<String, Object>> visits(
+            @RequestParam(value = "status", required = false) String status,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(extras.visits(firstNonBlank(token, queryToken), status));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/visits/{operId}/assign")
+    public ApiResponse<Map<String, Object>> assignVisit(
+            @PathVariable("operId") String operId,
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(extras.assignVisit(firstNonBlank(token, queryToken), operId, body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/visits/{operId}/record")
+    public ApiResponse<Map<String, Object>> recordVisit(
+            @PathVariable("operId") String operId,
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(extras.recordVisit(firstNonBlank(token, queryToken), operId, body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
     private String firstNonBlank(String a, String b) {
         if (a != null && !a.isBlank()) return a;
         return b;

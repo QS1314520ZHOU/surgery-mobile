@@ -78,6 +78,10 @@ export class NotificationsPage implements OnInit {
     }
   }
 
+  isVisit(n: NotificationItem): boolean {
+    return /访视|随访|问卷/.test(`${n.source || ''} ${n.title || ''}`);
+  }
+
   process(n: NotificationItem): void {
     if (!this.isPending(n) || this.processingId) return;
     this.processingId = n.id;

@@ -212,6 +212,58 @@ public class PatientController {
         }
     }
 
+    @PostMapping("/family-shares")
+    public ApiResponse<Map<String, Object>> createFamilyShare(
+            @RequestBody Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(extras.createFamilyShare(firstNonBlank(token, queryToken), body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @GetMapping("/family-shares")
+    public ApiResponse<Map<String, Object>> familyShares(
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(extras.familyShares(firstNonBlank(token, queryToken)));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        }
+    }
+
+    @PostMapping("/family-shares/{shareToken}/revoke")
+    public ApiResponse<Map<String, Object>> revokeFamilyShare(
+            @PathVariable("shareToken") String shareToken,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(extras.revokeFamilyShare(firstNonBlank(token, queryToken), shareToken));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (PatientExtrasService.ShareAccessException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @GetMapping("/surveys/tasks")
+    public ApiResponse<Map<String, Object>> surveyTasks(
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(extras.surveyTasks(firstNonBlank(token, queryToken)));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        }
+    }
+
     private String firstNonBlank(String a, String b) {
         if (a != null && !a.isBlank()) return a;
         return b;

@@ -7,8 +7,12 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -241,6 +245,261 @@ public class PatientExtrasService {
         wrap.put("list", out);
         wrap.put("total", out.size());
         return wrap;
+    }
+
+    /** 家属分享访问异常：携带业务错误码（404 不存在 / 410 已撤销或过期）。 */
+    public static class ShareAccessException extends RuntimeException {
+        private final int code;
+        public ShareAccessException(int code, String message) {
+            super(message);
+            this.code = code;
+        }
+        public int getCode() { return code; }
+    }
+
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
+    /**
+     * 创建家属授权（P07）：分享 token 不可猜测，写自有库 family_shares 并审计。
+     * scope=progress 仅进度；progress_waiting 进度+等候提示。有效期默认 72 小时，限制 1-720。
+     */
+    public Map<String, Object> createFamilyShare(String token, Map<String, Object> body) {
+        Document b = patientService.requireBinding(token);
+        if (body == null) throw new IllegalArgumentException("缺少授权内容");
+        String operId = body.get("operId") == null ? null : String.valueOf(body.get("operId")).trim();
+        if (operId == null || operId.isBlank()) throw new IllegalArgumentException("请选择要授权的手术");
+        Document op = patientService.findOperation(operId);
+        if (op == null) throw new IllegalArgumentException("手术记录不存在");
+        if (!b.getString("visitID").equals(op.getString("visitID"))) {
+            throw new SecurityException("无权为该手术创建家属授权");
+        }
+        String scope = body.get("scope") == null ? "progress_waiting"
+                : String.valueOf(body.get("scope")).trim();
+        if (!"progress".equals(scope) && !"progress_waiting".equals(scope)) {
+            throw new IllegalArgumentException("scope 仅支持 progress / progress_waiting");
+        }
+        long hours = 72;
+        Object rawHours = body.get("expiresInHours");
+        if (rawHours != null) {
+            try {
+                hours = rawHours instanceof Number
+                        ? ((Number) rawHours).longValue()
+                        : Long.parseLong(String.valueOf(rawHours).trim());
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("expiresInHours 须为整数小时");
+            }
+            if (hours < 1 || hours > 720) {
+                throw new IllegalArgumentException("授权有效期须在 1-720 小时之间");
+            }
+        }
+        byte[] bytes = new byte[32];
+        SECURE_RANDOM.nextBytes(bytes);
+        String shareToken = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        String canonicalOperId = ProgressService.idToString(op.get("_id"));
+        Instant now = Instant.now();
+        String expiresAt = now.plusSeconds(hours * 3600).toString();
+        app.getCollection("family_shares").insertOne(new Document()
+                .append("_id", UUID.randomUUID().toString())
+                .append("shareToken", shareToken)
+                .append("visitID", b.getString("visitID"))
+                .append("operId", canonicalOperId)
+                .append("scope", scope)
+                .append("expiresAt", expiresAt)
+                .append("revokedAt", null)
+                .append("createdAt", now.toString()));
+        audit("family_share_create", b.getString("visitID"), canonicalOperId, scope, expiresAt);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("shareToken", shareToken);
+        out.put("operId", canonicalOperId);
+        out.put("scope", scope);
+        out.put("expiresAt", expiresAt);
+        out.put("status", "active");
+        return out;
+    }
+
+    /** 我的家属授权列表（仅当前患者）。 */
+    public Map<String, Object> familyShares(String token) {
+        Document b = patientService.requireBinding(token);
+        List<Document> docs = app.find(
+                new Query(Criteria.where("visitID").is(b.getString("visitID")))
+                        .with(org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.DESC, "createdAt")),
+                Document.class, "family_shares");
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (Document d : docs) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("shareToken", d.getString("shareToken"));
+            m.put("operId", d.getString("operId"));
+            m.put("scope", d.getString("scope"));
+            m.put("expiresAt", d.getString("expiresAt"));
+            m.put("createdAt", d.getString("createdAt"));
+            m.put("status", shareStatus(d));
+            list.add(m);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("list", list);
+        return out;
+    }
+
+    /** 撤销家属授权：仅自己的，幂等，审计（不记录 shareToken 明文）。 */
+    public Map<String, Object> revokeFamilyShare(String token, String shareToken) {
+        Document b = patientService.requireBinding(token);
+        if (shareToken == null || shareToken.isBlank()) {
+            throw new IllegalArgumentException("缺少分享 token");
+        }
+        Document share = app.findOne(new Query(Criteria.where("shareToken").is(shareToken.trim())
+                        .and("visitID").is(b.getString("visitID"))),
+                Document.class, "family_shares");
+        if (share == null) throw new ShareAccessException(404, "授权不存在或无权撤销");
+        if (share.getString("revokedAt") == null) {
+            String now = Instant.now().toString();
+            app.getCollection("family_shares").updateOne(
+                    new Document("shareToken", shareToken.trim()),
+                    new Document("$set", new Document("revokedAt", now)));
+            audit("family_share_revoke", b.getString("visitID"),
+                    share.getString("operId"), share.getString("scope"), share.getString("expiresAt"));
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("status", "revoked");
+        return out;
+    }
+
+    private String shareStatus(Document d) {
+        if (d.getString("revokedAt") != null) return "revoked";
+        Instant expires = ProgressService.toInstantValue(d.getString("expiresAt"));
+        if (expires != null && !expires.isAfter(Instant.now())) return "expired";
+        return "active";
+    }
+
+    private void audit(String action, String visitID, String operId, String scope, String expiresAt) {
+        app.getCollection("audit_logs").insertOne(new Document()
+                .append("_id", UUID.randomUUID().toString())
+                .append("action", action)
+                .append("visitID", visitID)
+                .append("operId", operId)
+                .append("scope", scope)
+                .append("expiresAt", expiresAt)
+                .append("createdAt", Instant.now().toString()));
+    }
+
+    /**
+     * 家属凭分享 token 查看脱敏进度（免患者 token）。
+     * 字段白名单：不返回诊断、住院号、身份证、完整姓名、文书。
+     * scope=progress 不返回等候提示类字段。
+     */
+    public Map<String, Object> familyView(String shareToken) {
+        if (shareToken == null || shareToken.isBlank()) {
+            throw new ShareAccessException(404, "分享链接无效");
+        }
+        Document share = app.findOne(
+                new Query(Criteria.where("shareToken").is(shareToken.trim())),
+                Document.class, "family_shares");
+        if (share == null) throw new ShareAccessException(404, "分享链接无效");
+        if (share.getString("revokedAt") != null) {
+            throw new ShareAccessException(410, "该授权已被患者撤销");
+        }
+        Instant expires = ProgressService.toInstantValue(share.getString("expiresAt"));
+        if (expires == null || !expires.isAfter(Instant.now())) {
+            throw new ShareAccessException(410, "该授权已过期");
+        }
+        Document op = patientService.findOperation(share.getString("operId"));
+        if (op == null || !share.getString("visitID").equals(op.getString("visitID"))) {
+            throw new ShareAccessException(404, "手术记录不存在");
+        }
+        Map<String, Object> t = progress.buildTimeline(op);
+        Document patient = op.get("patient", Document.class);
+        Document applied = op.get("appliedInfo", Document.class);
+        String scope = share.getString("scope") == null ? "progress_waiting" : share.getString("scope");
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("patientNameMasked", maskName(patient == null ? "" : patient.getString("name")));
+        out.put("operId", ProgressService.idToString(op.get("_id")));
+        out.put("surgeryName", applied == null ? null : applied.getString("nishiOper"));
+        out.put("phaseLabel", t.get("phaseLabel"));
+        out.put("roomName", t.get("operRoom"));
+        out.put("planTime", t.get("planTime"));
+        out.put("estimatedEndTime", t.get("estimatedEndTime"));
+        out.put("updatedAt", Instant.now().toString());
+        out.put("scope", scope);
+        out.put("expiresAt", share.getString("expiresAt"));
+        List<Map<String, Object>> nodes = new ArrayList<>();
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> raw = (List<Map<String, Object>>) t.get("nodes");
+        if (raw != null) {
+            for (Map<String, Object> n : raw) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("label", n.get("label"));
+                m.put("time", n.get("time"));
+                m.put("done", n.get("done"));
+                nodes.add(m);
+            }
+        }
+        out.put("nodes", nodes);
+        if ("progress_waiting".equals(scope)) {
+            out.put("waitingTip", waitingTip(String.valueOf(t.get("phaseLabel"))));
+        }
+        return out;
+    }
+
+    private String waitingTip(String phaseLabel) {
+        if ("已完成".equals(phaseLabel) || "返回病房".equals(phaseLabel)) {
+            return "手术已结束，请按病房通知探视，术后注意事项以医护交代为准。";
+        }
+        if ("进行中".equals(phaseLabel) || "手术中".equals(phaseLabel) || "复苏中".equals(phaseLabel)) {
+            return "请在等候区耐心等候，预计结束时间可能随手术情况变化，以现场通知为准。";
+        }
+        return "尚未进入手术室，请保持手机畅通，排班可能因急诊临时调整。";
+    }
+
+    /**
+     * 术后随访任务（P08）：基于已完成/术后手术生成，
+     * dueAt = 计划时间 + 3 天（应用规则，待院方确认）。
+     */
+    public Map<String, Object> surveyTasks(String token) {
+        Document b = patientService.requireBinding(token);
+        List<Document> ops = ordb.find(
+                new Query(Criteria.where("visitID").is(b.getString("visitID")))
+                        .with(org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.DESC, "createTime"))
+                        .limit(20),
+                Document.class, "operation");
+        Map<String, String> submittedByOper = new HashMap<>();
+        for (Document d : app.find(new Query(Criteria.where("visitID").is(b.getString("visitID"))),
+                Document.class, "patient_surveys")) {
+            String operId = d.getString("operId");
+            String at = d.getString("submittedAt") != null
+                    ? d.getString("submittedAt") : d.getString("createdAt");
+            if (operId != null && at != null) {
+                submittedByOper.merge(operId, at,
+                        (a, c) -> a.compareTo(c) >= 0 ? a : c);
+            }
+        }
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (Document op : ops) {
+            Map<String, Object> t = progress.buildTimeline(op);
+            if (!ProgressService.isPostopPhase(String.valueOf(t.get("phase")))) continue;
+            String operId = ProgressService.idToString(op.get("_id"));
+            Document applied = op.get("appliedInfo", Document.class);
+            Instant plan = ProgressService.toInstantValue(t.get("planTime"));
+            if (plan == null) plan = ProgressService.toInstantValue(op.get("createTime"));
+            String submittedAt = submittedByOper.get(operId);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("operId", operId);
+            m.put("surgeryName", applied == null ? null : applied.getString("nishiOper"));
+            m.put("planTime", plan == null ? null : plan.toString());
+            m.put("status", submittedAt == null ? "pending" : "submitted");
+            m.put("dueAt", plan == null ? null : plan.plusSeconds(3L * 24 * 3600).toString());
+            m.put("submittedAt", submittedAt);
+            list.add(m);
+        }
+        list.sort(Comparator.comparing(
+                m -> m.get("planTime") == null ? "" : String.valueOf(m.get("planTime")),
+                Comparator.reverseOrder()));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("list", list);
+        out.put("dueRule", "术后随访截止时间为计划手术时间后 3 天（应用规则，待院方确认）");
+        return out;
     }
 
     /** 解绑：先校验 token 有效，写审计（不记录 token 明文），再删本地会话。 */

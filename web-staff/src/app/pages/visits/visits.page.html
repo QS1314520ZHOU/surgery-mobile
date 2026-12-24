@@ -1,0 +1,131 @@
+<div class="page">
+  <div class="page-header">
+    <h1>术后访视</h1>
+    <div class="sub">患者问卷回收与访视记录</div>
+  </div>
+  <div class="content">
+    <section class="visit-summary" aria-label="访视概览">
+      <button type="button" class="visit-stat" (click)="setFilter('pending')"
+        [attr.aria-pressed]="filter === 'pending'">
+        <strong class="num">{{ pendingCount ?? '—' }}</strong>
+        <span>待访视</span>
+      </button>
+      <div class="visit-stat is-survey">
+        <strong class="num">{{ surveyPendingCount ?? '—' }}</strong>
+        <span>问卷待回收</span>
+      </div>
+    </section>
+
+    <div class="filters visit-filters" role="group" aria-label="按访视状态筛选">
+      @for (f of filters; track f.value) {
+        <button type="button" [class.active]="filter === f.value"
+          [attr.aria-pressed]="filter === f.value" (click)="setFilter(f.value)">{{ f.label }}</button>
+      }
+    </div>
+
+    @if (loading) {
+      <div class="state-view" role="status">正在加载术后访视…</div>
+    } @else if (error) {
+      <div class="state-view is-error" role="alert">
+        <p>{{ error }}</p>
+        <button type="button" class="retry-btn" (click)="load()">重试</button>
+      </div>
+    } @else {
+      @for (v of list; track v.operId) {
+        <article class="visit-card" [class.is-done]="isDone(v)">
+          <button type="button" class="visit-head" (click)="toggle(v)"
+            [attr.aria-expanded]="expandedId === v.operId"
+            [attr.aria-label]="(expandedId === v.operId ? '收起' : '展开') + (v.patientName || '患者') + '的访视详情'">
+            <span class="visit-main">
+              <span class="visit-name">{{ v.patientName || '—' }}
+                @if (v.sex) { <small>{{ v.sex }}</small> }
+                @if (v.age) { <small>{{ v.age }}岁</small> }
+              </span>
+              <span class="visit-surgery">{{ v.surgeryName || '手术安排' }}</span>
+              <span class="visit-meta num">
+                {{ v.planTime ? (v.planTime | date: 'MM-dd HH:mm') : '计划时间待定' }}
+                @if (v.roomName) { · {{ v.roomName }} 间 }
+                @if (v.phaseLabel) { · {{ v.phaseLabel }} }
+              </span>
+            </span>
+            <ui-icon class="visit-chevron" [class.open]="expandedId === v.operId" name="arrow" />
+          </button>
+
+          <div class="note-tags visit-tags">
+            <span class="tag-chip" [class.is-done]="isDone(v)" [class.is-pending]="!isDone(v)">{{ visitLabel(v) }}</span>
+            <span class="tag-chip" [class.is-done]="v.surveySubmitted" [class.is-pending]="!v.surveySubmitted">{{ surveyLabel(v) }}</span>
+            <span class="tag-chip">责任人：{{ v.assignee || '未分配' }}</span>
+          </div>
+
+          @if (expandedId === v.operId) {
+            <div class="visit-detail">
+              <h2>患者问卷 <small>患者自报</small></h2>
+              @if (v.surveySubmitted && v.survey; as s) {
+                <dl class="survey-grid">
+                  <div><dt>疼痛</dt><dd>{{ s.pain ?? '—' }}</dd></div>
+                  <div><dt>恶心</dt><dd>{{ s.nausea || '—' }}</dd></div>
+                  <div><dt>活动</dt><dd>{{ s.activity || '—' }}</dd></div>
+                  <div><dt>睡眠</dt><dd>{{ s.sleep || '—' }}</dd></div>
+                  @if (s.note) {
+                    <div class="survey-note"><dt>补充</dt><dd>{{ s.note }}</dd></div>
+                  }
+                </dl>
+                @if (v.surveyAt) {
+                  <p class="visit-time num">提交于 {{ v.surveyAt | date: 'MM-dd HH:mm' }}</p>
+                }
+              } @else if (v.surveySubmitted) {
+                <p class="visit-empty">问卷已回收，暂无可展示内容。</p>
+              } @else {
+                <p class="visit-empty">问卷待回收，患者提交后在此查看。</p>
+              }
+
+              <h2>访视记录 <small>医护填写</small></h2>
+              @if (isDone(v) && (v.visitedBy || v.visitedAt)) {
+                <p class="visit-time">
+                  @if (v.visitedBy) { 访视人：{{ v.visitedBy }} }
+                  @if (v.visitedAt) { <span class="num">· {{ v.visitedAt | date: 'MM-dd HH:mm' }}</span> }
+                </p>
+              }
+              <label class="visit-note-label" [attr.for]="'visit-note-' + v.operId">访视记录</label>
+              <textarea class="visit-note" [id]="'visit-note-' + v.operId" rows="3"
+                [(ngModel)]="drafts[v.operId]"
+                placeholder="记录访视情况、处理与后续跟进…"
+                [disabled]="submittingId === v.operId"></textarea>
+
+              @if (actionError) {
+                <p class="error visit-feedback" role="alert">{{ actionError }}</p>
+              }
+              @if (actionDone) {
+                <p class="visit-feedback is-ok" role="status">{{ actionDone }}</p>
+              }
+
+              <div class="note-actions visit-actions">
+                <a class="note-link" [routerLink]="['/patients', v.operId]">患者详情</a>
+                <button type="button" class="note-link visit-btn" (click)="assignToMe(v)"
+                  [disabled]="!!submittingId || isMine(v)">
+                  {{ isMine(v) ? '已分配给我' : (submittingId === v.operId ? '处理中…' : '分配给我') }}
+                </button>
+                @if (!isDone(v)) {
+                  <button type="button" class="process-btn" (click)="record(v, 'done')"
+                    [disabled]="!!submittingId">
+                    {{ submittingId === v.operId ? '保存中…' : '标记已访视' }}
+                  </button>
+                } @else {
+                  <button type="button" class="note-link visit-btn" (click)="record(v, 'pending')"
+                    [disabled]="!!submittingId">
+                    {{ submittingId === v.operId ? '保存中…' : '退回待访视' }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </article>
+      } @empty {
+        <div class="state-view">
+          <p>{{ filter === 'done' ? '暂无已访视记录。' : filter === 'pending' ? '暂无待访视病例。' : '暂无术后访视病例。' }}</p>
+        </div>
+      }
+    }
+  </div>
+  <app-bottom-nav active="/" />
+</div>
