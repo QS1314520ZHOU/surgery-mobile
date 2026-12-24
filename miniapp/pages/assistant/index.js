@@ -18,8 +18,12 @@ Page({
         reviewLabel: s.reviewStatus === 'approved' ? '院内已审核'
           : (s.reviewed ? '已审核' : '待院方审核'),
         updatedText: s.updatedAt ? fmt.fmtDate(s.updatedAt) : '' }));
+      const mode = (r && r.mode) || '';
       messages.push({ role: 'assistant', text: (r && r.answer) || '暂未找到相关资料，请咨询医护。',
-        mode: (r && r.mode) || '', sources });
+        mode, model: (r && r.model) || '',
+        modeLabel: mode === 'llm' ? 'AI生成 · 基于院内已审核资料'
+          : mode === 'retrieval' ? '资料检索'
+          : mode === 'guide' ? '功能指南' : '', sources });
     } catch (e) {
       messages.push({ role: 'assistant', text: e.message || '服务暂不可用，请稍后重试或咨询医护。', mode: 'error' });
     }

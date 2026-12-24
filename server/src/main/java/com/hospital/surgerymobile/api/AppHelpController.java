@@ -1,74 +1,99 @@
 package com.hospital.surgerymobile.api;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hospital.surgerymobile.model.ApiResponse;
 import com.hospital.surgerymobile.service.KnowledgeService;
-import org.springframework.beans.factory.annotation.Value;
+import com.hospital.surgerymobile.service.LlmService;
 import org.springframework.web.bind.annotation.*;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
+
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Application navigation help only. No patient records are sent to the model. */
+/**
+ * A01 知识问答：医疗问题先拦截；检索到已审核资料且大模型可用时，
+ * 仅基于资料生成回答（mode=llm，附 sources）；否则回退检索拼接
+ * （mode=retrieval）或功能指南（mode=guide）。不发送任何真实病历。
+ */
 @RestController
 @RequestMapping("/api/app-help")
 public class AppHelpController {
-    private final ObjectMapper json;
-    private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
-    private final boolean enabled;
-    private final String model;
     private final KnowledgeService knowledge;
+    private final LlmService llm;
 
-    public AppHelpController(ObjectMapper json, KnowledgeService knowledge,
-            @Value("${surgery.help.ai-enabled:false}") boolean enabled,
-            @Value("${surgery.help.model:qwen2.5:7b}") String model) {
-        this.json = json;
+    public AppHelpController(KnowledgeService knowledge, LlmService llm) {
         this.knowledge = knowledge;
-        this.enabled = enabled;
-        this.model = model;
+        this.llm = llm == null ? LlmService.disabled() : llm;
     }
 
     @PostMapping
     public ApiResponse<Map<String, Object>> help(@RequestBody Map<String, String> request) {
         String question = request.getOrDefault("question", "").trim();
         String role = "staff".equals(request.get("role")) ? "staff" : "patient";
-        if (question.isEmpty() || question.length() > 300) return ApiResponse.error(400, "请输入 1 至 300 字的功能问题");
-        // 医疗问题（诊断/用药/麻醉方案等）不给结论，引导联系医护
+        if (question.isEmpty() || question.length() > 300) {
+            return ApiResponse.error(400, "请输入 1 至 300 字的功能问题");
+        }
+        // 医疗问题（诊断/用药/麻醉方案等）不给结论、不调用模型，引导联系医护
         if (knowledge.isMedicalQuestion(question)) {
             return ApiResponse.ok(Map.of("mode", "guide",
                     "answer", "这类问题涉及诊断、用药或麻醉方案，需要结合您的具体情况判断，我不能给出医疗结论。请联系您的手术/麻醉医生或病房护士咨询；如有不适请立即呼叫护士。",
                     "sources", List.of()));
         }
-        // 先检索院内知识条目，命中则基于条目正文回答并标注来源
-        Map<String, Object> fromKnowledge = knowledge.answerFromKnowledge(question);
-        if (fromKnowledge != null) return ApiResponse.ok(fromKnowledge);
-        if (!enabled) return ApiResponse.ok(result("guide", guide(role)));
-        try {
-            String catalog = role.equals("staff")
-                ? "医护端：工作台查看今日概览与快捷入口，排班筛选台次，患者查看列表和详情，消息处理待办，我的查看我的病例；术后访视与质控从工作台进入。"
-                : "患者端：首页查看阶段与准备清单，手术查看安排和进度，消息查看通知，我的管理家属授权与设置，宣教从首页进入。";
-            String prompt = "你是小程序使用助手。仅根据以下功能说明回答如何使用应用。不要提供诊断、用药、禁食等医疗建议，不要推测患者情况。医疗问题请联系医护人员。回答简短，使用中文。"
-                + catalog + "\n用户问题：" + question;
-            String payload = json.writeValueAsString(Map.of("model", model, "prompt", prompt, "stream", false));
-            HttpRequest http = HttpRequest.newBuilder(URI.create("http://127.0.0.1:11434/api/generate"))
-                .timeout(Duration.ofSeconds(60)).header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(payload)).build();
-            HttpResponse<String> response = client.send(http, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200) throw new IllegalStateException();
-            JsonNode answer = json.readTree(response.body()).path("response");
-            if (answer.asText().isBlank()) throw new IllegalStateException();
-            return ApiResponse.ok(result("ai", answer.asText()));
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return ApiResponse.ok(result("guide", "AI 服务暂不可用。\n" + guide(role)));
-        } catch (Exception e) {
-            return ApiResponse.ok(result("guide", "AI 服务暂不可用。\n" + guide(role)));
+        // 已审核资料 + 模型可用：仅基于资料生成，附引用来源
+        List<Map<String, Object>> approved = knowledge.approvedHits(question);
+        if (!approved.isEmpty() && llm.isEnabled()) {
+            var generated = llm.generate(knowledgePrompt(question, approved));
+            if (generated.isPresent()) {
+                Map<String, Object> out = new LinkedHashMap<>();
+                out.put("mode", "llm");
+                out.put("model", llm.model());
+                out.put("answer", generated.get()
+                        + "\n以上基于院内已审核资料整理，不替代医嘱；具体问题请联系医护人员。");
+                out.put("sources", approved.stream().map(AppHelpController::sourceView).collect(java.util.stream.Collectors.toList()));
+                return ApiResponse.ok(out);
+            }
+            // 模型失败：回退检索拼接，不伪造
         }
+        Map<String, Object> fromKnowledge = knowledge.answerFromKnowledge(question);
+        if (fromKnowledge != null) {
+            Map<String, Object> out = new LinkedHashMap<>(fromKnowledge);
+            out.put("mode", "retrieval");
+            return ApiResponse.ok(out);
+        }
+        if (!llm.isEnabled()) return ApiResponse.ok(result("guide", guide(role)));
+        String catalog = role.equals("staff")
+            ? "医护端：工作台查看今日概览与快捷入口，排班筛选台次，患者查看列表和详情，消息处理待办，我的查看我的病例；术后访视与质控从工作台进入。"
+            : "患者端：首页查看阶段与准备清单，手术查看安排和进度，消息查看通知，我的管理家属授权与设置，宣教从首页进入。";
+        String prompt = "你是小程序使用助手。仅根据以下功能说明回答如何使用应用。不要提供诊断、用药、禁食等医疗建议，不要推测患者情况。医疗问题请联系医护人员。回答简短，使用中文。"
+            + catalog + "\n用户问题：" + question;
+        var generated = llm.generate(prompt);
+        if (generated.isPresent()) {
+            Map<String, Object> out = new LinkedHashMap<>(result("llm", generated.get()));
+            out.put("model", llm.model());
+            return ApiResponse.ok(out);
+        }
+        return ApiResponse.ok(result("guide", "AI 服务暂不可用。\n" + guide(role)));
+    }
+
+    static String knowledgePrompt(String question, List<Map<String, Object>> approved) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("你是院内知识助手。只能依据下面已审核资料回答，不得使用资料之外的知识，")
+          .append("不得编造；资料未覆盖时明确说资料未覆盖并建议联系医护。")
+          .append("不得给出诊断、用药、麻醉方案等医疗结论。回答简短，使用中文。\n");
+        for (Map<String, Object> e : approved) {
+            sb.append("【资料：").append(e.get("title")).append("】")
+              .append(e.get("body")).append("\n");
+        }
+        sb.append("用户问题：").append(question);
+        return sb.toString();
+    }
+
+    private static Map<String, Object> sourceView(Map<String, Object> e) {
+        Map<String, Object> s = new LinkedHashMap<>();
+        for (String key : List.of("id", "title", "version", "updatedAt",
+                "source", "reviewStatus", "builtin")) {
+            s.put(key, e.get(key));
+        }
+        return s;
     }
 
     private Map<String, Object> result(String mode, String answer) {

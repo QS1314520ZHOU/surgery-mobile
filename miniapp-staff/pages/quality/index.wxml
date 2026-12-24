@@ -17,7 +17,7 @@
       <view wx:if="{{statsQueryError}}" class="muted" style="margin-top:14rpx">{{statsQueryError}}</view>
       <block wx:if="{{statsAnswer}}">
         <block wx:if="{{statsAnswer.recognized}}">
-          <view class="muted small" style="margin-top:16rpx">查询条件：{{statsAnswer.conditionText}}</view>
+          <view class="muted small" style="margin-top:16rpx">查询条件：{{statsAnswer.conditionText}}<text wx:if="{{statsAnswer.parseModeLabel}}" class="tag {{statsAnswer.parseModeLabel==='AI识别' ? 'mint' : ''}}">{{statsAnswer.parseModeLabel}}</text></view>
           <view wx:for="{{statsAnswer.lines}}" wx:key="index" class="kv">
             <text class="k">{{item}}</text></view>
           <view wx:if="{{statsAnswer.metaText}}" class="muted small">{{statsAnswer.metaText}}</view>
@@ -25,7 +25,7 @@
           <view wx:if="{{statsAnswer.note}}" class="muted small">{{statsAnswer.note}}</view>
         </block>
         <block wx:else>
-          <view class="notice" style="margin-top:16rpx">{{statsAnswer.message}}</view>
+          <view class="notice" style="margin-top:16rpx">{{statsAnswer.message}}<text wx:if="{{statsAnswer.parseModeLabel}}" class="tag">{{statsAnswer.parseModeLabel}}</text></view>
           <view class="muted small">可选指标（点击查询）：</view>
           <view class="chips" style="margin-top:10rpx">
             <view wx:for="{{statsAnswer.options}}" wx:key="metricKey" class="chip"

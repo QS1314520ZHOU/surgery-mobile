@@ -123,6 +123,11 @@
         <text wx:if="{{summaryReview}}" class="tag mint">{{summaryReview}}</text></view>
       <view class="notice" style="margin-top:16rpx">{{summaryDisclaimer || '草稿由结构化字段确定性拼装，缺失写未记录；需医护审核后使用，不构成医疗结论。'}}</view>
       <view wx:if="{{summaryError}}" class="muted">{{summaryError}}</view>
+      <view wx:if="{{aiDraft}}" class="notice" style="margin-top:16rpx">
+        <view><text class="tag mint">AI润色草稿，需医护审核</text><text wx:if="{{aiModel}}" class="muted small"> {{aiModel}}</text></view>
+        <view style="margin-top:10rpx;white-space:pre-wrap">{{aiDraft}}</view>
+        <button class="btn sm ghost" style="margin-top:12rpx" bindtap="adoptAiDraft">采用到编辑区（不自动保存）</button>
+      </view>
       <textarea class="textarea" placeholder="点击生成草稿，或在此编辑已保存草稿" value="{{summary}}"
         maxlength="4000" bindinput="onSummaryInput" />
       <view wx:if="{{summaryMeta}}" class="muted small" style="margin-top:12rpx">{{summaryMeta}}</view>

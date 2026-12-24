@@ -9,7 +9,7 @@
     <div class="messages" aria-live="polite">
       @for (m of messages; track $index) {
         <div class="bubble" [class.user]="m.role === 'user'">
-          @if (m.role === 'assistant') { <small>{{ m.mode === 'ai' ? 'AI 助手' : m.mode === 'guide' ? '功能指南' : '提示' }}</small> }
+          @if (m.role === 'assistant') { <small>{{ modeLabel(m.mode) }}@if (m.model) { · {{ m.model }} }</small> }
           {{ m.text }}
           @if (m.role === 'assistant' && m.sources?.length) {
             <div class="sources" aria-label="回答来源">

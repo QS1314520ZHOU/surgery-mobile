@@ -101,7 +101,7 @@ export interface AppHelpSource {
   reviewed?:boolean; source?:string;
 }
 export interface AppHelpData {
-  mode:string; answer:string; sources?:AppHelpSource[];
+  mode:string; model?:string; answer:string; sources?:AppHelpSource[];
 }
 export interface KnowledgeItem {
   id:string; title:string; snippet:string; body?:string; stage?:string;

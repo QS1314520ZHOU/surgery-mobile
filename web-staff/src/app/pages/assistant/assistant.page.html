@@ -9,7 +9,7 @@
     <div class="messages" aria-live="polite">
       @for (m of messages; track $index) {
         <div class="bubble" [class.user]="m.role === 'user'">
-          @if (m.role === 'assistant') { <small>{{ m.mode === 'ai' ? 'AI 助手' : m.mode === 'guide' ? '功能指南' : '提示' }}</small> }
+          @if (m.role === 'assistant') { <small>{{ m.mode === 'llm' ? 'AI生成 · 基于院内已审核资料' : m.mode === 'retrieval' ? '资料检索' : m.mode === 'guide' ? '功能指南' : '提示' }}@if (m.model) { · {{ m.model }} }</small> }
           {{ m.text }}
           @if (m.sources?.length) {
             <div class="bubble-sources">
@@ -38,13 +38,12 @@
           <button type="button" class="retry-btn" (click)="loadWorkSummary()">重试</button>
         </div>
       } @else if (workSummary) {
-        <p class="notice">{{ workSummary.summary }}</p>
+        <p class="notice"><strong>{{ workSummary.mode === 'llm' ? 'AI 生成' : '模板汇总' }}</strong>@if (workSummary.model) { · {{ workSummary.model }} }<br>{{ workSummary.mode === 'llm' && workSummary.aiSummary ? workSummary.aiSummary : workSummary.summary }}</p>
         <div class="knowledge-meta">
           <span>{{ workSummary.date }}</span>
           <span>待处理 {{ workSummary.pendingCount ?? 0 }}</span>
           <span>高优先级 {{ workSummary.highPriorityCount ?? 0 }}</span>
           <span>已超时 {{ workSummary.overdueCount ?? 0 }}</span>
-          <span>模板汇总</span>
         </div>
         <div class="summary-sections">
           @for (s of workSummary.sections; track s.key) {
@@ -71,7 +70,7 @@
       @if (statsQueryError) { <p class="entry-error" role="alert">{{ statsQueryError }}</p> }
       @if (statsAnswer; as a) {
         @if (a.recognized) {
-          <p class="notice">查询条件：{{ statsConditionText(a) }}</p>
+          <p class="notice">查询条件：{{ statsConditionText(a) }}@if (a.parseMode) { · {{ a.parseMode === 'llm' ? 'AI识别' : '规则识别' }} }</p>
           <div class="knowledge-list">
             @for (line of statsResultLines(a); track $index) {
               <article class="knowledge-card"><p class="knowledge-snippet">{{ line }}</p></article>
@@ -86,7 +85,7 @@
           @if (a.cancelReasonNote) { <p class="notice">{{ a.cancelReasonNote }}</p> }
           @if (a.note) { <p class="notice">{{ a.note }}</p> }
         } @else {
-          <p class="notice">{{ a.message || '无法识别该统计问题' }}可选指标（点击查询）：</p>
+          <p class="notice">{{ a.message || '无法识别该统计问题' }}@if (a.parseMode) {（{{ a.parseMode === 'llm' ? 'AI识别' : '规则识别' }}）}可选指标（点击查询）：</p>
           <div class="suggestions">
             @for (o of a.options; track o.metricKey) {
               <button type="button" (click)="queryStats(o.example)" [disabled]="statsQuerying">{{ o.label }}</button>

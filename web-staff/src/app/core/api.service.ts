@@ -136,6 +136,8 @@ export interface WorkSummaryData {
   date?: string;
   timeRange?: { from?: string; to?: string; timezone?: string };
   mode?: string;
+  aiSummary?: string;
+  model?: string;
   summary?: string;
   pendingCount?: number;
   overdueCount?: number;
@@ -147,6 +149,7 @@ export interface WorkSummaryData {
 
 export interface StatsQueryData {
   recognized: boolean;
+  parseMode?: string;
   question?: string;
   days?: number;
   metricKey?: string;
@@ -270,6 +273,9 @@ export interface KnowledgeEntry {
 
 export interface SummaryDraftGenerated {
   draft: string;
+  aiDraft?: string;
+  aiMode?: string;
+  aiModel?: string;
   sources?: SummaryDraftSource[];
   generatedAt?: string;
   disclaimer?: string;
@@ -277,6 +283,9 @@ export interface SummaryDraftGenerated {
 
 export interface SummaryDraftSaved {
   content?: string;
+  aiDraft?: string;
+  aiMode?: string;
+  aiModel?: string;
   savedBy?: string;
   savedAt?: string;
   status?: string;

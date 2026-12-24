@@ -12,8 +12,9 @@ import java.util.Map;
 
 /**
  * A03 工作事项汇总 / A04 自然语言统计查询。
- * 均为确定性模板与固定参数映射，不调用模型、不生成或执行任意数据库查询，
- * 不自动提供医疗决策；处理状态以业务记录为准。
+ * 基线为确定性模板与固定参数映射；可选大模型层仅做计数文案整理（A03）
+ * 与意图解析到固定参数（A04，白名单校验），未配置/失败自动回退基线。
+ * 不生成或执行任意数据库查询，不自动提供医疗决策；处理状态以业务记录为准。
  */
 @Service
 public class StaffAssistService {
@@ -44,10 +45,18 @@ public class StaffAssistService {
 
     private final StaffService staffService;
     private final StaffExtrasService extras;
+    private final LlmService llm;
 
-    public StaffAssistService(StaffService staffService, StaffExtrasService extras) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public StaffAssistService(StaffService staffService, StaffExtrasService extras,
+                              LlmService llm) {
         this.staffService = staffService;
         this.extras = extras;
+        this.llm = llm == null ? LlmService.disabled() : llm;
+    }
+
+    public StaffAssistService(StaffService staffService, StaffExtrasService extras) {
+        this(staffService, extras, LlmService.disabled());
     }
 
     /** A03：基于当前医护可见待办（已含咨询/访视/交接汇总）生成当日摘要。 */
@@ -57,7 +66,41 @@ public class StaffAssistService {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> list = notifications.get("list") instanceof List
                 ? (List<Map<String, Object>>) notifications.get("list") : List.of();
-        return summarize(list, LocalDate.now(ZONE));
+        return applyLlmWorkSummary(summarize(list, LocalDate.now(ZONE)), llm);
+    }
+
+    /**
+     * A03 模型层：仅把计数/类型（不含患者姓名、诊断、事项正文）喂模型
+     * 生成自然语言摘要 aiSummary；原始计数与模板 summary 始终保留，
+     * 模型文案不替代业务数据。未启用/失败保持 mode=template。
+     */
+    static Map<String, Object> applyLlmWorkSummary(Map<String, Object> out, LlmService llm) {
+        out.put("aiSummary", null);
+        if (llm == null || !llm.isEnabled()) return out;
+        StringBuilder counts = new StringBuilder();
+        if (out.get("sections") instanceof List) {
+            for (Object o : (List<?>) out.get("sections")) {
+                if (o instanceof Map) {
+                    Map<?, ?> sec = (Map<?, ?>) o;
+                    counts.append(sec.get("label")).append("待处理 ")
+                            .append(sec.get("pendingCount")).append(" 项；");
+                }
+            }
+        }
+        String prompt = "你是医护工作助手。根据以下今日工作计数，用一两句中文概括工作重点"
+                + "并提示先处理高优先级与超时项。只能使用给定计数，不得编造患者、病情或"
+                + "医疗建议，不得给出医疗决策。计数：待处理总数 " + out.get("pendingCount")
+                + "，高优先级 " + out.get("highPriorityCount")
+                + "，已超时 " + out.get("overdueCount") + "；" + counts;
+        var generated = llm.generate(prompt);
+        if (generated.isPresent()) {
+            out.put("mode", "llm");
+            out.put("model", llm.model());
+            out.put("aiSummary", generated.get());
+            out.put("note", "aiSummary 为模型基于计数整理的文案，仅辅助导航；"
+                    + "原始计数与处理状态以待办/咨询/访视/交接业务记录为准");
+        }
+        return out;
     }
 
     static Map<String, Object> summarize(List<Map<String, Object>> list, LocalDate date) {
@@ -120,7 +163,7 @@ public class StaffAssistService {
     /** A04：自然语言映射到固定指标/周期，复用质控统计；无法识别返回可选条件。 */
     public Map<String, Object> statsQuery(String token, String question) {
         staffService.requireStaff(token);
-        Map<String, Object> parsed = parseQuestion(question);
+        Map<String, Object> parsed = resolveParsed(question, llm);
         if (!Boolean.TRUE.equals(parsed.get("recognized"))) {
             return parsed;
         }
@@ -154,7 +197,9 @@ public class StaffAssistService {
         out.put("result", result);
         out.put("meta", stats.get("meta"));
         out.put("cancelReasonNote", stats.get("cancelReasonNote"));
-        out.put("note", "固定指标映射查询，未生成或执行任意数据库查询；口径见 result.definition 与 meta");
+        out.put("note", "固定指标映射查询（parseMode="
+                + out.getOrDefault("parseMode", "rule")
+                + "），未生成或执行任意数据库查询；口径见 result.definition 与 meta");
         return out;
     }
 
@@ -176,6 +221,7 @@ public class StaffAssistService {
                 ? 7 : 14;
         out.put("question", q);
         out.put("days", days);
+        out.put("parseMode", "rule");
         if (metricKey == null) {
             out.put("recognized", false);
             out.put("message", "无法识别该统计问题，请从可选指标中选择或换一种说法");
@@ -205,6 +251,70 @@ public class StaffAssistService {
         }
         if (dept != null) {
             out.put("dept", dept);
+        }
+        out.put("conditions", Map.of("metricKey", metricKey, "days", days,
+                "dept", out.getOrDefault("dept", "全部")));
+        return out;
+    }
+
+    /**
+     * A04 解析：先固定映射（parseMode=rule）；未识别且模型可用时，
+     * 模型仅把问题解析为固定指标/周期/科室 JSON，白名单校验后
+     * 再走现有统计（parseMode=llm）。禁止模型生成查询语句；
+     * 非法意图整体丢弃，回退未识别响应。
+     */
+    static Map<String, Object> resolveParsed(String question, LlmService llm) {
+        Map<String, Object> parsed = parseQuestion(question);
+        if (Boolean.TRUE.equals(parsed.get("recognized"))
+                || llm == null || !llm.isEnabled()) {
+            return parsed;
+        }
+        StringBuilder keys = new StringBuilder();
+        for (Map<String, Object> o : options()) {
+            keys.append(o.get("metricKey")).append("（").append(o.get("label")).append("） ");
+        }
+        String prompt = "把统计问题解析为 JSON，只输出 JSON，不要解释。格式："
+                + "{\"metricKey\":\"<指标>\",\"days\":<7或14或30>,\"dept\":\"<科室名或空>\"}。"
+                + "metricKey 只能取：" + keys
+                + "。无法对应时 metricKey 输出空字符串。不得生成 SQL 或查询语句。问题："
+                + (question == null ? "" : question.trim());
+        var generated = llm.generate(prompt);
+        if (generated.isEmpty()) return parsed;
+        Map<String, Object> intent = parseLlmIntent(generated.get(), question);
+        return intent == null ? parsed : intent;
+    }
+
+    /** 模型意图白名单校验：指标/周期非法整体丢弃（null），科室非法仅丢科室。 */
+    static Map<String, Object> parseLlmIntent(String text, String question) {
+        if (text == null) return null;
+        java.util.regex.Matcher mm = java.util.regex.Pattern
+                .compile("\"metricKey\"\\s*:\\s*\"([A-Za-z]+)\"").matcher(text);
+        if (!mm.find()) return null;
+        String metricKey = mm.group(1);
+        boolean allowed = options().stream()
+                .anyMatch(o -> metricKey.equals(o.get("metricKey")));
+        if (!allowed) return null;
+        int days = 14;
+        java.util.regex.Matcher dm = java.util.regex.Pattern
+                .compile("\"days\"\\s*:\\s*(\\d+)").matcher(text);
+        if (dm.find()) {
+            int d = Integer.parseInt(dm.group(1));
+            if (d != 7 && d != 14 && d != 30) return null;
+            days = d;
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("question", question == null ? "" : question.trim());
+        out.put("days", days);
+        out.put("parseMode", "llm");
+        out.put("recognized", true);
+        out.put("metricKey", metricKey);
+        java.util.regex.Matcher deptM = java.util.regex.Pattern
+                .compile("\"dept\"\\s*:\\s*\"([^\"]*)\"").matcher(text);
+        if (deptM.find()) {
+            String dept = deptM.group(1).trim();
+            if (dept.matches("[\\u4e00-\\u9fa5]{1,9}科")) {
+                out.put("dept", dept);
+            }
         }
         out.put("conditions", Map.of("metricKey", metricKey, "days", days,
                 "dept", out.getOrDefault("dept", "全部")));

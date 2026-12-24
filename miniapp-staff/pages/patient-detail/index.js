@@ -19,7 +19,7 @@ Page({
     checks: [], checksError: '',
     docTypes: DOC_TYPES, docType: '', doc: null, docLoading: false, docError: '',
     questionnaire: null, qRows: [], qError: '', qComment: '', qBusy: '',
-    summary: '', summarySources: [], summaryMeta: '', summaryError: '', summaryBusy: '',
+    summary: '', summarySources: [], summaryMeta: '', summaryError: '', summaryBusy: '', aiDraft: '', aiMode: '', aiModel: '',
     reviewComment: '', prep: null, prepHistory: [], prepError: '', prepItems: [{ title: '', detail: '' }], prepBusy: false
   },
   onLoad(options) { this.setData({ operId: options.operId || '' }); },
@@ -170,6 +170,7 @@ Page({
     try {
       const s = await api.summaryDraft(this.data.operId);
       this.setData({ summary: (s && s.content) || '', summaryError: '',
+        aiDraft: (s && s.aiDraft) || '', aiMode: (s && s.aiMode) || '', aiModel: (s && s.aiModel) || '',
         summaryMeta: s && s.savedBy ? '保存：' + s.savedBy + ' ' + fmt.fmtTime(s.savedAt) : '',
         summaryReview: s && s.reviewStatus ? fmt.reviewStatusLabel(s.reviewStatus) +
           (s.reviewedBy ? ' · ' + s.reviewedBy : '') : '' });
@@ -182,10 +183,16 @@ Page({
     try {
       const s = await api.generateSummary(this.data.operId);
       this.setData({ summary: (s && s.draft) || '', summarySources: (s && s.sources) || [],
+        aiDraft: (s && s.aiDraft) || '', aiMode: (s && s.aiMode) || '', aiModel: (s && s.aiModel) || '',
         summaryDisclaimer: (s && s.disclaimer) || '草稿需医护审核后使用，不构成医疗结论。' });
       wx.showToast({ title: '草稿已生成' });
     } catch (e) { wx.showToast({ title: e.message || '生成失败', icon: 'none' }); }
     this.setData({ summaryBusy: '' });
+  },
+  adoptAiDraft() {
+    if (!this.data.aiDraft) return;
+    this.setData({ summary: this.data.aiDraft });
+    wx.showToast({ title: '已填入编辑区，未自动保存', icon: 'none' });
   },
   async saveSummary() {
     if (!this.data.summary.trim()) { wx.showToast({ title: '草稿内容为空', icon: 'none' }); return; }

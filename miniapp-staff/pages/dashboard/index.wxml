@@ -28,9 +28,10 @@
       <view class="row"><view class="h2" style="margin:0">今日工作汇总</view>
         <text wx:if="{{workSummary}}" class="tag mint">待处理 {{workSummary.pendingCount || 0}}</text></view>
       <block wx:if="{{workSummary}}">
-        <view style="margin-top:14rpx">{{workSummary.summary}}</view>
+        <view style="margin-top:14rpx"><text class="tag {{workSummary.mode==='llm' ? 'mint' : ''}}">{{workSummary.modeLabel}}</text><text wx:if="{{workSummary.model}}" class="muted small"> {{workSummary.model}}</text></view>
+        <view style="margin-top:10rpx">{{workSummary.summaryText}}</view>
         <view class="muted small" style="margin-top:10rpx">
-          {{workSummary.date || ''}} · 高优先级 {{workSummary.highPriorityCount || 0}} · 已超时 {{workSummary.overdueCount || 0}} · 模板汇总，仅辅助导航</view>
+          {{workSummary.date || ''}} · 高优先级 {{workSummary.highPriorityCount || 0}} · 已超时 {{workSummary.overdueCount || 0}} · 仅辅助导航，处理状态以业务记录为准</view>
         <view wx:for="{{workSummary.sections}}" wx:key="key" class="kv" data-entry="{{item.entry}}" bindtap="goSummarySection">
           <text class="k">{{item.label}}</text>
           <text class="v">{{item.pendingCount}} 待处理 / 共 {{item.count}} ›</text></view>

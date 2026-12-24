@@ -62,6 +62,21 @@ platform:
   # 推送消息跳转链接前缀（医护 H5 备案 HTTPS 域名）；未配置时推送纯文本。
   notify-base-url: ${PLATFORM_NOTIFY_BASE_URL:}
 
+# 可选大模型层（A01 知识问答 / A02 摘要润色 / A03 工作汇总 / A04 意图解析）：
+# 默认关闭；未配置/调用失败自动回退检索、模板与固定映射，不伪造模型结果。
+# 数据边界：仅院方批准的本地/内网模型（如院内 Ollama/vLLM）；base-url 为
+# 公网地址时默认拒绝启用，确经院方批准才设 AI_ALLOW_EXTERNAL_ENDPOINT=true。
+# 真实病历不得发往未经批准的外部模型服务。api-key 只走环境变量。
+# 旧 surgery.help.ai-enabled/model 仍兼容（本地 Ollama）。
+ai:
+  enabled: ${AI_ENABLED:false}
+  provider: ${AI_PROVIDER:ollama}          # ollama | openai-compatible
+  base-url: ${AI_BASE_URL:http://127.0.0.1:11434}
+  model: ${AI_MODEL:qwen2.5:7b}
+  api-key: ${AI_API_KEY:}
+  timeout-seconds: ${AI_TIMEOUT_SECONDS:30}
+  allow-external-endpoint: ${AI_ALLOW_EXTERNAL_ENDPOINT:false}
+
 logging:
   level:
     com.hospital.surgerymobile: INFO

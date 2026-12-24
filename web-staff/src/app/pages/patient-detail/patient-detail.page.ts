@@ -46,6 +46,9 @@ export class PatientDetailPage implements OnInit {
 
   // 摘要草稿：生成后可编辑，保存前不视为正式记录
   summaryContent = '';
+  aiDraft = '';
+  aiMode = '';
+  aiModel = '';
   summarySources: SummaryDraftSource[] = [];
   sourceHint = '';
   summaryDisclaimer = '';
@@ -322,6 +325,9 @@ export class PatientDetailPage implements OnInit {
         this.summaryLoading = false;
         if (res.code === 0 && res.data) {
           if (res.data.content) this.summaryContent = res.data.content;
+          this.aiDraft = res.data.aiDraft || '';
+          this.aiMode = res.data.aiMode || '';
+          this.aiModel = res.data.aiModel || '';
           this.summarySavedBy = res.data.savedBy || '';
           this.summarySavedAt = res.data.savedAt || '';
           this.summaryStatus = res.data.status || '';
@@ -348,6 +354,9 @@ export class PatientDetailPage implements OnInit {
         this.summaryGenerating = false;
         if (res.code === 0) {
           this.summaryContent = res.data.draft || '';
+          this.aiDraft = res.data.aiDraft || '';
+          this.aiMode = res.data.aiMode || '';
+          this.aiModel = res.data.aiModel || '';
           this.summarySources = res.data.sources || [];
           this.summaryDisclaimer = res.data.disclaimer || '';
           this.summaryGeneratedAt = res.data.generatedAt || '';
@@ -367,6 +376,12 @@ export class PatientDetailPage implements OnInit {
         this.summaryError = err?.error?.message || '摘要草稿生成失败，请检查网络后重试';
       },
     });
+  }
+
+  adoptAiDraft(): void {
+    if (!this.aiDraft) return;
+    this.summaryContent = this.aiDraft;
+    this.summaryFeedback = 'AI润色草稿已填入编辑区，未自动保存，请审核后保存。';
   }
 
   saveSummary(): void {

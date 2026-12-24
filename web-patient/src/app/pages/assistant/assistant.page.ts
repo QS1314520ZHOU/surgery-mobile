@@ -8,6 +8,7 @@ interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
   mode?: string;
+  model?: string;
   sources?: AppHelpSource[];
 }
 
@@ -52,6 +53,7 @@ export class AssistantPage {
             role: 'assistant',
             text: r.data.answer,
             mode: r.data.mode,
+            model: r.data.model,
             sources: (r.data.sources || []).filter(s => !!s?.title)
           });
         } else {
@@ -96,6 +98,10 @@ export class AssistantPage {
 
   toggleExpand(item: KnowledgeItem) {
     this.expandedId = this.expandedId === item.id ? null : item.id;
+  }
+
+  modeLabel(mode?: string) {
+    return ({ llm: 'AI生成 · 基于院内已审核资料', retrieval: '资料检索', guide: '功能指南' } as Record<string, string>)[mode || ''] || '提示';
   }
 
   stageLabel(s?: string) {

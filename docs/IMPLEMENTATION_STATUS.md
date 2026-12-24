@@ -270,3 +270,38 @@
 | S11 人员工作量 | `GET /api/staff/stats` 的 `workload.byPerson{available,list[{staffName,staffId,visitAssigned,visitCompleted,taskClaimed,taskProcessed,checkConfirmed,handoverConfirmed,consultReplied,prepPublished,total}],note}` | 基于自有库可归属记录按统计周期计数：访视分配/完成、待办认领/处理、核查确认、交接确认、咨询回复、准备发布；口径为应用内操作量、非临床工作量，不推算手术归属；无记录 `available=false,list=[]` 并注明；部分记录仅姓名，同名可能合并 |
 
 后端测试 143/143 通过（新增 BackendFieldGapsTest 9 个；javac --release 15 编译 main+test）。未连 Mongo 运行时联调，文书真实时间字段落点待真库核对。
+
+## 可选大模型层（A01-A04，2026-12-24）
+
+统一封装 `LlmService`（`LlmHttpClient`/`JdkLlmHttpClient`，HTTP 可 mock）。
+配置走 `application.yml` 的 `ai:` 段 + 环境变量，默认关闭：
+
+| 配置 | 环境变量 | 默认 |
+|---|---|---|
+| `ai.enabled` | `AI_ENABLED` | `false` |
+| `ai.provider` | `AI_PROVIDER` | `ollama`（或 `openai-compatible`） |
+| `ai.base-url` | `AI_BASE_URL` | `http://127.0.0.1:11434` |
+| `ai.model` | `AI_MODEL` | `qwen2.5:7b` |
+| `ai.api-key` | `AI_API_KEY` | 空（仅环境变量，不写日志） |
+| `ai.timeout-seconds` | `AI_TIMEOUT_SECONDS` | `30` |
+| `ai.allow-external-endpoint` | `AI_ALLOW_EXTERNAL_ENDPOINT` | `false` |
+
+旧 `surgery.help.ai-enabled` / `surgery.help.model` 仍兼容（本地 Ollama）。
+
+**数据边界**：仅院方批准的本地/内网模型；`base-url` 为公网地址时默认拒绝
+启用，确经院方批准才设 `AI_ALLOW_EXTERNAL_ENDPOINT=true`。真实病历不得
+发往未经批准的外部模型服务。未配置/调用失败一律回退现有检索、模板与
+固定映射，绝不伪造模型结果；不自动医疗决策。
+
+| 编号 | 模型层行为 | 回退 |
+|---|---|---|
+| A01 知识问答 | 检索到已审核（`approved`）资料且模型可用时，仅基于资料生成，返回 `mode=llm`+`model`+`sources`；医疗问题先拦截、不调用模型；种子条目为待审核不参与生成 | `mode=retrieval` 检索拼接 / `mode=guide` 功能指南 |
+| A02 摘要草稿 | 模型润色模板草稿为 `aiDraft`（固定「需医护审核」标注，`aiMode=llm`+`aiModel`），来源定位保留；仅本地/内网配置启用 | `aiDraft=null`、`aiMode=template`，模板 `draft` 不变 |
+| A03 工作汇总 | 仅计数/类型（不含姓名、诊断、事项正文）生成 `aiSummary`，`mode=llm`+`model`；原始计数与模板 `summary` 始终返回，模型文案不替代业务数据 | `mode=template`、`aiSummary=null` |
+| A04 自然语言统计 | 固定映射未识别时模型解析意图为固定指标/周期/科室 JSON，白名单校验（非法整体丢弃），再走现有统计，返回 `parseMode=llm`；禁止模型生成查询语句 | `parseMode=rule`；未识别返回可选指标 |
+
+后端测试 157/157 通过（新增 `LlmServiceTest` 14 个：未启用不调用、公网端点
+默认拦截、Ollama/OpenAI 兼容生成、失败回退、医疗拦截不调用模型、A01 已审核
+生成与检索回退、A03 aiSummary 与计数保留、A04 白名单与非法意图丢弃、
+A02 润色与回退；javac --release 15 编译 main+test）。未连真实模型/Mongo
+运行时联调；前端对 `mode=llm/aiSummary/aiDraft/parseMode` 的展示待接入。

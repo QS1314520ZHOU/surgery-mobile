@@ -27,7 +27,9 @@ Page({
         visitPending: visits ? (visits.pendingCount != null ? visits.pendingCount : (visits.list || []).length) : null,
         consultPending: consult ? (consult.pendingCount != null ? consult.pendingCount : (consult.list || []).length) : null,
         handoverPending: handovers ? (handovers.pendingInCount || 0) : null,
-        workSummary: summary || null,
+        workSummary: summary ? Object.assign({}, summary, {
+          summaryText: (summary.mode === 'llm' && summary.aiSummary) ? summary.aiSummary : (summary.summary || ''),
+          modeLabel: summary.mode === 'llm' ? 'AI 生成' : '模板汇总' }) : null,
         summaryError: summary ? '' : '工作汇总加载失败',
         emergency: ((emergency && emergency.list) || []).map(mapRow), myCases: ((myCases && myCases.list) || []).map(mapRow) });
       if (pendingCount > 0) wx.setTabBarBadge({ index: 3, text: String(Math.min(pendingCount, 99)) });

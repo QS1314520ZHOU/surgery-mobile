@@ -183,6 +183,35 @@ out.put("sources", sources);
 return out;
 }
 
+/**
+* 已审核命中条目（供 A01 大模型基于资料生成）：仅 reviewStatus=approved，
+* 种子条目为 pending（待院方审核）不参与生成。无命中返回空列表。
+*/
+public List<Map<String, Object>> approvedHits(String question) {
+List<Map<String, Object>> out = new ArrayList<>();
+if (question == null || question.isBlank()) return out;
+@SuppressWarnings("unchecked")
+List<Map<String, Object>> hits =
+(List<Map<String, Object>>) search(question).get("list");
+List<Map<String, Object>> pool = searchableEntries(false);
+for (Map<String, Object> hit : hits) {
+Map<String, Object> entry = byId(pool, String.valueOf(hit.get("id")));
+if (entry == null || !"approved".equals(entry.get("reviewStatus"))) continue;
+Map<String, Object> m = new LinkedHashMap<>();
+m.put("id", entry.get("id"));
+m.put("title", entry.get("title"));
+m.put("body", entry.get("body"));
+m.put("source", entry.get("source"));
+m.put("version", entry.get("version"));
+m.put("updatedAt", entry.get("updatedAt"));
+m.put("reviewStatus", entry.get("reviewStatus"));
+m.put("builtin", entry.get("builtin"));
+out.add(m);
+if (out.size() >= 2) break;
+}
+return out;
+}
+
 private Map<String, Object> sourceOf(Map<String, Object> e) {
 Map<String, Object> s = new LinkedHashMap<>();
 s.put("id", e.get("id"));

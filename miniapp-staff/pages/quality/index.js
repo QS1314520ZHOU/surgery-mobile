@@ -5,6 +5,7 @@ function formatStatsAnswer(a) {
   if (!a) return null;
   if (!a.recognized) {
     return { recognized: false, message: a.message || '无法识别该统计问题',
+      parseModeLabel: a.parseMode === 'llm' ? 'AI识别' : a.parseMode === 'rule' ? '规则识别' : '',
       options: a.options || [] };
   }
   const c = a.conditions || {};
@@ -28,6 +29,7 @@ function formatStatsAnswer(a) {
   else lines.push('暂无结果');
   const meta = a.meta || {};
   return { recognized: true,
+    parseModeLabel: a.parseMode === 'llm' ? 'AI识别' : a.parseMode === 'rule' ? '规则识别' : '',
     conditionText: '指标 ' + (a.matchedKeyword || c.metricKey || '') + ' · 近' + (c.days || a.days || '') +
       '天 · 科室 ' + (c.dept || '全部') + (a.deptMatched === false ? '（未匹配到该科室）' : ''),
     lines, note: a.note || '', cancelReasonNote: a.cancelReasonNote || '',

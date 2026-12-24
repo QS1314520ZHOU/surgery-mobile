@@ -247,6 +247,13 @@
         @if (summaryFeedback) {
           <p class="summary-feedback" role="status">{{ summaryFeedback }}</p>
         }
+        @if (aiDraft) {
+          <div class="summary-disclaimer" role="note">
+            <strong>AI润色草稿，需医护审核</strong>@if (aiModel) { · {{ aiModel }} }
+            <p style="white-space: pre-wrap">{{ aiDraft }}</p>
+            <button type="button" class="note-link summary-btn" (click)="adoptAiDraft()">采用到编辑区（不自动保存）</button>
+          </div>
+        }
         <label class="summary-label" for="summary-content">草稿内容（可编辑）</label>
         <textarea id="summary-content" class="summary-text" rows="7" maxlength="4000"
           [(ngModel)]="summaryContent" name="summaryContent"

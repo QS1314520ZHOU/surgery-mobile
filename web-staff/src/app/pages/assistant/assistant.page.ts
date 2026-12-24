@@ -17,7 +17,7 @@ export class AssistantPage implements OnInit {
   private api = inject(ApiService);
   question = '';
   busy = false;
-  messages: { role: 'user' | 'assistant'; text: string; mode?: string; sources?: { title: string; version?: string; updatedAt?: string }[] }[] = [];
+  messages: { role: 'user' | 'assistant'; text: string; mode?: string; model?: string; sources?: { title: string; version?: string; updatedAt?: string }[] }[] = [];
   suggestions = ['如何查看今日排班？', '如何查找患者？', '在哪里查看消息？'];
 
   // 院内知识检索：只检索审核资料条目，不生成医疗结论
@@ -34,7 +34,7 @@ export class AssistantPage implements OnInit {
     this.messages.push({ role: 'user', text: q });
     this.question = '';
     this.busy = true;
-    this.http.post<{code: number; message: string; data: {mode: string; answer: string; sources?: { title: string; version?: string; updatedAt?: string }[]}}>(
+    this.http.post<{code: number; message: string; data: {mode: string; model?: string; answer: string; sources?: { title: string; version?: string; updatedAt?: string }[]}}>(
       '/api/app-help', { question: q, role: 'staff' }
     ).subscribe({
       next: r => {
@@ -43,6 +43,7 @@ export class AssistantPage implements OnInit {
           role: 'assistant',
           text: r.code === 0 ? r.data.answer : r.message,
           mode: r.code === 0 ? r.data.mode : 'error',
+          model: r.code === 0 ? r.data.model : undefined,
           sources: r.code === 0 ? r.data.sources : undefined,
         });
       },

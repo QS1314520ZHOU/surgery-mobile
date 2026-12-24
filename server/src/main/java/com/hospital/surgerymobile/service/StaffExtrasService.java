@@ -34,15 +34,25 @@ public class StaffExtrasService {
     private final ProgressService progress;
     private final StaffService staffService;
     private final PatientService patientService;
+    private final LlmService llm;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public StaffExtrasService(MongoTemplate ordbTemplate, MongoTemplate appTemplate,
                               ProgressService progress, StaffService staffService,
-                              PatientService patientService) {
+                              PatientService patientService, LlmService llm) {
         this.ordb = ordbTemplate;
         this.app = appTemplate;
         this.progress = progress;
         this.staffService = staffService;
         this.patientService = patientService;
+        this.llm = llm == null ? LlmService.disabled() : llm;
+    }
+
+    public StaffExtrasService(MongoTemplate ordbTemplate, MongoTemplate appTemplate,
+                              ProgressService progress, StaffService staffService,
+                              PatientService patientService) {
+        this(ordbTemplate, appTemplate, progress, staffService, patientService,
+                LlmService.disabled());
     }
 
     /** 急诊看板：近 N 天急诊手术。 */
@@ -693,8 +703,10 @@ public class StaffExtrasService {
     }
 
     /**
-     * 摘要草稿生成（S10）：结构化字段确定性模板拼装，不接模型、不推断；
-     * 字段缺失写「未记录」，草稿须医护审核后使用。
+     * 摘要草稿生成（S10/A02）：结构化字段确定性模板拼装为 draft，不推断，
+     * 字段缺失写「未记录」。可选大模型层仅润色模板草稿为 aiDraft
+     * （仅本地/内网模型配置时启用，见 LlmService 数据边界；真实病历
+     * 不得发往未经院方批准的外部模型），来源定位保留，须医护审核。
      */
     public Map<String, Object> summaryDraft(String token, String operId) {
         staffService.requireStaff(token);
@@ -771,7 +783,30 @@ public class StaffExtrasService {
         out.put("sources", sources);
         out.put("generatedAt", Instant.now().toString());
         out.put("disclaimer", "草稿需医护审核后使用，不构成医疗结论");
+        applyAiDraft(out, draft, llm);
         return out;
+    }
+
+    /**
+     * A02 模型润色：成功时 aiDraft 带固定审核标注、aiMode=llm；
+     * 未启用/失败 aiDraft=null、aiMode=template，不伪造。
+     */
+    static void applyAiDraft(Map<String, Object> out, String draft, LlmService llm) {
+        out.put("aiDraft", null);
+        out.put("aiMode", "template");
+        if (llm == null || !llm.isEnabled() || draft == null || draft.isBlank()) {
+            return;
+        }
+        String prompt = "你是医护文书助手。仅润色下面摘要草稿的语句使其通顺简洁，"
+                + "不得增删或改动任何事实、数字与「未记录」标注，不得推断，"
+                + "不得给出诊断、用药、麻醉方案等医疗结论。只输出润色后正文。\n"
+                + draft;
+        var generated = llm.generate(prompt);
+        if (generated.isPresent()) {
+            out.put("aiDraft", "【AI 润色草稿，需医护审核】\n" + generated.get());
+            out.put("aiMode", "llm");
+            out.put("aiModel", llm.model());
+        }
     }
 
     /** 保存编辑后摘要草稿（自有库 staff_summary_drafts，审计不记 content）。 */
