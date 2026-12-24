@@ -164,6 +164,29 @@
 - 医护微信绑定与统一认证/RBAC 的关系：未接统一认证前医护小程序不建议正式上线。
 - 订阅授权记录与去重策略、排班变更/随访提醒触发时点待确认。
 
+## 企业微信 / 钉钉后端适配已实现（2026-12-24）
+
+医护端工作台免登与消息推送，配置驱动，未连真实平台联调。详见 `docs/PLATFORM_ADAPTERS.md`。
+
+| 需求 | 接口/触发 | 说明 |
+|---|---|---|
+| 双平台配置 | `application.yml` `platform.wecom` / `platform.dingtalk` / `platform.notify-base-url` | enabled/corp-id/agent-id/secret、enabled/corp-id/app-key/app-secret/agent-id 全部环境变量（`WECOM_*`/`DINGTALK_*`/`PLATFORM_NOTIFY_BASE_URL`）；密钥不进仓库 |
+| 平台状态 | `GET /api/platform/config` 附加 `wecom`/`dingtalk` | 返回 `{enabled,configured,corpId,agentId,note}`，不含密钥（corpId/agentId 为公开标识，前端免登需要） |
+| 企业微信免登 | `POST /api/platform/wecom/login {code}` | 网页授权 code 经 `auth/getuserinfo` 换 userid（外部联系人只返回 openid，拒绝发医护会话）；已绑定发医护会话，未绑定返回 bindTicket；未启用/缺参数 501 不伪造身份。小程序 code2session 未实现 |
+| 钉钉免登 | `POST /api/platform/dingtalk/login {code}` | 旧版 oapi：`gettoken` + `topapi/v2/user/getuserinfo` 换 userid，语义同上；新版 oauth2/accessToken 未混用 |
+| 绑定完成 | 医护 `POST /api/staff/login` 带 `bindTicket` | 先试企业微信/钉钉票据（`platform_bind_tickets`，只存哈希、带 platform 字段），不属于两平台再试微信票据；写 `platform_bindings{platform,externalId,staffId,status,boundAt}` 防串号，响应带 `platformBound/platform`。未接统一认证前过渡方案 |
+| 消息推送 | `PlatformNotifyService.notifyStaff/notifyStaffAny` + 交接班创建触发 | 企业微信应用消息（textcard/text）、钉钉工作通知（OA/text）；access_token 缓存与失效重试；配置齐全且接收人已绑定任一平台才发，未配置/未绑定 skipped，失败记 `platform_send_logs`（脱敏）不影响主流程；推送不含事项正文与患者信息 |
+
+新增自有库集合：`platform_bindings`、`platform_bind_tickets`、`platform_send_logs`。
+建议唯一索引：`platform_bindings(platform,externalId)`、`platform_bindings(platform,staffId)`；
+查询索引：`platform_send_logs(platform,createdAt)`；`platform_bind_tickets` 过期票据定期清理。
+
+### 本轮仍待院方/平台确认
+
+- 企业微信 CorpID/AgentId/Secret、可信域名、企业可信 IP、可见范围；钉钉 CorpId/AppKey/AppSecret/AgentId、可信域名、接口权限、IP 白名单就绪后工作台真机联调免登/绑定/推送。
+- 待办/咨询等推送触发口径、推送跳转路径（`PLATFORM_NOTIFY_BASE_URL`）待确认；平台 userid 与统一认证/RBAC 的关系待落地。
+
+
 ## 上线阻断项（未解决前不得正式上线）
 
 1. **演示通道仍保留**（本轮按要求不删除）：演示短信验证码、医护演示口令。正式环境必须关闭/清空，并接入 HIS 取号 + 真实短信通道、统一身份认证。
@@ -188,8 +211,8 @@
 ## 自动化测试（后端单元测试）
 
 - 位置：`server/src/test/java/com/hospital/surgerymobile/service/`，JUnit 5 + Mockito（由 `spring-boot-starter-test` 提供），纯单元测试：mock `MongoTemplate` 与协作 Service，不启动 Spring 上下文、不连真实 Mongo。
-- 覆盖（115 个用例）：`KnowledgeServiceTest`（检索排序/无结果/空查询/来源版本/医疗问题判定/引用/宣教条目）、`StaffHandoverServiceTest`（交接班参数校验、确认 404/403/幂等/成功）、`PatientExtrasServiceFamilyTest`（家属授权 active/expired/revoked 状态、脱敏字段白名单、scope 边界、创建校验与归属）、`StaffServiceStatsTest`（质控分母为 0 时 rate=null、每日量补零、旧比率口径、days 校验）、`PatientFlowServiceMessagesTest`（消息确定性 ID、阶段变更换 ID、未排班无排班通知、取消/急诊/术后消息、已读合并与未读计数）、`BusinessLoopServiceTest`（术前问卷校验/归属/审核、康复日记 pain 校验、准备发布校验与 version 递增）、`BusinessLoopTasksTest`（dueAt 规则、认领/转交/处理状态机、完整性 ok/missing/unknown 与分母、消息 ack 幂等与 needAck 合并）、`QualityConsultServiceTest`（质控整改状态机/校验/404、咨询留言校验/归属/脱敏/回复）、`RemainingListTest`（周转间隔均值中位数与样本不足、每日趋势分母为零、交接逐项确认/工号匹配/幂等、批量分配 skipped、摘要审核流）、`KnowledgeAdminEventsTest`（知识条目创建校验/列表合并种子/审核状态机/患者检索排除 pending 与医护检索标注/已审核引用、事件 since 解析与上限、双端事件聚合）、`WechatServiceTest`（未启用/缺密钥 501、config 不泄密、jscode errcode、bindTicket 绑定/已用/过期、已绑定发会话、access_token 缓存与提前刷新、发送成功/失败日志脱敏、token 失效重试、未配置发送 501、留言回复触发跳过/发送、解绑删除）。
+- 覆盖（127 个用例）：`KnowledgeServiceTest`（检索排序/无结果/空查询/来源版本/医疗问题判定/引用/宣教条目）、`StaffHandoverServiceTest`（交接班参数校验、确认 404/403/幂等/成功）、`PatientExtrasServiceFamilyTest`（家属授权 active/expired/revoked 状态、脱敏字段白名单、scope 边界、创建校验与归属）、`StaffServiceStatsTest`（质控分母为 0 时 rate=null、每日量补零、旧比率口径、days 校验）、`PatientFlowServiceMessagesTest`（消息确定性 ID、阶段变更换 ID、未排班无排班通知、取消/急诊/术后消息、已读合并与未读计数）、`BusinessLoopServiceTest`（术前问卷校验/归属/审核、康复日记 pain 校验、准备发布校验与 version 递增）、`BusinessLoopTasksTest`（dueAt 规则、认领/转交/处理状态机、完整性 ok/missing/unknown 与分母、消息 ack 幂等与 needAck 合并）、`QualityConsultServiceTest`（质控整改状态机/校验/404、咨询留言校验/归属/脱敏/回复）、`RemainingListTest`（周转间隔均值中位数与样本不足、每日趋势分母为零、交接逐项确认/工号匹配/幂等、批量分配 skipped、摘要审核流）、`KnowledgeAdminEventsTest`（知识条目创建校验/列表合并种子/审核状态机/患者检索排除 pending 与医护检索标注/已审核引用、事件 since 解析与上限、双端事件聚合）、`WechatServiceTest`（未启用/缺密钥 501、config 不泄密、jscode errcode、bindTicket 绑定/已用/过期、已绑定发会话、access_token 缓存与提前刷新、发送成功/失败日志脱敏、token 失效重试、未配置发送 501、留言回复触发跳过/发送、解绑删除）、`PlatformAdaptersTest`（企业微信/钉钉未启用/缺参数 501、config 不泄密、换码 errcode、外部用户拒绝、bindTicket 绑定/已用/过期/跨平台、已绑定发会话、token 缓存与提前刷新、推送跳过/成功日志脱敏/token 失效重试/业务错误不抛、门面分发）。
 - 正常环境运行：`cd server && mvn test`。
-- 本环境 Maven 中央仓库经代理 SSL 失败，改用等价方式实际运行并通过（115/115）：curl 下载 junit-platform-console-standalone 1.9.3、mockito-core 4.5.1、byte-buddy、objenesis 到本地 jars 目录（已有 spring/mongo/jackson），`javac -encoding UTF-8 --release 15 -cp 'jars/*'` 编译 main+test 后，用 junit-platform-console-standalone 以显式 jar 列表为 classpath 扫描运行（控制台不展开 classpath 通配符，需逐个列出 jar）。
+- 本环境 Maven 中央仓库经代理 SSL 失败，改用等价方式实际运行并通过（127/127）：curl 下载 junit-platform-console-standalone 1.9.3、mockito-core 4.5.1、byte-buddy、objenesis 到本地 jars 目录（已有 spring/mongo/jackson），`javac -encoding UTF-8 --release 15 -cp 'jars/*'` 编译 main+test 后，用 junit-platform-console-standalone 以显式 jar 列表为 classpath 扫描运行（控制台不展开 classpath 通配符，需逐个列出 jar）。
 - 未覆盖：需真实 Mongo 的集成路径（绑定/随访落库、待办处理、访视/摘要保存、质控周期聚合的真实字段口径、交接班并发确认），后续在测试库或 Testcontainers 环境补集成测试，并与主流程联调一并验收。
 - 仍需在测试 Mongo 环境执行 `mvn -DskipTests package` 及主流程联调（绑定→消息已读→准备确认→随访去重→医护待办处理→核查→质控；家属授权创建→家属查看→撤销/过期→随访任务→医护访视分配/记录→质控周期指标→知识检索→摘要草稿生成/保存→交接班创建/确认/待办提醒）后方可验收。

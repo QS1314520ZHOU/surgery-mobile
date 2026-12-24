@@ -44,6 +44,24 @@ platform:
       template-schedule-change: ${WECHAT_STAFF_TEMPLATE_SCHEDULE_CHANGE:}
       template-followup: ${WECHAT_STAFF_TEMPLATE_FOLLOWUP:}
 
+  # 企业微信（医护端工作台免登 + 应用消息）：默认关闭，参数由院方管理员
+  # 在企业微信管理后台建自建应用后提供，Secret 只走环境变量。见 docs/PLATFORM_ADAPTERS.md。
+  wecom:
+    enabled: ${WECOM_ENABLED:false}
+    corp-id: ${WECOM_CORP_ID:}
+    agent-id: ${WECOM_AGENT_ID:}
+    secret: ${WECOM_SECRET:}
+  # 钉钉（医护端工作台免登 + 工作通知）：默认关闭，参数由院方管理员
+  # 在钉钉开放平台建企业内部应用后提供，AppSecret 只走环境变量。
+  dingtalk:
+    enabled: ${DINGTALK_ENABLED:false}
+    corp-id: ${DINGTALK_CORP_ID:}
+    app-key: ${DINGTALK_APP_KEY:}
+    app-secret: ${DINGTALK_APP_SECRET:}
+    agent-id: ${DINGTALK_AGENT_ID:}
+  # 推送消息跳转链接前缀（医护 H5 备案 HTTPS 域名）；未配置时推送纯文本。
+  notify-base-url: ${PLATFORM_NOTIFY_BASE_URL:}
+
 logging:
   level:
     com.hospital.surgerymobile: INFO

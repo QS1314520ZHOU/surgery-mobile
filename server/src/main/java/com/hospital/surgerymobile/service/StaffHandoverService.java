@@ -6,6 +6,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -35,10 +36,19 @@ public class StaffHandoverService {
 
     private final MongoTemplate app;
     private final StaffService staffService;
+    private final PlatformNotifyService platforms;
 
-    public StaffHandoverService(MongoTemplate appTemplate, StaffService staffService) {
+    @Autowired
+    public StaffHandoverService(MongoTemplate appTemplate, StaffService staffService,
+                                PlatformNotifyService platforms) {
         this.app = appTemplate;
         this.staffService = staffService;
+        this.platforms = platforms;
+    }
+
+    /** 单测构造：不接平台推送。 */
+    StaffHandoverService(MongoTemplate appTemplate, StaffService staffService) {
+        this(appTemplate, staffService, null);
     }
 
     /** 创建交接班：校验接收人/事项/长度，写自有库并审计（审计不记事项正文）。 */
@@ -161,6 +171,19 @@ public class StaffHandoverService {
         out.put("id", id);
         out.put("status", "pending");
         out.put("createdAt", now);
+        // 企业微信/钉钉推送接收人：已绑定任一平台才发，未配置/未绑定 skipped，
+        // 失败只记 platform_send_logs，不影响交接创建。推送不含事项正文与患者信息。
+        if (platforms != null && toStaffId != null) {
+            try {
+                out.put("platformNotify", platforms.notifyStaffAny(toStaffId,
+                        "交接班待确认",
+                        fromStaff + " 向您交接 " + items.size()
+                                + " 项事项（" + shiftDate + "），请及时确认。",
+                        platforms.detailUrl("/handover")));
+            } catch (Exception ignored) {
+                // 推送异常不阻断交接创建。
+            }
+        }
         return out;
     }
 

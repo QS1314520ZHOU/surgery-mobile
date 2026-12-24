@@ -11,6 +11,7 @@ import com.hospital.surgerymobile.service.StaffExtrasService;
 import com.hospital.surgerymobile.service.StaffHandoverService;
 import com.hospital.surgerymobile.service.StaffService;
 import com.hospital.surgerymobile.service.StaffWorkbenchService;
+import com.hospital.surgerymobile.service.PlatformNotifyService;
 import com.hospital.surgerymobile.service.WechatService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,13 +37,15 @@ public class StaffController {
     private final QualityConsultService qualityConsult;
     private final RealtimeEventService events;
     private final WechatService wechat;
+    private final PlatformNotifyService platforms;
 
     public StaffController(StaffService service, StaffWorkbenchService workbench,
                            StaffExtrasService extras, KnowledgeService knowledge,
                            StaffHandoverService handovers, BusinessLoopService loop,
                            QualityConsultService qualityConsult,
                            RealtimeEventService events,
-                           WechatService wechat) {
+                           WechatService wechat,
+                           PlatformNotifyService platforms) {
         this.service = service;
         this.workbench = workbench;
         this.extras = extras;
@@ -52,25 +55,37 @@ public class StaffController {
         this.qualityConsult = qualityConsult;
         this.events = events;
         this.wechat = wechat;
+        this.platforms = platforms;
     }
 
     @PostMapping("/login")
     public ApiResponse<Map<String, Object>> login(@RequestBody LoginRequest req) {
         try {
             Map<String, Object> out = service.login(req);
-            // 微信未绑定登录下发的 bindTicket：口令登录成功后绑定 staffId
-            // （未接统一认证前的过渡方案，见 docs/MINIPROGRAM.md）。
+            // 平台未绑定免登下发的 bindTicket：口令登录成功后绑定 staffId
+            // （未接统一认证前的过渡方案，见 docs/MINIPROGRAM.md、
+            // docs/PLATFORM_ADAPTERS.md）。先试企业微信/钉钉票据，
+            // 不属于两平台再试微信票据。
             if (req.getBindTicket() != null && !req.getBindTicket().isBlank()) {
+                Object user = out.get("user");
+                String staffId = user instanceof Map
+                        ? String.valueOf(((Map<?, ?>) user).get("loginName"))
+                        : null;
                 try {
-                    Object user = out.get("user");
-                    String staffId = user instanceof Map
-                            ? String.valueOf(((Map<?, ?>) user).get("loginName"))
-                            : null;
-                    wechat.completeBind(req.getBindTicket(),
-                            WechatService.APP_STAFF, staffId);
-                    out.put("wechatBound", true);
+                    Map<String, Object> bound = platforms.tryCompleteBind(
+                            req.getBindTicket(), staffId);
+                    if (bound != null) {
+                        out.put("platformBound", true);
+                        out.put("platform", bound.get("platform"));
+                    } else {
+                        wechat.completeBind(req.getBindTicket(),
+                                WechatService.APP_STAFF, staffId);
+                        out.put("wechatBound", true);
+                    }
                 } catch (IllegalArgumentException e) {
+                    out.put("platformBound", false);
                     out.put("wechatBound", false);
+                    out.put("platformBindError", e.getMessage());
                     out.put("wechatBindError", e.getMessage());
                 }
             }
