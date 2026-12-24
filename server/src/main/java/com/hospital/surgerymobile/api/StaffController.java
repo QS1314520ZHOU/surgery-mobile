@@ -1,9 +1,11 @@
 package com.hospital.surgerymobile.api;
 
 import com.hospital.surgerymobile.model.ApiResponse;
+import com.hospital.surgerymobile.model.ApiException;
 import com.hospital.surgerymobile.model.LoginRequest;
 import com.hospital.surgerymobile.service.KnowledgeService;
 import com.hospital.surgerymobile.service.StaffExtrasService;
+import com.hospital.surgerymobile.service.StaffHandoverService;
 import com.hospital.surgerymobile.service.StaffService;
 import com.hospital.surgerymobile.service.StaffWorkbenchService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,13 +27,16 @@ public class StaffController {
     private final StaffWorkbenchService workbench;
     private final StaffExtrasService extras;
     private final KnowledgeService knowledge;
+    private final StaffHandoverService handovers;
 
     public StaffController(StaffService service, StaffWorkbenchService workbench,
-                           StaffExtrasService extras, KnowledgeService knowledge) {
+                           StaffExtrasService extras, KnowledgeService knowledge,
+                           StaffHandoverService handovers) {
         this.service = service;
         this.workbench = workbench;
         this.extras = extras;
         this.knowledge = knowledge;
+        this.handovers = handovers;
     }
 
     @PostMapping("/login")
@@ -300,6 +305,55 @@ public class StaffController {
             return ApiResponse.ok(extras.recordVisit(firstNonBlank(token, queryToken), operId, body));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+
+    @PostMapping("/handovers")
+    public ApiResponse<Map<String, Object>> createHandover(
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(handovers.create(firstNonBlank(token, queryToken), body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (ApiException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @GetMapping("/handovers")
+    public ApiResponse<Map<String, Object>> handovers(
+            @RequestParam(value = "box", required = false) String box,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(handovers.list(firstNonBlank(token, queryToken), box));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (ApiException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/handovers/{id}/confirm")
+    public ApiResponse<Map<String, Object>> confirmHandover(
+            @PathVariable("id") String id,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(handovers.confirm(firstNonBlank(token, queryToken), id));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (ApiException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
         } catch (IllegalArgumentException e) {
             return ApiResponse.error(400, e.getMessage());
         }

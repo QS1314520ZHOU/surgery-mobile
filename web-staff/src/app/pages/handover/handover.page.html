@@ -1,0 +1,190 @@
+<div class="page">
+  <div class="page-header">
+    <h1>交接班</h1>
+    <div class="sub">事项交接与接收确认@if (pendingInCount !== null) { · 待我确认 {{ pendingInCount }} 份 }</div>
+  </div>
+  <div class="content">
+    <section class="handover-summary" aria-label="交接概览">
+      <button type="button" class="visit-stat" (click)="setBox('in')"
+        [attr.aria-pressed]="box === 'in'">
+        <strong class="num">{{ pendingInCount ?? '—' }}</strong>
+        <span>待我确认</span>
+      </button>
+      <button type="button" class="visit-stat is-survey handover-new" (click)="toggleForm()"
+        [attr.aria-expanded]="showForm">
+        <strong>{{ showForm ? '收起表单' : '新建交接' }}</strong>
+        <span>交班给接班同事</span>
+      </button>
+    </section>
+
+    @if (showForm) {
+      <form class="handover-form" (ngSubmit)="create()" aria-label="新建交接">
+        <h2>新建交接</h2>
+        <div class="handover-grid">
+          <div class="handover-field">
+            <label for="handover-to">接收人姓名 *</label>
+            <input id="handover-to" [(ngModel)]="form.toStaff" name="toStaff"
+              placeholder="接班同事姓名" autocomplete="off" [disabled]="creating" />
+          </div>
+          <div class="handover-field">
+            <label for="handover-date">班次日期</label>
+            <input id="handover-date" type="date" [(ngModel)]="form.shiftDate" name="shiftDate"
+              [disabled]="creating" />
+          </div>
+        </div>
+
+        <h3>交接事项</h3>
+        @for (item of form.items; track $index) {
+          <fieldset class="handover-item-edit" [disabled]="creating">
+            <legend>事项 {{ $index + 1 }}</legend>
+            <div class="handover-field">
+              <label [attr.for]="'item-title-' + $index">标题 *</label>
+              <input [id]="'item-title-' + $index" [(ngModel)]="item.title"
+                [name]="'itemTitle' + $index" placeholder="如：3 间术后患者需复查" autocomplete="off" />
+            </div>
+            <div class="handover-field">
+              <label [attr.for]="'item-detail-' + $index">详情</label>
+              <textarea [id]="'item-detail-' + $index" rows="2" [(ngModel)]="item.detail"
+                [name]="'itemDetail' + $index" placeholder="补充说明、注意事项…"></textarea>
+            </div>
+            <div class="handover-grid">
+              <div class="handover-field">
+                <label [attr.for]="'item-priority-' + $index">优先级</label>
+                <select [id]="'item-priority-' + $index" [(ngModel)]="item.priority"
+                  [name]="'itemPriority' + $index">
+                  <option value="normal">普通</option>
+                  <option value="high">高优先级</option>
+                </select>
+              </div>
+              <div class="handover-field">
+                <label [attr.for]="'item-oper-' + $index">关联手术编号（可选）</label>
+                <input [id]="'item-oper-' + $index" [(ngModel)]="item.operId"
+                  [name]="'itemOper' + $index" placeholder="operId，可从患者详情查看" autocomplete="off" />
+              </div>
+            </div>
+            @if (form.items.length > 1) {
+              <button type="button" class="note-link handover-remove" (click)="removeItem($index)">
+                删除这条事项
+              </button>
+            }
+          </fieldset>
+        }
+        <button type="button" class="note-link handover-add" (click)="addItem()" [disabled]="creating">
+          + 添加事项
+        </button>
+
+        <div class="handover-field">
+          <label for="handover-note">备注</label>
+          <textarea id="handover-note" rows="2" [(ngModel)]="form.note" name="note"
+            placeholder="整体交接说明（可选）" [disabled]="creating"></textarea>
+        </div>
+
+        @if (formError) {
+          <p class="error handover-feedback" role="alert">{{ formError }}</p>
+        }
+        <div class="note-actions">
+          <button type="submit" class="process-btn" [disabled]="creating">
+            {{ creating ? '发出中…' : '发出交接' }}
+          </button>
+          <button type="button" class="note-link" (click)="toggleForm()" [disabled]="creating">取消</button>
+        </div>
+      </form>
+    }
+
+    <div class="filters handover-filters" role="group" aria-label="按交接方向筛选">
+      @for (b of boxes; track b.value) {
+        <button type="button" [class.active]="box === b.value"
+          [attr.aria-pressed]="box === b.value" (click)="setBox(b.value)">{{ b.label }}</button>
+      }
+    </div>
+
+    @if (actionError) {
+      <p class="error handover-banner" role="alert">{{ actionError }}</p>
+    }
+    @if (actionDone) {
+      <p class="visit-feedback is-ok handover-banner" role="status">{{ actionDone }}</p>
+    }
+
+    @if (loading) {
+      <div class="state-view" role="status">正在加载交接记录…</div>
+    } @else if (error) {
+      <div class="state-view is-error" role="alert">
+        <p>{{ error }}</p>
+        <button type="button" class="retry-btn" (click)="load()">重试</button>
+      </div>
+    } @else {
+      @for (h of list; track h.id) {
+        <article class="handover-card" [class.is-done]="isConfirmed(h)">
+          <div class="handover-top">
+            <span class="handover-route">
+              {{ h.fromStaff || '交班人' }} <span aria-hidden="true">→</span>
+              <span class="sr-only">交接给</span> {{ h.toStaff || '接收人' }}
+            </span>
+            <span class="tag-chip" [class.is-done]="isConfirmed(h)" [class.is-pending]="!isConfirmed(h)">
+              {{ statusLabel(h) }}
+            </span>
+          </div>
+          <div class="note-meta">
+            <span class="num">班次：{{ shiftLabel(h) }}</span>
+            @if (h.createdAt) { <span class="num">发出：{{ h.createdAt | date: 'MM-dd HH:mm' }}</span> }
+            @if (isConfirmed(h)) {
+              @if (h.confirmedBy) { <span>确认人：{{ h.confirmedBy }}</span> }
+              @if (h.confirmedAt) { <span class="num">确认：{{ h.confirmedAt | date: 'MM-dd HH:mm' }}</span> }
+            }
+          </div>
+
+          @if (h.items?.length) {
+            <ul class="handover-items">
+              @for (item of h.items; track $index) {
+                <li [class.is-high]="isHigh(item)">
+                  <div class="handover-item-head">
+                    <span class="handover-item-title">{{ item.title }}</span>
+                    @if (isHigh(item)) {
+                      <span class="tag-chip is-high">高优先级</span>
+                    }
+                  </div>
+                  @if (item.detail) { <p>{{ item.detail }}</p> }
+                  @if (item.operId) {
+                    <a class="handover-oper-link" [routerLink]="['/patients', item.operId]">
+                      查看关联手术详情
+                    </a>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="visit-empty handover-empty">这份交接没有事项明细。</p>
+          }
+
+          @if (h.note) {
+            <p class="handover-note">备注：{{ h.note }}</p>
+          }
+
+          @if (canConfirm(h)) {
+            @if (confirmingId === h.id) {
+              <div class="handover-confirm-bar" role="group" aria-label="确认接收交接">
+                <span>确认已接收并知晓以上事项？</span>
+                <button type="button" class="process-btn" (click)="confirm(h)"
+                  [disabled]="!!submittingId">
+                  {{ submittingId === h.id ? '确认中…' : '确认接收' }}
+                </button>
+                <button type="button" class="note-link" (click)="cancelConfirm()"
+                  [disabled]="!!submittingId">再看看</button>
+              </div>
+            } @else {
+              <div class="note-actions">
+                <button type="button" class="process-btn" (click)="askConfirm(h)"
+                  [disabled]="!!submittingId">确认接收</button>
+              </div>
+            }
+          }
+        </article>
+      } @empty {
+        <div class="state-view">
+          <p>{{ box === 'in' ? '暂无收到的交接。' : box === 'out' ? '暂无我发出的交接，可点上方“新建交接”。' : '暂无交接记录。' }}</p>
+        </div>
+      }
+    }
+  </div>
+  <app-bottom-nav active="/" />
+</div>

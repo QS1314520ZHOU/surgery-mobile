@@ -1,4 +1,4 @@
-# 实施状态（第一阶段 P0 + 第二阶段家属授权/随访回收 + 第三阶段质控/知识检索/摘要草稿）
+# 实施状态（第一阶段 P0 + 第二阶段家属授权/随访回收 + 第三阶段质控/知识检索/摘要草稿 + 第四阶段交接班/小程序适配准备）
 
 更新：2026-12-24。需求基线：`docs/围手术期双端移动应用需求文档.md`。
 原则：ORDB 只读；所有新增写入只进自有库 `surgery_mobile`。
@@ -61,13 +61,34 @@
 - AI 边界不变：不接外部模型、不发送真实病历；本地模型（可选）仅做功能问答，正式知识检索扩围与摘要能力评估需院方批准。
 
 
+
+## 第四阶段已实现（后端接口，2026-12-24）
+
+| 需求 | 接口 | 说明 |
+|---|---|---|
+| S11 交接班创建 | `POST /api/staff/handovers` | 医护鉴权；校验接收人非空（≤50 字）、事项 ≥1 且 ≤50 项、每项标题非空（≤200 字）、note/detail ≤1000 字、priority 仅 `normal/high`、`shiftDate` 为 yyyy-MM-dd（默认今天 Asia/Shanghai）；写自有库 `staff_handovers`（`status=pending`），审计 `staff_handover_create`（不记事项正文）；返回 `{id,status,createdAt}` |
+| S11 交接班列表 | `GET /api/staff/handovers?box=in\|out\|all`（默认 all） | in=接收人为当前医护、out=发出人为当前医护（姓名匹配）；按 createdAt 倒序上限 50；返回 `{list[{id,fromStaff,toStaff,shiftDate,items,note,status,createdAt,confirmedBy,confirmedAt}],pendingInCount}`，pendingInCount 为待我确认数（全量口径） |
+| S11 交接班确认 | `POST /api/staff/handovers/{id}/confirm` | 仅接收人可确认（姓名不匹配返回业务码 403，不存在 404）；幂等（已确认重复调用返回原 confirmedAt，不重复审计）；写 `confirmedBy/confirmedAt/status=confirmed` 并审计 |
+| S07 待办汇总 | `GET /api/staff/notifications` | 新增交接班待确认汇总一条（确定性 ID `staff-handover-pending-{最新交接id}`，新交接到达重新提醒；含高优先级事项时 level=high，`source=交接班`，operId 取首个带台次事项） |
+| 小程序配置骨架 | `GET /api/platform/config` | 返回 `{wechatMiniEnabled,subscribeTemplates,note}`；开关读配置 `app.wechat.mini-enabled`（环境变量 `WECHAT_MINI_ENABLED`，默认 false），密钥齐全才报 true；模板 ID 经 `WECHAT_SUBSCRIBE_TEMPLATES` 注入 |
+| 小程序登录占位 | `POST /api/platform/wechat/login` | 未启用/缺 AppID·AppSecret/未接入换取 openid 均返回业务码 501 并说明原因，code 为空 400；不调用微信接口、不伪造 openid。接入方案见 `docs/MINIPROGRAM.md` |
+
+第四阶段新增自有库集合：`staff_handovers`。建议唯一索引：`staff_handovers(id)`，以及 `(toStaff,status,createdAt)`、`(fromStaff,createdAt)`。
+小程序适配文档：`docs/MINIPROGRAM.md`（页面映射、登录流程、订阅消息模板清单、生命周期/刷新、域名白名单、安全、验收清单）。
+
+### 第四阶段仍待院方/平台确认
+
+- 交接班责任口径：接收人当前以姓名匹配（无人员目录/RBAC，同名有串话风险）；正式应按工号/岗位交接，班次定义（白/夜/备班）、未确认超时升级、交接事项是否需关联台次强制校验、保存期限待院方确认。
+- 小程序账号与资质：患者/医护小程序 AppID、主体类目、隐私协议、订阅消息模板、备案域名与院内网关，均为上线前阻塞（见 `docs/MINIPROGRAM.md` §8）。
+- 院内联调未做：仍需测试 Mongo + HIS/短信/统一认证环境走全流程验收（见验证说明）。
+
 ## 上线阻断项（未解决前不得正式上线）
 
 1. **演示通道仍保留**（本轮按要求不删除）：演示短信验证码、医护演示口令。正式环境必须关闭/清空，并接入 HIS 取号 + 真实短信通道、统一身份认证。
 2. **RBAC 缺失**：医护端目前仅校验登录，未按岗位（医师/护士/质控）做权限分级；患者详情、文书、质控的可见范围需院方定义后落地。
 3. **Token 无过期与吊销策略**：绑定/会话 token 无有效期、无刷新、无设备绑定；需定过期时长、单设备策略与异常吊销。
 4. **ORDB 只读账号**：当前连接是否只读取决于部署账号权限，代码层无法保证；上线须使用只读账号并核对字段白名单（状态映射、人员关联规则）。
-5. **审计不完整**：已审计：解绑、家属授权创建/撤销、术后访视分配/记录；登录、查看文书、核查确认、待办处理、随访提交、家属查看等关键操作仍需统一审计与保存期限策略。
+5. **审计不完整**：已审计：解绑、家属授权创建/撤销、术后访视分配/记录、摘要草稿保存、交接班创建/确认；登录、查看文书、核查确认、待办处理、随访提交、家属查看等关键操作仍需统一审计与保存期限策略。
 6. **院方待确认**：临床核查项目与责任角色、宣教/准备内容审核发布流程、质控统计口径（分母与周期）、家属授权范围与有效期、数据保存与隐私要求。
 7. **AI 边界**：知识检索与摘要草稿已按确定性模板落地（见第三阶段），但知识条目未院方审核、摘要审核责任未定；禁止将真实病历发往未经院方批准的模型服务，扩围需院方批准。
 
@@ -80,5 +101,5 @@
 
 - 患者端、医护端均已 `npx ng build` 通过。
 - 后端已用 JDK 17 `javac --release 15` 对真实 Spring/Mongo/Jackson 依赖编译通过；Maven 中央仓库在本环境经代理 SSL 失败，未能跑完整 `mvn package`。
-- 第二、第三阶段后端同样已用上述 javac 方式编译通过；知识检索逻辑另以独立小程序验证命中排序与医疗问题拦截。
-- 仍需在测试 Mongo 环境执行 `mvn -DskipTests package` 及主流程联调（绑定→消息已读→准备确认→随访去重→医护待办处理→核查→质控；家属授权创建→家属查看→撤销/过期→随访任务→医护访视分配/记录→质控周期指标→知识检索→摘要草稿生成/保存）后方可验收。
+- 第二、第三、第四阶段后端同样已用上述 javac 方式编译通过；知识检索逻辑另以独立小程序验证命中排序与医疗问题拦截。
+- 仍需在测试 Mongo 环境执行 `mvn -DskipTests package` 及主流程联调（绑定→消息已读→准备确认→随访去重→医护待办处理→核查→质控；家属授权创建→家属查看→撤销/过期→随访任务→医护访视分配/记录→质控周期指标→知识检索→摘要草稿生成/保存→交接班创建/确认/待办提醒）后方可验收。

@@ -256,6 +256,47 @@ public class StaffExtrasService {
                     session.getString("trueName")));
         }
 
+        // 交接班待确认汇总（只一条；ID 含最新交接 id，新交接到达会重新提醒）
+        String me = session.getString("trueName");
+        if (me != null && !me.isBlank()) {
+            List<Document> pendingHandovers = app.find(new Query(
+                            Criteria.where("toStaff").is(me).and("status").is("pending"))
+                            .with(org.springframework.data.domain.Sort.by(
+                                    org.springframework.data.domain.Sort.Direction.DESC, "createdAt"))
+                            .limit(50),
+                    Document.class, "staff_handovers");
+            if (!pendingHandovers.isEmpty()) {
+                Document latest = pendingHandovers.get(0);
+                boolean anyHigh = false;
+                String firstOperId = null;
+                int itemCount = 0;
+                for (Document h : pendingHandovers) {
+                    Object rawItems = h.get("items");
+                    if (rawItems instanceof List) {
+                        for (Object o : (List<?>) rawItems) {
+                            if (o instanceof Document) {
+                                itemCount++;
+                                Document item = (Document) o;
+                                if ("high".equals(item.getString("priority"))) anyHigh = true;
+                                if (firstOperId == null && item.getString("operId") != null) {
+                                    firstOperId = item.getString("operId");
+                                }
+                            }
+                        }
+                    }
+                }
+                String latestId = latest.getString("id") != null
+                        ? latest.getString("id") : String.valueOf(latest.get("_id"));
+                list.add(note("staff-handover-pending-" + latestId,
+                        "交接班待确认 " + pendingHandovers.size() + " 份",
+                        "共 " + itemCount + " 项交接事项待你确认，打开交接班列表查看并确认",
+                        anyHigh ? "high" : "mid",
+                        latest.getString("createdAt") != null
+                                ? latest.getString("createdAt") : dayStart,
+                        "交接班", firstOperId, me));
+            }
+        }
+
         // 合并处理状态
         List<String> taskIds = new ArrayList<>();
         for (Map<String, Object> m : list) taskIds.add(String.valueOf(m.get("id")));

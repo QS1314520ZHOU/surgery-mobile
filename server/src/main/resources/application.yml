@@ -20,6 +20,16 @@ surgery:
   # 本地演示：短信验证码固定返回（无短信通道）
   mock-sms-code: "123456"
 
+# 微信小程序适配骨架（第四阶段）：默认关闭；密钥仅经环境变量注入，禁止写入仓库。
+# 启用前需院方提供小程序 AppID/AppSecret 与订阅消息模板，见 docs/MINIPROGRAM.md。
+app:
+  wechat:
+    mini-enabled: ${WECHAT_MINI_ENABLED:false}
+    app-id: ${WECHAT_MINI_APP_ID:}
+    app-secret: ${WECHAT_MINI_APP_SECRET:}
+    # 订阅消息模板 ID，逗号分隔，如 templateA,templateB
+    subscribe-templates: ${WECHAT_SUBSCRIBE_TEMPLATES:}
+
 logging:
   level:
     com.hospital.surgerymobile: INFO

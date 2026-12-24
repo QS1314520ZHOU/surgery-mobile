@@ -4,16 +4,17 @@ import { FormsModule } from '@angular/forms';
 import { ApiService, FamilyShare, FamilyShareScope, SurgerySummary } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { IconComponent } from '../../core/icon.component';
+import { PlatformService } from '../../core/platform.service';
 
 @Component({selector:'app-family-shares',imports:[DatePipe,FormsModule,BottomNavComponent,IconComponent],
 templateUrl:'./family-shares.page.html',styleUrl:'./family-shares.page.scss'})
 export class FamilySharesPage implements OnInit {
-  private api=inject(ApiService);
+  private api=inject(ApiService); private platform=inject(PlatformService);
   surgeries:SurgerySummary[]=[]; shares:FamilyShare[]=[];
   operId=''; scope:FamilyShareScope='progress_waiting'; expiresInHours=72;
   loading=true; loadError='';
   creating=false; createError='';
-  createdLink=''; copied=false; copyFailed=false;
+  createdLink=''; shareMessage=''; copyFailed=false; sharing=false;
   confirmRevokeToken=''; revokingToken=''; revokeError='';
 
   ngOnInit(){ this.load(); }
@@ -46,7 +47,7 @@ export class FamilySharesPage implements OnInit {
   }
   create(){
     if(this.creating||!this.operId) return;
-    this.creating=true; this.createError=''; this.copied=false; this.copyFailed=false;
+    this.creating=true; this.createError=''; this.shareMessage=''; this.copyFailed=false;
     this.api.createFamilyShare({operId:this.operId,scope:this.scope,expiresInHours:this.expiresInHours}).subscribe({
       next:res=>{
         this.creating=false;
@@ -61,16 +62,20 @@ export class FamilySharesPage implements OnInit {
       error:err=>{ this.creating=false; this.createError=err?.error?.message||'创建授权失败，请重试'; }
     });
   }
-  async copyLink(link:string){
-    this.copied=false; this.copyFailed=false;
+  async shareFamilyLink(link:string){
+    if(this.sharing) return;
+    this.sharing=true; this.shareMessage=''; this.copyFailed=false;
     try{
-      if(!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
-      await navigator.clipboard.writeText(link);
-      this.copied=true;
+      // 小程序内通知宿主分享，网页走系统分享/复制兜底（见 PlatformService）。
+      const result=await this.platform.shareLink({title:'家属查看手术进度',url:link,
+        text:'打开链接即可查看脱敏手术进度'});
+      if(result.ok && result.method==='clipboard') this.shareMessage='链接已复制，发给家属即可';
+      else if(result.ok) this.shareMessage='已调起分享，请选择家属发送';
+      else if(result.method!=='webShare') this.copyFailed=true;
+      // webShare 且未成功多为用户取消，不报错打扰。
     }catch{
-      // 剪贴板不可用时链接文本已在页面上展示，可长按复制。
       this.copyFailed=true;
-    }
+    }finally{ this.sharing=false; }
   }
   askRevoke(share:FamilyShare){ this.confirmRevokeToken=share.shareToken; this.revokeError=''; }
   cancelRevoke(){ this.confirmRevokeToken=''; }

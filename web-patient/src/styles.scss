@@ -42,6 +42,9 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* 小程序 web-view 兼容：env(safe-area-inset-*) 在小程序 webview 中同样生效
+   （刘海/底部横条），不支持的浏览器自动回退为 0；大字号只放大正文 px，
+   不依赖 rem/vw 缩放，与 webview 的 viewport 设置不冲突。 */
 .page {
   min-height: 100vh;
   padding-bottom: calc(68px + env(safe-area-inset-bottom));
@@ -981,7 +984,7 @@ h2 { font-size:19px; font-weight:800; letter-spacing:-.015em; }
 .state button { border:0; background:var(--primary-soft); color:var(--primary); border-radius:999px; padding:6px 12px; font-weight:700; cursor:pointer; }
 
 /* ===== 第一阶段 P0 补齐 ===== */
-/* 大字号：根节点 class 放大正文（标题等相对克制） */
+/* 大字号：根节点 class 放大正文（标题等相对克制）；小程序 webview 下同样生效 */
 html.large-text body { font-size: 17px; }
 html.large-text .page { font-size: 17px; line-height: 1.65; }
 html.large-text .muted, html.large-text .stage-body, html.large-text .stage-body-sm,

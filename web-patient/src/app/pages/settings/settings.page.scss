@@ -50,3 +50,14 @@
   color: var(--alert);
   font-weight: 600;
 }
+
+.notice-row { padding: 14px 16px; font-size: 14px; line-height: 1.6; color: var(--ink-2); }
+.notice-row p { margin: 0 0 8px; }
+.notice-row p:last-child { margin-bottom: 0; }
+.notice-row a { color: var(--primary); font-weight: 700; }
+.menu .subscribe-btn {
+  width: auto; min-height: 44px; margin-top: 4px; padding: 10px 18px;
+  border: 0; border-radius: 999px; background: var(--primary); color: #fff;
+  font-size: 14px; font-weight: 700; text-align: center;
+}
+.menu .subscribe-btn:disabled { opacity: .55; }

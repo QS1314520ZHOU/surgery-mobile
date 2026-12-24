@@ -82,6 +82,10 @@ export class NotificationsPage implements OnInit {
     return /访视|随访|问卷/.test(`${n.source || ''} ${n.title || ''}`);
   }
 
+  isHandover(n: NotificationItem): boolean {
+    return /交接/.test(`${n.source || ''} ${n.title || ''}`);
+  }
+
   process(n: NotificationItem): void {
     if (!this.isPending(n) || this.processingId) return;
     this.processingId = n.id;

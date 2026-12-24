@@ -27,6 +27,21 @@
       <a routerLink="/assistant">应用助手</a>
       <a routerLink="/messages">消息中心</a>
     </div>
+    <div class="section-title">消息提醒</div>
+    <div class="menu">
+      <div class="notice-row">
+        <p>手术排班、进度和随访提醒会发送到<a routerLink="/messages">站内消息</a>，请留意未读角标。</p>
+        @if (subscribeEnabled && inMiniProgram) {
+          <button type="button" class="subscribe-btn" [disabled]="subscribing" (click)="requestSubscribe()">
+            {{ subscribing ? '处理中…' : '开启微信订阅提醒' }}</button>
+        } @else if (subscribeEnabled) {
+          <p class="muted">微信订阅提醒已开通，请在小程序内开启；网页版请查看站内消息。</p>
+        } @else {
+          <p class="muted">小程序订阅消息待开通，开通后可在小程序内订阅微信提醒；当前请查看站内消息。</p>
+        }
+        @if (subscribeMessage) { <p class="muted" role="status">{{ subscribeMessage }}</p> }
+      </div>
+    </div>
     <div class="section-title">显示</div>
     <div class="menu">
       <button type="button" class="switch-row" (click)="toggleLargeText()" [attr.aria-pressed]="prefs.largeText">

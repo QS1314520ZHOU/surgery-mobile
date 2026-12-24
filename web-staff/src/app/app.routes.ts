@@ -9,6 +9,7 @@ import { EmergencyPage } from './pages/emergency/emergency.page';
 import { MyCasesPage } from './pages/my-cases/my-cases.page';
 import { NotificationsPage } from './pages/notifications/notifications.page';
 import { VisitsPage } from './pages/visits/visits.page';
+import { HandoverPage } from './pages/handover/handover.page';
 import { authGuard } from './core/auth.guard';
 
 export const routes: Routes = [
@@ -23,5 +24,6 @@ export const routes: Routes = [
   { path: 'my-cases', component: MyCasesPage, canActivate: [authGuard] },
   { path: 'notifications', component: NotificationsPage, canActivate: [authGuard] },
   { path: 'visits', component: VisitsPage, canActivate: [authGuard] },
+  { path: 'handover', component: HandoverPage, canActivate: [authGuard] },
   { path: '**', redirectTo: '' },
 ];

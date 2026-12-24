@@ -176,6 +176,41 @@ export interface VisitsData {
   surveyPendingCount?: number;
 }
 
+export type HandoverBox = 'in' | 'out' | 'all';
+export type HandoverPriority = 'normal' | 'high';
+
+export interface HandoverItem {
+  operId?: string;
+  title: string;
+  detail?: string;
+  priority?: HandoverPriority | string;
+}
+
+export interface Handover {
+  id: string;
+  fromStaff?: string;
+  toStaff?: string;
+  shiftDate?: string;
+  items?: HandoverItem[];
+  note?: string;
+  status?: string;
+  createdAt?: string;
+  confirmedBy?: string;
+  confirmedAt?: string;
+}
+
+export interface HandoversData {
+  list: Handover[];
+  pendingInCount?: number;
+}
+
+export interface CreateHandoverReq {
+  toStaff: string;
+  shiftDate?: string;
+  note?: string;
+  items: HandoverItem[];
+}
+
 export interface CheckItem {
   item: string;
   checked: boolean;
@@ -341,6 +376,30 @@ export class ApiService {
     return this.http.post<ApiResponse<{ ok: boolean; visitStatus?: VisitStatus }>>(
       `/api/staff/visits/${encodeURIComponent(operId)}/record`,
       { note, status }
+    );
+  }
+
+  handovers(box: HandoverBox = 'in'): Observable<ApiResponse<HandoversData>> {
+    return this.http.get<ApiResponse<HandoversData>>('/api/staff/handovers', {
+      params: { box },
+    });
+  }
+
+  createHandover(
+    req: CreateHandoverReq
+  ): Observable<ApiResponse<{ id: string; status?: string; createdAt?: string }>> {
+    return this.http.post<ApiResponse<{ id: string; status?: string; createdAt?: string }>>(
+      '/api/staff/handovers',
+      req
+    );
+  }
+
+  confirmHandover(
+    id: string
+  ): Observable<ApiResponse<{ ok: boolean; status?: string; confirmedAt?: string }>> {
+    return this.http.post<ApiResponse<{ ok: boolean; status?: string; confirmedAt?: string }>>(
+      `/api/staff/handovers/${encodeURIComponent(id)}/confirm`,
+      {}
     );
   }
 

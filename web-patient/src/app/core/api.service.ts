@@ -87,6 +87,16 @@ export interface KnowledgeItem {
   source?:string; version?:string|number; updatedAt?:string;
   reviewed?:boolean; score?:number;
 }
+export interface PlatformConfig {
+  wechatMiniEnabled?:boolean;
+  subscribeTemplates?:string[];
+  note?:string;
+  miniProgramEnabled?:boolean;
+  subscribeMessageEnabled?:boolean;
+  subscribeTemplateIds?:string[];
+  templates?:Record<string,string>|string[];
+  platform?:string;
+}
 export interface ConsultInfo {
   operId:string; patient?:Record<string,unknown>; operName?:string; diagnosis?:string;
   mazuiMethodHis?:string; operLevel?:string;
@@ -156,5 +166,9 @@ export class ApiService {
   }
   knowledgeSearch(q:string){
     return this.http.get<ApiResponse<{list:KnowledgeItem[]}>>('/api/patient/knowledge/search',{params:{q}});
+  }
+  /** 平台配置（小程序/订阅消息是否开通）；接口未上线时调用方静默兜底。 */
+  platformConfig(){
+    return this.http.get<ApiResponse<PlatformConfig>>('/api/platform/config');
   }
 }

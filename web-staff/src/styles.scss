@@ -1456,3 +1456,104 @@ button.visit-stat[aria-pressed="true"] { outline: 2px solid var(--primary); outl
   display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px;
   color: var(--ink-3); font-size: 12px;
 }
+
+/* ============================================================
+   医护端第四阶段：交接班（沿用 UI v4 token）
+   快捷入口 6 格两行 / 交接统计 / 交接卡片 / 新建表单
+   ============================================================ */
+.shortcuts { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.shortcuts a { font-size: 13px; padding: 14px 4px 12px; }
+.shortcuts ui-icon { width: 23px; height: 23px; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+.handover-summary {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 16px 4px;
+}
+button.handover-new { cursor: pointer; }
+.handover-new strong { font-size: 20px; line-height: 1.2; font-weight: 850; color: var(--primary); }
+.handover-filters { margin: 12px 16px 14px; }
+.handover-banner { margin: 0 16px 12px; }
+.handover-feedback { margin: 12px 0 0; font-size: 13px; }
+
+.handover-card {
+  margin: 0 16px 12px; padding: 16px 18px; background: #fff;
+  border: 1px solid rgba(207,218,228,.72); border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.handover-card.is-done { opacity: .88; }
+.handover-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.handover-route { font-size: 16px; font-weight: 850; color: var(--navy); overflow-wrap: anywhere; }
+.handover-items { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.handover-items li {
+  padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface-2);
+}
+.handover-items li.is-high { border-color: #f5c6c0; background: #fff8f7; }
+.handover-item-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.handover-item-title { flex: 1; min-width: 140px; font-size: 14px; font-weight: 800; color: var(--ink); overflow-wrap: anywhere; }
+.tag-chip.is-high { background: var(--alert-soft); border-color: #f5c6c0; color: var(--alert); }
+.handover-items p { margin: 6px 0 0; font-size: 13px; line-height: 1.65; color: var(--ink-2); overflow-wrap: anywhere; }
+.handover-oper-link {
+  display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px;
+  color: var(--primary); font-size: 13px; font-weight: 750; text-decoration: none;
+}
+.handover-empty { margin-top: 14px; }
+.handover-note {
+  margin: 12px 0 0; padding: 11px 13px; border-radius: 12px;
+  background: var(--primary-soft); color: var(--ink-2);
+  font-size: 13px; line-height: 1.65; overflow-wrap: anywhere;
+}
+.handover-confirm-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  margin-top: 14px; padding: 12px 14px; border-radius: 14px;
+  background: var(--amber-soft); border: 1px solid #f3ddae;
+  color: #7a4d08; font-size: 13px; font-weight: 700;
+}
+.handover-confirm-bar span { flex: 1; min-width: 160px; }
+
+/* 新建交接表单 */
+.handover-form {
+  margin: 12px 16px 4px; padding: 18px; background: #fff;
+  border: 1px solid rgba(207,218,228,.72); border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.handover-form h2 { font-size: 16px; font-weight: 850; color: var(--navy); }
+.handover-form h3 { margin: 18px 0 10px; font-size: 14px; font-weight: 850; color: var(--navy); }
+.handover-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.handover-field { margin-top: 12px; }
+.handover-grid .handover-field { margin-top: 0; }
+.handover-field label {
+  display: block; margin-bottom: 6px; font-size: 12px; font-weight: 750; color: var(--ink-2);
+}
+.handover-field input, .handover-field select, .handover-field textarea {
+  width: 100%; box-sizing: border-box; min-height: 48px; padding: 12px 14px;
+  border: 1px solid var(--line-strong); border-radius: 14px; background: #fff;
+  font: inherit; font-size: 16px; line-height: 1.55; color: var(--ink);
+}
+.handover-field textarea { min-height: 64px; resize: vertical; }
+.handover-field input:focus, .handover-field select:focus, .handover-field textarea:focus {
+  outline: 2px solid var(--primary); outline-offset: 1px; border-color: var(--primary);
+}
+.handover-field input:disabled, .handover-field select:disabled,
+.handover-field textarea:disabled { opacity: .6; }
+.handover-item-edit {
+  margin: 0 0 12px; padding: 14px; border: 1px solid var(--line);
+  border-radius: 16px; background: var(--surface-2); min-width: 0;
+}
+.handover-item-edit legend {
+  padding: 0 6px; font-size: 12px; font-weight: 800; color: var(--ink-2);
+}
+.handover-item-edit .handover-field:first-of-type { margin-top: 4px; }
+.handover-add, .handover-remove { cursor: pointer; font: inherit; }
+.handover-remove { margin-top: 12px; border-color: #f5c6c0; color: var(--alert); }
+.handover-add:disabled, .handover-remove:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 380px) {
+  .handover-grid { grid-template-columns: 1fr; }
+  .handover-grid .handover-field { margin-top: 0; }
+}

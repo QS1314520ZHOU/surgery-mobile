@@ -1,0 +1,285 @@
+import { Component, OnInit, inject } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  ApiService,
+  Handover,
+  HandoverBox,
+  HandoverItem,
+} from '../../core/api.service';
+import { BottomNavComponent } from '../../core/bottom-nav.component';
+import { TokenService } from '../../core/token.service';
+
+interface DraftItem {
+  title: string;
+  detail: string;
+  priority: 'normal' | 'high';
+  operId: string;
+}
+
+const emptyItem = (): DraftItem => ({
+  title: '',
+  detail: '',
+  priority: 'normal',
+  operId: '',
+});
+
+/**
+ * 交接班（S11）：收到的待确认、我发出的、全部历史；
+ * 新建交接（事项可关联手术）与接收确认，确认人/时间留痕。
+ */
+@Component({
+  selector: 'app-handover',
+  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent],
+  templateUrl: './handover.page.html',
+  styleUrl: './handover.page.scss',
+})
+export class HandoverPage implements OnInit {
+  private api = inject(ApiService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private tokens = inject(TokenService);
+
+  readonly boxes: { value: HandoverBox; label: string }[] = [
+    { value: 'in', label: '收到的' },
+    { value: 'out', label: '我发出的' },
+    { value: 'all', label: '全部' },
+  ];
+
+  box: HandoverBox = 'in';
+  list: Handover[] = [];
+  pendingInCount: number | null = null;
+  loading = true;
+  error = '';
+
+  /** 正在二次确认的交接 id（先点“确认接收”，再点“确认”才提交）。 */
+  confirmingId = '';
+  /** 正在提交确认的交接 id，防重复。 */
+  submittingId = '';
+  actionError = '';
+  actionDone = '';
+
+  showForm = false;
+  form = {
+    toStaff: '',
+    shiftDate: this.today(),
+    note: '',
+    items: [emptyItem()] as DraftItem[],
+  };
+  formError = '';
+  creating = false;
+
+  private seq = 0;
+
+  get myName(): string {
+    return this.tokens.user?.trueName || '';
+  }
+
+  ngOnInit(): void {
+    const box = this.route.snapshot.queryParamMap.get('box');
+    if (box === 'in' || box === 'out' || box === 'all') {
+      this.box = box;
+    }
+    this.load();
+  }
+
+  private today(): string {
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  load(): void {
+    const seq = ++this.seq;
+    this.loading = true;
+    this.error = '';
+    this.api.handovers(this.box).subscribe({
+      next: (res) => {
+        if (seq !== this.seq) return;
+        this.loading = false;
+        if (res.code === 0) {
+          this.list = res.data.list || [];
+          this.pendingInCount =
+            res.data.pendingInCount ??
+            (this.box === 'in'
+              ? this.list.filter((h) => !this.isConfirmed(h)).length
+              : this.pendingInCount);
+        } else {
+          this.error = res.message || '加载失败';
+        }
+      },
+      error: (err) => {
+        if (seq !== this.seq) return;
+        this.loading = false;
+        this.error = err?.error?.message || '加载失败，请检查网络后重试';
+      },
+    });
+  }
+
+  setBox(value: HandoverBox): void {
+    if (this.box === value) return;
+    this.box = value;
+    this.confirmingId = '';
+    this.actionError = '';
+    this.actionDone = '';
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { box: value === 'in' ? null : value },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    this.load();
+  }
+
+  isConfirmed(h: Handover): boolean {
+    const s = (h.status || 'pending').toLowerCase();
+    return ['confirmed', 'done', 'completed', '已确认', '已接收'].includes(s);
+  }
+
+  statusLabel(h: Handover): string {
+    return this.isConfirmed(h) ? '已确认' : '待确认';
+  }
+
+  /** 只有接收人本人可确认；“收到的”页签默认即本人收到的。 */
+  canConfirm(h: Handover): boolean {
+    if (this.isConfirmed(h)) return false;
+    if (this.box === 'in') return true;
+    return !!this.myName && h.toStaff === this.myName;
+  }
+
+  isHigh(item: HandoverItem): boolean {
+    return (item.priority || '').toLowerCase() === 'high';
+  }
+
+  shiftLabel(h: Handover): string {
+    return h.shiftDate ? h.shiftDate.slice(0, 10) : '未注明日期';
+  }
+
+  askConfirm(h: Handover): void {
+    this.confirmingId = h.id;
+    this.actionError = '';
+    this.actionDone = '';
+  }
+
+  cancelConfirm(): void {
+    this.confirmingId = '';
+  }
+
+  confirm(h: Handover): void {
+    if (this.submittingId || !this.canConfirm(h)) return;
+    this.submittingId = h.id;
+    this.actionError = '';
+    this.actionDone = '';
+    this.api.confirmHandover(h.id).subscribe({
+      next: (res) => {
+        this.submittingId = '';
+        if (res.code === 0) {
+          h.status = res.data?.status || 'confirmed';
+          h.confirmedBy = this.myName || h.confirmedBy;
+          h.confirmedAt = res.data?.confirmedAt || new Date().toISOString();
+          this.confirmingId = '';
+          if (this.pendingInCount !== null && this.pendingInCount > 0) {
+            this.pendingInCount -= 1;
+          }
+          this.actionDone = '已确认接收，确认记录已留痕。';
+        } else {
+          this.actionError = res.message || '确认失败，请重试';
+        }
+      },
+      error: (err) => {
+        this.submittingId = '';
+        this.actionError = err?.error?.message || '确认失败，请检查网络后重试';
+      },
+    });
+  }
+
+  toggleForm(): void {
+    this.showForm = !this.showForm;
+    this.formError = '';
+    if (this.showForm && !this.form.shiftDate) {
+      this.form.shiftDate = this.today();
+    }
+  }
+
+  addItem(): void {
+    this.form.items.push(emptyItem());
+  }
+
+  removeItem(index: number): void {
+    if (this.form.items.length <= 1) return;
+    this.form.items.splice(index, 1);
+  }
+
+  create(): void {
+    if (this.creating) return;
+    const toStaff = this.form.toStaff.trim();
+    if (!toStaff) {
+      this.formError = '请填写接收人姓名。';
+      return;
+    }
+    if (this.myName && toStaff === this.myName) {
+      this.formError = '接收人不能是自己，请填写接班同事姓名。';
+      return;
+    }
+    const items: HandoverItem[] = [];
+    for (let i = 0; i < this.form.items.length; i++) {
+      const it = this.form.items[i];
+      const title = it.title.trim();
+      if (!title) {
+        this.formError = `第 ${i + 1} 条事项标题不能为空。`;
+        return;
+      }
+      items.push({
+        title,
+        detail: it.detail.trim() || undefined,
+        priority: it.priority,
+        operId: it.operId.trim() || undefined,
+      });
+    }
+    this.creating = true;
+    this.formError = '';
+    this.actionError = '';
+    this.actionDone = '';
+    this.api
+      .createHandover({
+        toStaff,
+        shiftDate: this.form.shiftDate || undefined,
+        note: this.form.note.trim() || undefined,
+        items,
+      })
+      .subscribe({
+        next: (res) => {
+          this.creating = false;
+          if (res.code === 0) {
+            this.form = {
+              toStaff: '',
+              shiftDate: this.today(),
+              note: '',
+              items: [emptyItem()],
+            };
+            this.showForm = false;
+            this.actionDone = `交接已发出，等待 ${toStaff} 确认接收。`;
+            // 切到“我发出的”并刷新，刚发出的排在最前
+            if (this.box !== 'out') {
+              this.box = 'out';
+              void this.router.navigate([], {
+                relativeTo: this.route,
+                queryParams: { box: 'out' },
+                queryParamsHandling: 'merge',
+                replaceUrl: true,
+              });
+            }
+            this.load();
+          } else {
+            this.formError = res.message || '发出失败，请重试（填写内容已保留）';
+          }
+        },
+        error: (err) => {
+          this.creating = false;
+          this.formError =
+            err?.error?.message || '发出失败，请检查网络后重试（填写内容已保留）';
+        },
+      });
+  }
+}

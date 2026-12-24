@@ -58,9 +58,10 @@
             <div class="share-result">
               <p class="share-ok">✓ 授权已创建，把下面链接发给家属即可</p>
               <p class="share-link num">{{ createdLink }}</p>
-              <button type="button" class="copy-btn" (click)="copyLink(createdLink)">
-                <ui-icon name="share" />{{ copied ? '已复制' : '复制链接' }}</button>
-              @if (copyFailed) { <p class="muted share-hint">自动复制失败，请长按上方链接手动复制</p> }
+              <button type="button" class="copy-btn" [disabled]="sharing" (click)="shareFamilyLink(createdLink)">
+                <ui-icon name="share" />{{ sharing ? '处理中…' : '分享链接' }}</button>
+              @if (shareMessage) { <p class="muted share-hint" role="status">{{ shareMessage }}</p> }
+              @if (copyFailed) { <p class="muted share-hint">自动分享失败，请长按上方链接手动复制</p> }
             </div>
           }
         </div>
@@ -85,13 +86,14 @@
             @if (statusOf(share) === 'active') {
               <p class="share-link num">{{ shareLink(share.shareToken) }}</p>
               <div class="share-actions">
-                <button type="button" class="copy-btn" (click)="copyLink(shareLink(share.shareToken))">
-                  <ui-icon name="share" />复制链接</button>
+                <button type="button" class="copy-btn" [disabled]="sharing" (click)="shareFamilyLink(shareLink(share.shareToken))">
+                  <ui-icon name="share" />分享链接</button>
                 @if (confirmRevokeToken !== share.shareToken) {
                   <button type="button" class="revoke-btn" [disabled]="!!revokingToken" (click)="askRevoke(share)">撤销授权</button>
                 }
               </div>
-              @if (copyFailed) { <p class="muted share-hint">自动复制失败，请长按上方链接手动复制</p> }
+              @if (shareMessage) { <p class="muted share-hint" role="status">{{ shareMessage }}</p> }
+              @if (copyFailed) { <p class="muted share-hint">自动分享失败，请长按上方链接手动复制</p> }
               @if (confirmRevokeToken === share.shareToken) {
                 <div class="confirm-box share-confirm" role="alert">
                   <p>确认撤销？撤销后家属将立即无法通过该链接查看进度。</p>

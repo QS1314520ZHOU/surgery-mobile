@@ -1,7 +1,8 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink, Router } from '@angular/router';
-import { ApiService, Profile } from '../../core/api.service';
+import { ApiService, PlatformConfig, Profile } from '../../core/api.service';
+import { PlatformService } from '../../core/platform.service';
 import { TokenService } from '../../core/token.service';
 import { UnreadService } from '../../core/unread.service';
 import { PreferencesService } from '../../core/preferences.service';
@@ -12,10 +13,44 @@ templateUrl:'./settings.page.html',styleUrl:'./settings.page.scss'})
 export class SettingsPage implements OnInit {
   private api=inject(ApiService); private tokens=inject(TokenService);
   private unread=inject(UnreadService); private router=inject(Router);
-  prefs=inject(PreferencesService);
+  prefs=inject(PreferencesService); private platform=inject(PlatformService);
   profile:Profile|null=null; loading=true; error='';
   confirmUnbind=false; unbinding=false; unbindError='';
-  ngOnInit(){ this.load(); }
+  platformConfig:PlatformConfig|null=null;
+  subscribing=false; subscribeMessage='';
+  ngOnInit(){ this.load(); this.loadPlatformConfig(); }
+  private loadPlatformConfig(){
+    // 平台配置接口可能尚未上线：失败静默，按未开通展示，不阻断个人中心。
+    this.api.platformConfig().subscribe({
+      next:res=>{ if(res.code===0) this.platformConfig=res.data||null; },
+      error:()=>{ this.platformConfig=null; }
+    });
+  }
+  get inMiniProgram(){ return this.platform.isWechatMiniProgram(); }
+  get subscribeTemplateIds():string[]{
+    const c=this.platformConfig; if(!c) return [];
+    if(c.subscribeTemplates?.length) return c.subscribeTemplates.filter(Boolean);
+    if(c.subscribeTemplateIds?.length) return c.subscribeTemplateIds.filter(Boolean);
+    if(Array.isArray(c.templates)) return c.templates.filter(Boolean);
+    if(c.templates) return Object.values(c.templates).filter(Boolean);
+    return [];
+  }
+  get subscribeEnabled(){
+    return !!(this.platformConfig?.wechatMiniEnabled ?? this.platformConfig?.subscribeMessageEnabled) && this.subscribeTemplateIds.length>0;
+  }
+  async requestSubscribe(){
+    if(this.subscribing||!this.subscribeEnabled) return;
+    this.subscribing=true; this.subscribeMessage='';
+    try{
+      const result=await this.platform.requestSubscribeMessage(this.subscribeTemplateIds);
+      this.subscribeMessage={
+        accepted:'已开启订阅提醒，手术进度变化时将通过微信通知您',
+        rejected:'未开启订阅提醒，可稍后再试；站内消息仍可查看',
+        unsupported:'当前环境暂不支持订阅消息，请在小程序内开启',
+        failed:'开启失败，请稍后再试；站内消息仍可查看'
+      }[result.status];
+    }finally{ this.subscribing=false; }
+  }
   load(){
     this.loading=true; this.error='';
     this.api.profile().subscribe({
