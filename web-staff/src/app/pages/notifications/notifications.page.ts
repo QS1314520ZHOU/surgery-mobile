@@ -1,5 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, NotificationItem } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
@@ -13,7 +14,7 @@ type SortMode = 'newest' | 'oldest';
 
 @Component({
   selector: 'app-notifications',
-  imports: [DatePipe, RouterLink, BottomNavComponent],
+  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent],
   templateUrl: './notifications.page.html',
   styleUrl: './notifications.page.scss',
 })
@@ -29,6 +30,10 @@ export class NotificationsPage implements OnInit {
   error = '';
   processError = '';
   processingId = '';
+  actingId = '';
+  transferOpenId = '';
+  transferTo: Record<string, string> = {};
+  overdueOnly = false;
   private seq = 0;
 
   statusFilter: StatusFilter = 'all';
@@ -73,6 +78,7 @@ export class NotificationsPage implements OnInit {
     }
     if (qp.get('sort') === 'oldest') this.sortMode = 'oldest';
     if (qp.get('pin') === '0') this.pinHigh = false;
+    this.overdueOnly = qp.get('overdue') === '1';
     this.load();
   }
 
@@ -102,19 +108,21 @@ export class NotificationsPage implements OnInit {
   }
 
   /** 顶部统计：待处理含处理中；高优先级只统计未办结，避免已处理的高优先级长期占数。 */
-  get stats(): { pending: number; high: number; processed: number } {
+  get stats(): { pending: number; high: number; processed: number; overdue: number } {
     let pending = 0;
     let high = 0;
     let processed = 0;
+    let overdue = 0;
     for (const n of this.list) {
       if (this.statusOf(n) === 'processed') {
         processed += 1;
       } else {
         pending += 1;
         if (this.isHigh(n)) high += 1;
+        if (this.isOverdue(n)) overdue += 1;
       }
     }
-    return { pending, high, processed };
+    return { pending, high, processed, overdue };
   }
 
   get visible(): NotificationItem[] {
@@ -123,7 +131,8 @@ export class NotificationsPage implements OnInit {
         (this.statusFilter === 'all' || this.statusOf(n) === this.statusFilter) &&
         (this.sourceFilter === 'all' || this.sourceCategory(n) === this.sourceFilter) &&
         (this.assigneeFilter === 'all' ||
-          (this.assigneeFilter === 'mine' ? this.isMine(n) : !this.assigneeOf(n)))
+          (this.assigneeFilter === 'mine' ? this.isMine(n) : !this.assigneeOf(n))) &&
+        (!this.overdueOnly || this.isOverdue(n))
     );
     const dir = this.sortMode === 'newest' ? -1 : 1;
     return filtered.sort((a, b) => {
@@ -139,7 +148,8 @@ export class NotificationsPage implements OnInit {
     return (
       this.statusFilter !== 'all' ||
       this.sourceFilter !== 'all' ||
-      this.assigneeFilter !== 'all'
+      this.assigneeFilter !== 'all' ||
+      this.overdueOnly
     );
   }
 
@@ -153,6 +163,7 @@ export class NotificationsPage implements OnInit {
         assignee: this.assigneeFilter !== 'all' ? this.assigneeFilter : null,
         sort: this.sortMode !== 'newest' ? this.sortMode : null,
         pin: this.pinHigh ? null : '0',
+        overdue: this.overdueOnly ? '1' : null,
       },
       queryParamsHandling: 'merge',
     });
@@ -183,10 +194,16 @@ export class NotificationsPage implements OnInit {
     this.syncQuery();
   }
 
+  toggleOverdueOnly(): void {
+    this.overdueOnly = !this.overdueOnly;
+    this.syncQuery();
+  }
+
   clearFilters(): void {
     this.statusFilter = 'all';
     this.sourceFilter = 'all';
     this.assigneeFilter = 'all';
+    this.overdueOnly = false;
     this.syncQuery();
   }
 
@@ -195,7 +212,7 @@ export class NotificationsPage implements OnInit {
     if (['processed', 'done', 'completed', '已处理', '已完成'].includes(s)) {
       return 'processed';
     }
-    if (s === 'processing' || s === '处理中') return 'processing';
+    if (['processing', 'claimed', '处理中', '已认领'].includes(s)) return 'processing';
     return 'pending';
   }
 
@@ -251,7 +268,19 @@ export class NotificationsPage implements OnInit {
   }
 
   assigneeOf(n: NotificationItem): string {
-    return (n.assignee || '').trim();
+    return (n.assignee || n.claimedBy || '').trim();
+  }
+
+  isOverdue(n: NotificationItem): boolean {
+    if (!this.isPending(n)) return false;
+    if (typeof n.overdue === 'boolean') return n.overdue;
+    const due = Date.parse(n.dueAt || '');
+    return !Number.isNaN(due) && due < Date.now();
+  }
+
+  claimedByMe(n: NotificationItem): boolean {
+    const me = (this.tokens.user?.trueName || '').trim();
+    return !!me && (n.claimedBy || '').trim() === me;
   }
 
   /** 与我相关：责任人或处理人是当前登录医护（姓名或工号匹配）。 */
@@ -261,7 +290,7 @@ export class NotificationsPage implements OnInit {
     const me = [user.trueName, user.loginName]
       .map((v) => (v || '').trim())
       .filter(Boolean);
-    return [n.assignee, n.processedBy].some((v) => me.includes((v || '').trim()));
+    return [n.assignee, n.claimedBy, n.processedBy].some((v) => me.includes((v || '').trim()));
   }
 
   private timeOf(n: NotificationItem): number {
@@ -299,6 +328,65 @@ export class NotificationsPage implements OnInit {
       error: (err) => {
         this.processingId = '';
         this.processError = err?.error?.message || '处理失败，请检查网络后重试';
+      },
+    });
+  }
+  claim(n: NotificationItem): void {
+    if (!this.isPending(n) || this.actingId || this.claimedByMe(n)) return;
+    this.actingId = n.id;
+    this.processError = '';
+    this.api.claimNotification(n.id).subscribe({
+      next: (res) => {
+        this.actingId = '';
+        if (res.code === 0) {
+          n.claimedBy = res.data?.claimedBy || this.tokens.user?.trueName || n.claimedBy;
+          n.claimedAt = res.data?.claimedAt || new Date().toISOString();
+          n.assignee = n.claimedBy;
+          n.status = res.data?.status || 'processing';
+        } else {
+          this.processError = res.message || '认领失败，请重试';
+        }
+      },
+      error: (err) => {
+        this.actingId = '';
+        this.processError = err?.error?.message || '认领失败，请检查网络后重试';
+      },
+    });
+  }
+
+  toggleTransfer(n: NotificationItem): void {
+    this.transferOpenId = this.transferOpenId === n.id ? '' : n.id;
+    this.processError = '';
+  }
+
+  transfer(n: NotificationItem): void {
+    const toStaff = (this.transferTo[n.id] || '').trim();
+    if (!toStaff) {
+      this.processError = '请填写接收人姓名后再转交。';
+      return;
+    }
+    if (this.actingId) return;
+    this.actingId = n.id;
+    this.processError = '';
+    this.api.transferNotification(n.id, toStaff).subscribe({
+      next: (res) => {
+        this.actingId = '';
+        if (res.code === 0) {
+          n.transferredFrom =
+            res.data?.transferredFrom || n.claimedBy || n.assignee || this.tokens.user?.trueName || '';
+          n.assignee = res.data?.assignee || toStaff;
+          n.claimedBy = '';
+          n.claimedAt = '';
+          n.status = res.data?.status || 'pending';
+          this.transferOpenId = '';
+          this.transferTo[n.id] = '';
+        } else {
+          this.processError = res.message || '转交失败，请重试';
+        }
+      },
+      error: (err) => {
+        this.actingId = '';
+        this.processError = err?.error?.message || '转交失败，请检查网络后重试';
       },
     });
   }

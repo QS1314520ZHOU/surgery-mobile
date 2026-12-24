@@ -1,4 +1,4 @@
-# 实施状态（第一阶段 P0 + 第二阶段家属授权/随访回收 + 第三阶段质控/知识检索/摘要草稿 + 第四阶段交接班/小程序适配准备）
+# 实施状态（第一阶段 P0 + 第二阶段家属授权/随访回收 + 第三阶段质控/知识检索/摘要草稿 + 第四阶段交接班/小程序适配准备 + 业务闭环扩展）
 
 更新：2026-12-24。需求基线：`docs/围手术期双端移动应用需求文档.md`。
 原则：ORDB 只读；所有新增写入只进自有库 `surgery_mobile`。
@@ -82,6 +82,28 @@
 - 小程序账号与资质：患者/医护小程序 AppID、主体类目、隐私协议、订阅消息模板、备案域名与院内网关，均为上线前阻塞（见 `docs/MINIPROGRAM.md` §8）。
 - 院内联调未做：仍需测试 Mongo + HIS/短信/统一认证环境走全流程验收（见验证说明）。
 
+## 业务闭环扩展已实现（后端接口，2026-12-24）
+
+| 需求 | 接口 | 说明 |
+|---|---|---|
+| 统一待办中心 | `GET /api/staff/notifications`、`POST /api/staff/notifications/{id}/claim`、`POST /api/staff/notifications/{id}/transfer`、`POST /api/staff/notifications/{id}/process` | 每条增加 `claimedBy/claimedAt/transferredFrom/dueAt/dueRule/overdue`；认领状态 `processing`、转交回 `pending` 并记录 `transferredFrom`、处理 `processed`（认领后处理保留 claimedBy，幂等）；状态存自有库 `staff_task_processes` 扩展字段，认领/转交/处理写审计。dueAt 应用规则（待院方确认，`dueRule` 逐条注明）：急诊=生成+2h、核查/资料完整性=手术计划时间、访视=计划+3天、交接=创建+12h、其他=生成+24h；`overdue` 为未处理且已过 dueAt |
+| 术前资料完整性 | `GET /api/staff/patients/{operId}/completeness` | 9 项：手术安排、诊断、麻醉方式、ASA、禁食信息、四类文书、术前核查 6 项、患者准备确认、术前问卷提交；返回 `{items[{key,label,status:ok/missing/unknown,detail}],okCount,total,missing[]}`，无麻醉单时 ASA/禁食为 `unknown`，缺失不推断。今日待接手术有缺项时待办增加一条汇总（`source=资料完整性`，批量查询） |
+| 术前问卷 | `POST/GET /api/patient/preop-questionnaire`、`GET /api/staff/patients/{operId}/preop-questionnaire`、`POST /api/staff/patients/{operId}/preop-questionnaire/review` | 患者自报（allergy/medication/fasting/smoking/chronic/note 均可选、长度校验、归属校验），写自有库 `preop_questionnaires`（`reviewStatus=pending`）；医护审核 `reviewed/need_more` + comment，写审核人/时间并审计（不记正文）；明确自报+审核，不生成医疗结论 |
+| 变更提醒回执 | `GET /api/patient/messages`、`POST /api/patient/messages/{id}/ack` | 排班消息 `needAck=true`，每条含 `ackedAt`；ack 写 `patient_message_acks`（visitID+messageId 唯一、幂等保留首次时间）并同时标已读，审计 `patient_message_ack`；返回 `{ok,ackedAt}` |
+| 准备事项闭环 | `POST/GET /api/staff/patients/{operId}/prep-publish`、`GET /api/patient/surgeries/prep` | 医护发布 1-20 项写 `prep_publications`（version 递增，审计不记正文）；医护查看最新发布 + `patientAckAt`；患者 prep 增加 `publishedItems[{title,detail}]/publishedBy/publishedAt/publishedVersion`，无发布为空数组并保留原通用清单 |
+| 康复日记 | `POST/GET /api/patient/rehab-diary` | 患者自报 pain（0-10）/activity/note，归属校验，写自有库 `rehab_diary`，列表倒序上限 100 |
+
+业务闭环新增自有库集合：`preop_questionnaires`、`patient_message_acks`、`prep_publications`、`rehab_diary`（`staff_task_processes` 扩展认领/转交字段）。
+建议唯一索引：`patient_message_acks(visitID,messageId)`；查询索引：`preop_questionnaires(operId,submittedAt)`、`prep_publications(operId,publishedAt)`、`rehab_diary(visitID,operId,createdAt)`。
+
+### 业务闭环仍待院方确认
+
+- 待办截止/超时升级口径：dueAt 为应用规则（见上），超时后是否升级提醒、转交是否需对方确认、责任人按姓名匹配（同名风险，同交接班）待院方确认；正式应按工号/RBAC。
+- 术前问卷字段与审核责任：问卷条目、必填项、审核角色与时限、`need_more` 后患者重填提醒渠道待临床确认；问卷为自报信息，不替代术前访视。
+- 资料完整性口径：四类文书是否全部术前必需（如复苏单/镇痛术后才生成）会影响 missing 判定，待院方按阶段定义必需文书集后调整。
+- 准备事项发布：发布角色、模板库、与通用清单的优先级、患者确认是否需逐项回执待确认；当前为整单确认。
+- 康复日记：记录频次、异常自报（如高疼痛）是否触发医护提醒待临床确认；当前仅记录与查看。
+
 ## 上线阻断项（未解决前不得正式上线）
 
 1. **演示通道仍保留**（本轮按要求不删除）：演示短信验证码、医护演示口令。正式环境必须关闭/清空，并接入 HIS 取号 + 真实短信通道、统一身份认证。
@@ -106,8 +128,8 @@
 ## 自动化测试（后端单元测试）
 
 - 位置：`server/src/test/java/com/hospital/surgerymobile/service/`，JUnit 5 + Mockito（由 `spring-boot-starter-test` 提供），纯单元测试：mock `MongoTemplate` 与协作 Service，不启动 Spring 上下文、不连真实 Mongo。
-- 覆盖（46 个用例）：`KnowledgeServiceTest`（检索排序/无结果/空查询/来源版本/医疗问题判定/引用/宣教条目）、`StaffHandoverServiceTest`（交接班参数校验、确认 404/403/幂等/成功）、`PatientExtrasServiceFamilyTest`（家属授权 active/expired/revoked 状态、脱敏字段白名单、scope 边界、创建校验与归属）、`StaffServiceStatsTest`（质控分母为 0 时 rate=null、每日量补零、旧比率口径、days 校验）、`PatientFlowServiceMessagesTest`（消息确定性 ID、阶段变更换 ID、未排班无排班通知、取消/急诊/术后消息、已读合并与未读计数）。
+- 覆盖（69 个用例）：`KnowledgeServiceTest`（检索排序/无结果/空查询/来源版本/医疗问题判定/引用/宣教条目）、`StaffHandoverServiceTest`（交接班参数校验、确认 404/403/幂等/成功）、`PatientExtrasServiceFamilyTest`（家属授权 active/expired/revoked 状态、脱敏字段白名单、scope 边界、创建校验与归属）、`StaffServiceStatsTest`（质控分母为 0 时 rate=null、每日量补零、旧比率口径、days 校验）、`PatientFlowServiceMessagesTest`（消息确定性 ID、阶段变更换 ID、未排班无排班通知、取消/急诊/术后消息、已读合并与未读计数）、`BusinessLoopServiceTest`（术前问卷校验/归属/审核、康复日记 pain 校验、准备发布校验与 version 递增）、`BusinessLoopTasksTest`（dueAt 规则、认领/转交/处理状态机、完整性 ok/missing/unknown 与分母、消息 ack 幂等与 needAck 合并）。
 - 正常环境运行：`cd server && mvn test`。
-- 本环境 Maven 中央仓库经代理 SSL 失败，改用等价方式实际运行并通过（46/46）：curl 下载 junit-platform-console-standalone 1.9.3、mockito-core 4.5.1、byte-buddy、objenesis 到本地 jars 目录（已有 spring/mongo/jackson），`javac -encoding UTF-8 --release 15 -cp 'jars/*'` 编译 main+test 后，用 junit-platform-console-standalone 以显式 jar 列表为 classpath 扫描运行（控制台不展开 classpath 通配符，需逐个列出 jar）。
+- 本环境 Maven 中央仓库经代理 SSL 失败，改用等价方式实际运行并通过（69/69）：curl 下载 junit-platform-console-standalone 1.9.3、mockito-core 4.5.1、byte-buddy、objenesis 到本地 jars 目录（已有 spring/mongo/jackson），`javac -encoding UTF-8 --release 15 -cp 'jars/*'` 编译 main+test 后，用 junit-platform-console-standalone 以显式 jar 列表为 classpath 扫描运行（控制台不展开 classpath 通配符，需逐个列出 jar）。
 - 未覆盖：需真实 Mongo 的集成路径（绑定/随访落库、待办处理、访视/摘要保存、质控周期聚合的真实字段口径、交接班并发确认），后续在测试库或 Testcontainers 环境补集成测试，并与主流程联调一并验收。
 - 仍需在测试 Mongo 环境执行 `mvn -DskipTests package` 及主流程联调（绑定→消息已读→准备确认→随访去重→医护待办处理→核查→质控；家属授权创建→家属查看→撤销/过期→随访任务→医护访视分配/记录→质控周期指标→知识检索→摘要草稿生成/保存→交接班创建/确认/待办提醒）后方可验收。

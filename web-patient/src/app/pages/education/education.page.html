@@ -19,7 +19,13 @@
             <span class="mark">{{ openId===item.id ? '−' : '+' }}</span>
           </button>
           @if (openId===item.id) {
-            <div class="edu-body">{{ item.body }}
+            <div class="edu-body">
+              @if (speech.supported) {
+                <button type="button" class="speak-btn" (click)="speak(item)"
+                  [attr.aria-pressed]="speech.speakingId==='edu:'+item.id">
+                  {{ speech.speakingId==='edu:'+item.id ? '■ 停止朗读' : '🔊 朗读本条' }}</button>
+              }
+              <p>{{ item.body }}</p>
               @if (item.source || item.updatedAt || item.reviewed) {
                 <p class="source-line">来源：{{ item.source || '院方宣教资料' }}
                   @if (item.reviewed) { · 已审核 }

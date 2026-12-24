@@ -12,6 +12,8 @@ import { SettingsPage } from './pages/settings/settings.page';
 import { SurgeriesPage } from './pages/surgeries/surgeries.page';
 import { FamilySharesPage } from './pages/family-shares/family-shares.page';
 import { FamilyPage } from './pages/family/family.page';
+import { PreopQuestionnairePage } from './pages/preop-questionnaire/preop-questionnaire.page';
+import { RehabDiaryPage } from './pages/rehab-diary/rehab-diary.page';
 import { authGuard } from './core/auth.guard';
 
 export const routes: Routes = [
@@ -27,6 +29,8 @@ export const routes: Routes = [
   { path: 'messages', component: MessagesPage, canActivate: [authGuard] },
   { path: 'settings', component: SettingsPage, canActivate: [authGuard] },
   { path: 'family-shares', component: FamilySharesPage, canActivate: [authGuard] },
+  { path: 'preop-questionnaire', component: PreopQuestionnairePage, canActivate: [authGuard] },
+  { path: 'rehab-diary', component: RehabDiaryPage, canActivate: [authGuard] },
   // 家属只读分享页：凭分享 token 访问，不要求患者登录。
   { path: 'family/:token', component: FamilyPage },
   { path: '**', redirectTo: '' },

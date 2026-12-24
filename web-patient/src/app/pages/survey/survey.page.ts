@@ -1,10 +1,11 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ApiService, SurgerySummary, SurveyHistory, SurveyTask } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 
-@Component({selector:'app-survey',imports:[DatePipe,FormsModule,BottomNavComponent],
+@Component({selector:'app-survey',imports:[DatePipe,FormsModule,RouterLink,BottomNavComponent],
 templateUrl:'./survey.page.html',styleUrl:'./survey.page.scss'})
 export class SurveyPage implements OnInit {
   private api=inject(ApiService);

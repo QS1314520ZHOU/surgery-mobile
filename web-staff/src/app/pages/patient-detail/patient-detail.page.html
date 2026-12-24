@@ -44,6 +44,122 @@
         <p class="source-note">数据来源：手术麻醉系统（只读）· 进度由现有状态映射，预计时间可能变化；核查记录保存在应用自有库。</p>
       </div>
 
+      <div class="section-title">术前资料完整性</div>
+      <div class="panel loop-panel">
+        @if (completenessLoading) {
+          <p class="muted" role="status">正在检查资料完整性…</p>
+        } @else if (completenessError) {
+          <p class="error" role="alert">{{ completenessError }}</p>
+          <button type="button" class="retry-btn loop-retry" (click)="loadCompleteness()">重试</button>
+        } @else if (completeness) {
+          <div class="completeness-head">
+            <strong>完整度 <span class="num">{{ completenessOk() }}/{{ completenessTotal() }}</span></strong>
+            <span class="tag-chip" [class.is-done]="!missingLabels().length" [class.is-missing]="!!missingLabels().length">
+              {{ missingLabels().length ? '缺项 ' + missingLabels().length + ' 项' : '资料齐全' }}
+            </span>
+          </div>
+          <div class="progress-track completeness-track" role="progressbar" aria-label="资料完整度"
+            [attr.aria-valuenow]="completenessPercent()" aria-valuemin="0" aria-valuemax="100">
+            <div [style.width.%]="completenessPercent()"></div>
+          </div>
+          @if (missingLabels().length) {
+            <p class="missing-line">缺项：{{ missingLabels().join('、') }}</p>
+          }
+          @for (item of completeness.items || []; track item.key) {
+            <div class="doc-line completeness-line">
+              <span class="k">{{ item.label || item.key }}@if (item.detail) { <small>{{ item.detail }}</small> }</span>
+              <span class="tag-chip" [class.is-done]="completenessStatus(item.status) === 'ok'"
+                [class.is-missing]="completenessStatus(item.status) === 'missing'"
+                [class.is-pending]="completenessStatus(item.status) === 'pending'">{{ completenessStatusLabel(item.status) }}</span>
+            </div>
+          } @empty {
+            <p class="muted">暂无完整性检查项。</p>
+          }
+        }
+      </div>
+
+      <div class="section-title">术前问卷审核</div>
+      <div class="panel loop-panel">
+        @if (questionnaireLoading) {
+          <p class="muted" role="status">正在加载患者术前问卷…</p>
+        } @else if (questionnaireError) {
+          <p class="error" role="alert">{{ questionnaireError }}</p>
+          <button type="button" class="retry-btn loop-retry" (click)="loadQuestionnaire()">重试</button>
+        } @else {
+          <div class="loop-head">
+            <span class="tag-chip is-processing">{{ questionnaireStatusLabel() }}</span>
+            @if (questionnaire?.submittedAt) { <span class="muted num">患者提交 {{ questionnaire?.submittedAt | date: 'MM-dd HH:mm' }}</span> }
+            @if (questionnaire?.reviewedBy || questionnaire?.reviewedAt) {
+              <span class="muted">审核：{{ questionnaire?.reviewedBy || '—' }}@if (questionnaire?.reviewedAt) { · <span class="num">{{ questionnaire?.reviewedAt | date: 'MM-dd HH:mm' }}</span> }</span>
+            }
+          </div>
+          <p class="source-note loop-note">以下为患者自报信息，需医护审核，不替代术前访视与临床判断。</p>
+          @for (a of questionnaireAnswers(); track a.key || a.label) {
+            <div class="doc-line"><span class="k">{{ a.label || a.key }}</span><span class="v">{{ answerText(a) }}</span></div>
+          } @empty {
+            <p class="muted">患者尚未提交术前问卷。</p>
+          }
+          @if (reviewError) { <p class="error" role="alert">{{ reviewError }}</p> }
+          @if (reviewFeedback) { <p class="summary-feedback" role="status">{{ reviewFeedback }}</p> }
+          <label class="summary-label" for="review-comment">审核留言（需补充时必填）</label>
+          <textarea id="review-comment" class="summary-text" rows="3" maxlength="1000"
+            [(ngModel)]="reviewComment" name="reviewComment" [disabled]="!!reviewing"
+            placeholder="如：请补充过敏史与正在服用的药物。"></textarea>
+          <div class="summary-actions">
+            <button type="button" class="process-btn summary-btn" [disabled]="!!reviewing || !questionnaireAnswers().length"
+              (click)="reviewQuestionnaire('reviewed')">{{ reviewing === 'reviewed' ? '提交中…' : '审核通过' }}</button>
+            <button type="button" class="note-link summary-btn" [disabled]="!!reviewing || !questionnaireAnswers().length"
+              (click)="reviewQuestionnaire('need_more')">{{ reviewing === 'need_more' ? '提交中…' : '需补充' }}</button>
+          </div>
+        }
+      </div>
+
+      <div class="section-title">准备事项发布</div>
+      <div class="panel loop-panel">
+        <p class="source-note loop-note">医护发布 → 患者阅读确认 → 此处查看确认状态，形成准备闭环。</p>
+        @if (prepLoading) {
+          <p class="muted" role="status">正在加载已发布准备事项…</p>
+        }
+        @if (prepPublished?.publishedAt || prepPublished?.items?.length) {
+          <div class="loop-head">
+            <span class="tag-chip is-processing">已发布</span>
+            @if (prepPublished?.publishedBy) { <span class="muted">{{ prepPublished?.publishedBy }}</span> }
+            @if (prepPublished?.publishedAt) { <span class="muted num">{{ prepPublished?.publishedAt | date: 'MM-dd HH:mm' }}</span> }
+            @if (prepPublished?.patientAckAt) {
+              <span class="tag-chip is-done">患者已确认 · <span class="num">{{ prepPublished?.patientAckAt | date: 'MM-dd HH:mm' }}</span></span>
+            } @else {
+              <span class="tag-chip is-pending">待患者确认</span>
+            }
+          </div>
+        }
+        @if (prepError) {
+          <p class="error" role="alert">{{ prepError }}</p>
+          @if (!prepPublished) { <button type="button" class="retry-btn loop-retry" (click)="loadPrepPublish()">重试加载</button> }
+        }
+        @if (prepFeedback) { <p class="summary-feedback" role="status">{{ prepFeedback }}</p> }
+        @for (item of prepItems; track $index) {
+          <fieldset class="handover-item-edit prep-item-edit">
+            <legend>事项 {{ $index + 1 }}</legend>
+            <label class="summary-label" [attr.for]="'prep-title-' + $index">标题</label>
+            <input [id]="'prep-title-' + $index" class="loop-input" [(ngModel)]="item.title" [name]="'prepTitle' + $index"
+              maxlength="100" placeholder="如：术前禁食禁饮" [disabled]="prepPublishing" />
+            <label class="summary-label" [attr.for]="'prep-detail-' + $index">说明（可选）</label>
+            <textarea [id]="'prep-detail-' + $index" class="summary-text" rows="2" maxlength="500"
+              [(ngModel)]="item.detail" [name]="'prepDetail' + $index"
+              placeholder="具体要求与注意事项" [disabled]="prepPublishing"></textarea>
+            @if (prepItems.length > 1) {
+              <button type="button" class="note-link summary-btn prep-remove" [disabled]="prepPublishing" (click)="removePrepItem($index)">删除此项</button>
+            }
+          </fieldset>
+        }
+        <div class="summary-actions">
+          <button type="button" class="note-link summary-btn" [disabled]="prepPublishing" (click)="addPrepItem()">+ 添加事项</button>
+          <button type="button" class="process-btn summary-btn" [disabled]="prepPublishing" (click)="publishPrep()">
+            {{ prepPublishing ? '发布中…' : '发布准备事项' }}
+          </button>
+        </div>
+      </div>
+
       <div class="section-title">进度节点</div>
       <div class="panel">
         @if (nodes().length) {

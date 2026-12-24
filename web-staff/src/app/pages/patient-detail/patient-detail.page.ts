@@ -7,6 +7,11 @@ import {
   CheckItem,
   PatientDetail,
   SummaryDraftSource,
+  CompletenessData,
+  PreopQuestionnaire,
+  PrepPublishData,
+  PrepPublishItem,
+  QuestionnaireAnswer,
   TimelineNode,
   StructuredDoc,
 } from '../../core/api.service';
@@ -53,6 +58,26 @@ export class PatientDetailPage implements OnInit {
   summaryError = '';
   summaryFeedback = '';
 
+  // 资料完整性 / 术前问卷审核 / 准备事项发布（失败不阻断详情）
+  completeness: CompletenessData | null = null;
+  completenessLoading = true;
+  completenessError = '';
+
+  questionnaire: PreopQuestionnaire | null = null;
+  questionnaireLoading = true;
+  questionnaireError = '';
+  reviewComment = '';
+  reviewing = '';
+  reviewError = '';
+  reviewFeedback = '';
+
+  prepItems: PrepPublishItem[] = [{ title: '', detail: '' }];
+  prepPublished: PrepPublishData | null = null;
+  prepLoading = true;
+  prepPublishing = false;
+  prepError = '';
+  prepFeedback = '';
+
   readonly checkItems = [
     '身份/腕带核对',
     '禁食禁饮确认',
@@ -74,6 +99,208 @@ export class PatientDetailPage implements OnInit {
     this.load();
     this.loadChecks();
     this.loadSummaryDraft();
+    this.loadCompleteness();
+    this.loadQuestionnaire();
+    this.loadPrepPublish();
+  }
+
+
+  loadCompleteness(): void {
+    this.completenessLoading = true;
+    this.completenessError = '';
+    this.api.completeness(this.operId).subscribe({
+      next: (res) => {
+        this.completenessLoading = false;
+        if (res.code === 0) this.completeness = res.data;
+        else this.completenessError = res.message || '资料完整性加载失败';
+      },
+      error: (err) => {
+        this.completenessLoading = false;
+        this.completenessError = err?.error?.message || '资料完整性加载失败，请重试';
+      },
+    });
+  }
+
+  completenessOk(): number {
+    if (this.completeness?.okCount != null) return this.completeness.okCount;
+    return (this.completeness?.items || []).filter((i) => this.completenessStatus(i.status) === 'ok').length;
+  }
+
+  completenessTotal(): number {
+    return this.completeness?.total ?? this.completeness?.items?.length ?? 0;
+  }
+
+  completenessPercent(): number {
+    const total = this.completenessTotal();
+    return total ? Math.round((this.completenessOk() / total) * 100) : 0;
+  }
+
+  completenessStatus(status?: string): 'ok' | 'missing' | 'pending' {
+    const s = (status || '').toLowerCase();
+    if (['ok', 'complete', 'completed', 'done', 'ready', '已齐全', '完整', '已完成'].includes(s)) return 'ok';
+    if (['missing', 'lack', 'incomplete', '缺项', '缺失', '未齐全'].includes(s)) return 'missing';
+    return 'pending';
+  }
+
+  completenessStatusLabel(status?: string): string {
+    const kind = this.completenessStatus(status);
+    return kind === 'ok' ? '已齐全' : kind === 'missing' ? '缺项' : status || '待确认';
+  }
+
+  missingLabels(): string[] {
+    const missing = this.completeness?.missing;
+    if (Array.isArray(missing) && missing.length) {
+      return missing.map((m) => (typeof m === 'string' ? m : m.label || m.key)).filter(Boolean);
+    }
+    return (this.completeness?.items || [])
+      .filter((i) => this.completenessStatus(i.status) === 'missing')
+      .map((i) => i.label || i.key);
+  }
+
+  loadQuestionnaire(): void {
+    this.questionnaireLoading = true;
+    this.questionnaireError = '';
+    this.api.preopQuestionnaire(this.operId).subscribe({
+      next: (res) => {
+        this.questionnaireLoading = false;
+        if (res.code === 0) {
+          this.questionnaire = res.data;
+          this.reviewComment = res.data?.comment || res.data?.reviewComment || '';
+        } else {
+          this.questionnaireError = res.message || '术前问卷加载失败';
+        }
+      },
+      error: (err) => {
+        this.questionnaireLoading = false;
+        this.questionnaireError = err?.error?.message || '术前问卷加载失败，请重试';
+      },
+    });
+  }
+
+  questionnaireAnswers(): QuestionnaireAnswer[] {
+    const q = this.questionnaire;
+    if (!q) return [];
+    if (Array.isArray(q.items) && q.items.length) return q.items;
+    if (Array.isArray(q.answers)) return q.answers;
+    if (q.answers && typeof q.answers === 'object') {
+      return Object.entries(q.answers).map(([key, value]) => ({
+        key,
+        label: this.questionLabel(key),
+        value: value as QuestionnaireAnswer['value'],
+      }));
+    }
+    const skip = new Set(['status', 'comment', 'reviewComment', 'submittedAt', 'reviewedBy', 'reviewedAt', 'operId', 'visitID']);
+    return Object.entries(q)
+      .filter(([k, v]) => !skip.has(k) && v != null && typeof v !== 'object')
+      .map(([key, value]) => ({ key, label: this.questionLabel(key), value: value as QuestionnaireAnswer['value'] }));
+  }
+
+  private questionLabel(key: string): string {
+    const labels: Record<string, string> = {
+      allergy: '过敏史', allergies: '过敏史', fasting: '禁食禁饮', medication: '用药情况',
+      medications: '用药情况', history: '既往史', pastHistory: '既往史', smoking: '吸烟情况',
+      drinking: '饮酒情况', denture: '义齿/松动牙', implant: '体内植入物', note: '补充说明',
+    };
+    return labels[key] || key;
+  }
+
+  answerText(a: QuestionnaireAnswer): string {
+    if (a.value == null || a.value === '') return '未填写';
+    if (typeof a.value === 'boolean') return a.value ? '是' : '否';
+    return String(a.value);
+  }
+
+  questionnaireStatusLabel(): string {
+    const s = (this.questionnaire?.status || '').toLowerCase();
+    if (['approved', 'passed', 'ok', '审核通过', '已通过'].includes(s)) return '审核通过';
+    if (['needs_supplement', 'supplement', 'rejected', '需补充', '待补充'].includes(s)) return '需补充';
+    if (['submitted', 'pending', '待审核', '已提交'].includes(s)) return '待审核';
+    return this.questionnaire?.status || (this.questionnaireAnswers().length ? '待审核' : '患者尚未提交');
+  }
+
+  reviewQuestionnaire(status: 'reviewed' | 'need_more'): void {
+    if (this.reviewing) return;
+    if (status === 'need_more' && !this.reviewComment.trim()) {
+      this.reviewError = '请填写需补充的内容说明后再提交。';
+      return;
+    }
+    this.reviewing = status;
+    this.reviewError = '';
+    this.reviewFeedback = '';
+    this.api.reviewPreopQuestionnaire(this.operId, status, this.reviewComment.trim()).subscribe({
+      next: (res) => {
+        this.reviewing = '';
+        if (res.code === 0) {
+          this.questionnaire = { ...(this.questionnaire || {}), ...(res.data || {}), status: res.data?.status || status };
+          this.reviewFeedback = status === 'reviewed' ? '已审核通过。' : '已退回需补充，留言已保存。';
+        } else {
+          this.reviewError = res.message || '审核提交失败，请重试';
+        }
+      },
+      error: (err) => {
+        this.reviewing = '';
+        this.reviewError = err?.error?.message || '审核提交失败，请检查网络后重试';
+      },
+    });
+  }
+
+  loadPrepPublish(): void {
+    this.prepLoading = true;
+    this.prepError = '';
+    this.api.prepPublish(this.operId).subscribe({
+      next: (res) => {
+        this.prepLoading = false;
+        if (res.code === 0) {
+          this.prepPublished = res.data;
+          if (res.data?.items?.length) {
+            this.prepItems = res.data.items.map((i) => ({ title: i.title || '', detail: i.detail || '' }));
+          }
+        } else {
+          this.prepError = res.message || '准备事项加载失败';
+        }
+      },
+      error: (err) => {
+        this.prepLoading = false;
+        this.prepError = err?.error?.message || '准备事项加载失败，请重试';
+      },
+    });
+  }
+
+  addPrepItem(): void {
+    this.prepItems.push({ title: '', detail: '' });
+  }
+
+  removePrepItem(index: number): void {
+    if (this.prepItems.length > 1) this.prepItems.splice(index, 1);
+  }
+
+  publishPrep(): void {
+    const items = this.prepItems
+      .map((i) => ({ title: i.title.trim(), detail: (i.detail || '').trim() }))
+      .filter((i) => i.title);
+    if (!items.length) {
+      this.prepError = '请至少填写一条准备事项标题后再发布。';
+      return;
+    }
+    if (this.prepPublishing) return;
+    this.prepPublishing = true;
+    this.prepError = '';
+    this.prepFeedback = '';
+    this.api.publishPrep(this.operId, items).subscribe({
+      next: (res) => {
+        this.prepPublishing = false;
+        if (res.code === 0) {
+          this.prepPublished = { ...(res.data || {}), items: res.data?.items?.length ? res.data.items : items };
+          this.prepFeedback = '准备事项已发布，等待患者阅读确认。';
+        } else {
+          this.prepError = res.message || '发布失败，编辑内容已保留，请重试';
+        }
+      },
+      error: (err) => {
+        this.prepPublishing = false;
+        this.prepError = err?.error?.message || '发布失败，编辑内容已保留，请检查网络后重试';
+      },
+    });
   }
 
   loadSummaryDraft(): void {

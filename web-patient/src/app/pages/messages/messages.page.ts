@@ -9,6 +9,7 @@ templateUrl:'./messages.page.html',styleUrl:'./messages.page.scss'})
 export class MessagesPage implements OnInit {
   private api=inject(ApiService); private router=inject(Router);
   list:MessageItem[]=[]; unreadCount=0; loading=true; error=''; markingId='';
+  ackingId=''; ackError='';
   ngOnInit(){ this.load(); }
   load(){
     this.loading=true; this.error='';
@@ -23,7 +24,8 @@ export class MessagesPage implements OnInit {
     });
   }
   typeLabel(t?:string){
-    return ({schedule:'排班通知',progress:'进度提醒',prep:'术前准备',education:'宣教',
+    return ({schedule:'排班通知',schedule_change:'排班变更',change:'排班变更',
+      progress:'进度提醒',prep:'术前准备',education:'宣教',
       survey:'术后随访',urgent:'重要通知',system:'系统通知',notice:'通知'} as Record<string,string>)[t||'']||'通知';
   }
   open(m:MessageItem){
@@ -38,6 +40,21 @@ export class MessagesPage implements OnInit {
         go();
       },
       error:()=>{ this.markingId=''; go(); }
+    });
+  }
+  /** 排班变更等重要通知的确认回执：确认后医护端可看到回执时间。 */
+  ack(m:MessageItem){
+    if(this.ackingId||m.ackedAt) return;
+    this.ackingId=m.id; this.ackError='';
+    this.api.ackMessage(m.id).subscribe({
+      next:res=>{
+        this.ackingId='';
+        if(res.code===0){
+          m.ackedAt=res.data?.ackedAt||new Date().toISOString();
+          if(!m.read){ m.read=true; this.unreadCount=Math.max(0,this.unreadCount-1); }
+        } else this.ackError=res.message||'确认失败，请重试';
+      },
+      error:err=>{ this.ackingId=''; this.ackError=err?.error?.message||'确认失败，请重试'; }
     });
   }
 }

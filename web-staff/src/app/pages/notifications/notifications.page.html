@@ -66,13 +66,15 @@
             [attr.aria-pressed]="sortMode === 'oldest'" (click)="setSortMode('oldest')">最早优先</button>
           <button type="button" [class.active]="pinHigh"
             [attr.aria-pressed]="pinHigh" (click)="togglePinHigh()">高优先级置顶</button>
+          <button type="button" class="overdue-chip" [class.active]="overdueOnly"
+            [attr.aria-pressed]="overdueOnly" (click)="toggleOverdueOnly()">已超时{{ stats.overdue ? ' ' + stats.overdue : '' }}</button>
         </div>
       </div>
 
       <p class="todo-count" role="status">共 {{ visible.length }} 条@if (hasActiveFilters) {（已筛选，全部 {{ list.length }} 条）}</p>
 
       @for (n of visible; track n.id) {
-        <article class="note" [class.high]="isHigh(n)" [class.mid]="n.level === 'mid' || n.level === 'medium'" [class.is-done]="!isPending(n)">
+        <article class="note" [class.high]="isHigh(n)" [class.mid]="n.level === 'mid' || n.level === 'medium'" [class.is-done]="!isPending(n)" [class.is-overdue]="isOverdue(n)">
           <div class="note-top">
             <span class="lb">{{ n.title }}</span>
             <span class="tm num">{{ n.time ? (n.time | date: 'MM-dd HH:mm') : '' }}</span>
@@ -83,10 +85,15 @@
               [class.is-done]="statusOf(n) === 'processed'">{{ statusLabel(n) }}</span>
             <span class="tag-chip level" [class.is-high]="isHigh(n)">{{ levelLabel(n) }}</span>
             @if (n.source) { <span class="tag-chip">来源：{{ n.source }}</span> }
+            @if (isOverdue(n)) { <span class="tag-chip is-overdue-tag">已超时</span> }
+            @if (n.claimedBy) { <span class="tag-chip is-claimed">已认领</span> }
           </div>
           <div class="body">{{ n.body }}</div>
           <div class="note-meta">
             <span>责任人：{{ assigneeOf(n) || '未分配' }}</span>
+            @if (n.claimedBy) { <span>认领人：{{ n.claimedBy }}@if (n.claimedAt) { · <span class="num">{{ n.claimedAt | date: 'MM-dd HH:mm' }}</span> }</span> }
+            @if (n.transferredFrom) { <span>转交自：{{ n.transferredFrom }}</span> }
+            @if (n.dueAt) { <span [class.due-overdue]="isOverdue(n)">到期：<span class="num">{{ n.dueAt | date: 'MM-dd HH:mm' }}</span></span> }
             @if (!isPending(n)) {
               <span>处理人：{{ n.processedBy || '未记录' }}</span>
               @if (n.processedAt) { <span class="num">处理时间：{{ n.processedAt | date: 'MM-dd HH:mm' }}</span> }
@@ -103,11 +110,29 @@
               <a class="note-link" [routerLink]="['/patients', n.operId]">查看患者详情</a>
             }
             @if (isPending(n)) {
-              <button type="button" class="process-btn" [disabled]="!!processingId" (click)="process(n)">
+              @if (!claimedByMe(n)) {
+                <button type="button" class="note-link todo-action" [disabled]="!!actingId || !!processingId" (click)="claim(n)">
+                  {{ actingId === n.id ? '认领中…' : '认领' }}
+                </button>
+              }
+              <button type="button" class="note-link todo-action" [disabled]="!!actingId || !!processingId"
+                [attr.aria-expanded]="transferOpenId === n.id" (click)="toggleTransfer(n)">转交</button>
+              <button type="button" class="process-btn" [disabled]="!!processingId || !!actingId" (click)="process(n)">
                 {{ processingId === n.id ? '处理中…' : '标记已处理' }}
               </button>
             }
           </div>
+          @if (isPending(n) && transferOpenId === n.id) {
+            <form class="transfer-form" (ngSubmit)="transfer(n)">
+              <label [attr.for]="'transfer-' + n.id">转交接收人</label>
+              <input [id]="'transfer-' + n.id" name="transferTo" [(ngModel)]="transferTo[n.id]"
+                placeholder="接收人姓名" autocomplete="off" [disabled]="actingId === n.id" />
+              <button type="submit" class="process-btn" [disabled]="actingId === n.id || !(transferTo[n.id] || '').trim()">
+                {{ actingId === n.id ? '转交中…' : '确认转交' }}
+              </button>
+              <button type="button" class="note-link todo-action" [disabled]="actingId === n.id" (click)="toggleTransfer(n)">取消</button>
+            </form>
+          }
         </article>
       } @empty {
         <div class="state-view">

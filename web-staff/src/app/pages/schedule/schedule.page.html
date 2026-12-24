@@ -64,6 +64,7 @@
       <div class="view-switch" role="group" aria-label="排班视图">
         <button type="button" [class.active]="view === 'list'" [attr.aria-pressed]="view === 'list'" (click)="setView('list')">列表视图</button>
         <button type="button" [class.active]="view === 'room'" [attr.aria-pressed]="view === 'room'" (click)="setView('room')">按手术间</button>
+        <button type="button" [class.active]="view === 'timeline'" [attr.aria-pressed]="view === 'timeline'" (click)="setView('timeline')">时间轴</button>
       </div>
       <div class="controls">
         <input type="date" aria-label="排班日期" [(ngModel)]="date" (change)="onDateChange()" />
@@ -90,6 +91,59 @@
           <p>{{ error }}</p>
           <button type="button" class="retry-btn" (click)="load()">重试</button>
         </div>
+      } @else if (view === 'timeline') {
+        <p class="conflict-note" role="note">横条左边缘为计划时刻（无时长数据，条宽固定，不代表手术时长）；间隔提示按计划时间推算，请人工核对。</p>
+        @if (grouped.length) {
+          <div class="timeline-scroll" tabindex="0" aria-label="手术间时间轴，可横向滚动">
+            <div class="timeline-board">
+              <div class="timeline-axis" aria-hidden="true">
+                <span class="timeline-room-label"></span>
+                <span class="timeline-track axis-track">
+                  @for (h of timelineTicks; track h) {
+                    <span class="timeline-tick num" [style.left.%]="tickLeft(h)">{{ h }}:00</span>
+                  }
+                </span>
+              </div>
+              @for (g of grouped; track g.room) {
+                <div class="timeline-row">
+                  <span class="timeline-room-label">{{ g.room === '未分配' ? '未分配' : g.room + ' 间' }}<small>{{ g.rows.length }} 台</small></span>
+                  <span class="timeline-track">
+                    @for (h of timelineTicks; track h) {
+                      <span class="timeline-gridline" [style.left.%]="tickLeft(h)" aria-hidden="true"></span>
+                    }
+                    @for (s of g.rows; track s.operId) {
+                      @if (s.planTime) {
+                        <a class="timeline-bar" [class.is-urgent]="s.urgent" [class.has-conflict]="!!conflictNote(s)"
+                          [style.left.%]="barLeft(s)" [routerLink]="['/patients', s.operId]"
+                          [attr.aria-label]="(s.planTime | date:'HH:mm') + ' ' + (s.name || '') + ' ' + (s.operName || '手术安排') + (conflictNote(s) ? '，' + conflictNote(s) : '')">
+                          <strong class="num">{{ s.planTime | date:'HH:mm' }}</strong>
+                          <span>{{ s.name || '—' }} · {{ s.phaseLabel || s.scheduleFlag || '待确认' }}</span>
+                          @if (conflictNote(s)) { <em>间隔提示</em> }
+                        </a>
+                      }
+                    }
+                  </span>
+                </div>
+              }
+            </div>
+          </div>
+          @if (unscheduled.length) {
+            <p class="timeline-unscheduled">时间待定 {{ unscheduled.length }} 台（未排入时间轴）：
+              @for (s of unscheduled; track s.operId) {
+                <a [routerLink]="['/patients', s.operId]">{{ s.name || '—' }} · {{ s.operRoom || '未分配' }} 间</a>
+              }
+            </p>
+          }
+        } @else {
+          <div class="state-view">
+            @if (list.length) {
+              <p>没有符合当前筛选条件的排班。</p>
+              <button type="button" class="retry-btn" (click)="clearFilters()">清除筛选</button>
+            } @else {
+              <p>{{ date }} 暂无排班记录。</p>
+            }
+          </div>
+        }
       } @else if (view === 'room') {
         <p class="conflict-note" role="note">冲突提示按计划时间推算（同手术间与上一台未完成手术间隔不足 30 分钟），请人工核对，不代表实际占用冲突。</p>
         @for (g of grouped; track g.room) {

@@ -1,0 +1,78 @@
+<div class="page">
+  <div class="page-header">
+    <h1>术前问卷</h1>
+    <div class="sub">患者自报 · 医护审核后纳入术前评估参考</div>
+  </div>
+  <div class="content">
+    @if (loading) { <div class="state-view" role="status">正在加载…</div> }
+    @else if (loadError) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
+      <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
+    @else if (!surgeries.length) { <div class="empty">暂无手术记录<br><span class="muted">有手术安排后可填写术前问卷</span></div> }
+    @else {
+      @if (existing) {
+        <section class="review-banner" [class.need-more]="reviewStatus==='need_more'"
+          [class.approved]="reviewStatus==='approved'" aria-label="审核状态">
+          <div class="review-top">
+            <strong>{{ reviewLabel() }}</strong>
+            @if (existing.submittedAt || existing.createdAt) {
+              <span class="num">{{ (existing.submittedAt || existing.createdAt) | date:'MM-dd HH:mm' }} 提交</span>
+            }
+          </div>
+          @if (existing.reviewComment) { <p>医护留言：{{ existing.reviewComment }}</p> }
+          @if (reviewStatus==='need_more') { <p>请按留言补充或修改下方信息后重新提交。</p> }
+          @else if (reviewStatus==='approved') { <p>医护已查看您的自报信息。如有变化，请当面告知病房医护。</p> }
+          @else { <p>已收到，等待医护审核。审核结果会显示在这里。</p> }
+        </section>
+      }
+      <div class="section-title">{{ existing && canEdit ? '修改并重新提交' : '填写问卷' }}</div>
+      <div class="form-panel">
+        <div class="field">
+          <label for="pq-surgery">关联手术</label>
+          <select id="pq-surgery" [(ngModel)]="operId" (ngModelChange)="onSurgeryChange()" class="sel" [disabled]="submitting">
+            @for (s of surgeries; track s.operId) {
+              <option [value]="s.operId">{{ s.operName || '手术' }}（{{ s.planTime ? (s.planTime | date:'yyyy-MM-dd HH:mm') : '时间待确认' }}）</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="pq-allergy">过敏史（药物/食物等，没有填“无”）</label>
+          <textarea id="pq-allergy" [(ngModel)]="answers.allergy" rows="2" [disabled]="submitting || !canEdit"
+            placeholder="如：青霉素过敏；无过敏请填“无”"></textarea>
+        </div>
+        <div class="field">
+          <label for="pq-medication">长期用药（没有填“无”）</label>
+          <textarea id="pq-medication" [(ngModel)]="answers.medication" rows="2" [disabled]="submitting || !canEdit"
+            placeholder="如：降压药每日一片；抗凝药请注明名称"></textarea>
+        </div>
+        <div class="field">
+          <label for="pq-fasting">禁食情况</label>
+          <textarea id="pq-fasting" [(ngModel)]="answers.fasting" rows="2" [disabled]="submitting || !canEdit"
+            placeholder="如：昨晚 22 点后未进食，今早 6 点喝了少量水"></textarea>
+        </div>
+        <div class="field">
+          <label for="pq-smoking">吸烟饮酒</label>
+          <textarea id="pq-smoking" [(ngModel)]="answers.smoking" rows="2" [disabled]="submitting || !canEdit"
+            placeholder="如：不吸烟不饮酒；或每日吸烟约 10 支"></textarea>
+        </div>
+        <div class="field">
+          <label for="pq-chronic">慢性病（高血压/糖尿病等，没有填“无”）</label>
+          <textarea id="pq-chronic" [(ngModel)]="answers.chronic" rows="2" [disabled]="submitting || !canEdit"
+            placeholder="如：高血压 5 年，血糖控制尚可"></textarea>
+        </div>
+        <div class="field">
+          <label for="pq-note">补充说明（选填）</label>
+          <textarea id="pq-note" [(ngModel)]="answers.note" rows="3" [disabled]="submitting || !canEdit"
+            placeholder="其他想提前告诉医护的情况"></textarea>
+        </div>
+        <p class="self-report-note">以上为患者自报信息，不能代替医护问诊与术前评估；紧急情况请直接联系病房医护。</p>
+        @if (error) { <p class="error" role="alert">{{ error }}</p> }
+        @if (submitted) { <p class="ok-tip">已提交，等待医护审核</p> }
+        @if (canEdit) {
+          <button class="btn" type="button" [disabled]="submitting || !operId" (click)="submit()">
+            {{ submitting ? '提交中…' : (existing ? '重新提交' : '提交问卷') }}</button>
+        }
+      </div>
+    }
+    <app-bottom-nav />
+  </div>
+</div>

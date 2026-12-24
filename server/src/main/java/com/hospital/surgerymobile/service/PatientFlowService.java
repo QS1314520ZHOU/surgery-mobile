@@ -109,7 +109,23 @@ public class PatientFlowService {
         out.put("acknowledgedAt", acknowledgedAt(binding.getString("visitID"),
                 String.valueOf(timeline.get("operId"))));
         out.put("staffVerifiedAt", staffVerifiedAt(String.valueOf(timeline.get("operId"))));
+        // 准备事项闭环：医护最新发布（无发布则空数组，保留上方通用清单）
+        Document publication = latestPrepPublication(String.valueOf(timeline.get("operId")));
+        out.put("publishedItems", publication == null
+                ? List.of() : BusinessLoopService.publicationItems(publication));
+        out.put("publishedBy", publication == null ? null : publication.getString("publishedBy"));
+        out.put("publishedAt", publication == null ? null : publication.getString("publishedAt"));
+        out.put("publishedVersion", publication == null ? null : publication.getInteger("version"));
         return out;
+    }
+
+    private Document latestPrepPublication(String operId) {
+        List<Document> docs = app.find(new Query(Criteria.where("operId").is(operId))
+                        .with(org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.DESC, "publishedAt"))
+                        .limit(1),
+                Document.class, "prep_publications");
+        return docs == null || docs.isEmpty() ? null : docs.get(0);
     }
 
     /** 患者阅读确认：与医护核查分开记录，幂等写入自有库。 */
@@ -346,13 +362,28 @@ public class PatientFlowService {
         list.sort((a, b) -> String.valueOf(b.get("time")).compareTo(String.valueOf(a.get("time"))));
 
         Set<String> readIds = new HashSet<>();
-        for (Document r : app.find(new Query(Criteria.where("visitID").is(visitID)),
-                Document.class, "patient_message_reads")) {
-            if (r.getString("messageId") != null) readIds.add(r.getString("messageId"));
+        List<Document> reads = app.find(new Query(Criteria.where("visitID").is(visitID)),
+                Document.class, "patient_message_reads");
+        if (reads != null) {
+            for (Document r : reads) {
+                if (r.getString("messageId") != null) readIds.add(r.getString("messageId"));
+            }
+        }
+        Map<String, String> ackedAtById = new LinkedHashMap<>();
+        List<Document> acks = app.find(new Query(Criteria.where("visitID").is(visitID)),
+                Document.class, "patient_message_acks");
+        if (acks != null) {
+            for (Document a : acks) {
+                if (a.getString("messageId") != null) {
+                    ackedAtById.put(a.getString("messageId"), a.getString("ackedAt"));
+                }
+            }
         }
         int unread = 0;
         for (Map<String, Object> m : list) {
-            boolean read = readIds.contains(String.valueOf(m.get("id")));
+            String ackedAt = ackedAtById.get(String.valueOf(m.get("id")));
+            m.put("ackedAt", ackedAt);
+            boolean read = readIds.contains(String.valueOf(m.get("id"))) || ackedAt != null;
             m.put("read", read);
             if (!read) unread++;
         }
@@ -376,6 +407,53 @@ public class PatientFlowService {
                 new UpdateOptions().upsert(true));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
+        return out;
+    }
+
+    /**
+     * 变更提醒确认回执：visitID+messageId 唯一，幂等（保留首次 ackedAt），
+     * 同时标记已读。排班消息 needAck=true，确认后前端展示 ackedAt。
+     */
+    public Map<String, Object> ackMessage(String token, String messageId) {
+        Document binding = patientService.requireBinding(token);
+        if (messageId == null || messageId.isBlank()) {
+            throw new IllegalArgumentException("缺少消息 id");
+        }
+        String visitID = binding.getString("visitID");
+        String id = messageId.trim();
+        Document filter = new Document("visitID", visitID).append("messageId", id);
+        Document existing = app.findOne(new Query(Criteria.where("visitID").is(visitID)
+                        .and("messageId").is(id)),
+                Document.class, "patient_message_acks");
+        String ackedAt;
+        if (existing != null && existing.getString("ackedAt") != null) {
+            ackedAt = existing.getString("ackedAt");
+        } else {
+            ackedAt = Instant.now().toString();
+            app.getCollection("patient_message_acks").updateOne(filter,
+                    new Document("$setOnInsert", new Document(filter)
+                            .append("ackedAt", ackedAt)),
+                    new UpdateOptions().upsert(true));
+            Document stored = app.findOne(new Query(Criteria.where("visitID").is(visitID)
+                            .and("messageId").is(id)),
+                    Document.class, "patient_message_acks");
+            if (stored != null && stored.getString("ackedAt") != null) {
+                ackedAt = stored.getString("ackedAt");
+            }
+            app.getCollection("audit_logs").insertOne(new Document()
+                    .append("_id", java.util.UUID.randomUUID().toString())
+                    .append("action", "patient_message_ack")
+                    .append("visitID", visitID)
+                    .append("messageId", id)
+                    .append("createdAt", ackedAt));
+        }
+        app.getCollection("patient_message_reads").updateOne(filter,
+                new Document("$setOnInsert", new Document(filter)
+                        .append("readAt", ackedAt)),
+                new UpdateOptions().upsert(true));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("ackedAt", ackedAt);
         return out;
     }
 
@@ -426,6 +504,8 @@ public class PatientFlowService {
         m.put("content", content);
         m.put("time", time != null ? time.toString() : null);
         m.put("read", false);
+        m.put("needAck", "schedule".equals(type));
+        m.put("ackedAt", null);
         m.put("operId", operId);
         return m;
     }

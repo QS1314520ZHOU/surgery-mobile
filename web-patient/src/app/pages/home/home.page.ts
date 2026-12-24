@@ -4,16 +4,19 @@ import { Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, SurgerySummary, Prep, MessageItem } from '../../core/api.service';
+import { SpeechService } from '../../core/speech.service';
 
 @Component({selector:'app-home',imports:[DatePipe,RouterLink,IconComponent,BottomNavComponent],
 templateUrl:'./home.page.html',styleUrl:'./home.page.scss'})
 export class HomePage implements OnInit {
   private api=inject(ApiService); private router=inject(Router);
+  speech=inject(SpeechService);
   list:SurgerySummary[]=[]; prep:Prep|null=null; primary:SurgerySummary|null=null;
   loading=true; error=''; prepLoading=false; prepError='';
   checked:Record<string,boolean>={};
   unreadMessages:MessageItem[]=[];
   ackBusy=false; ackError='';
+  msgAckingId=''; msgAckError='';
 
   ngOnInit(){ this.load(); }
   load(){
@@ -35,9 +38,30 @@ export class HomePage implements OnInit {
   }
   loadUnread(){
     this.api.messages().subscribe({
-      next:res=>{ if(res.code===0) this.unreadMessages=(res.data.list||[]).filter(m=>!m.read).slice(0,3); },
+      next:res=>{
+        if(res.code!==0) return;
+        // 未读或需确认回执的重要通知都置顶展示
+        this.unreadMessages=(res.data.list||[]).filter(m=>!m.read||(m.needAck&&!m.ackedAt)).slice(0,3);
+      },
       error:()=>{ this.unreadMessages=[]; }
     });
+  }
+  ackMessage(m:MessageItem){
+    if(this.msgAckingId||m.ackedAt) return;
+    this.msgAckingId=m.id; this.msgAckError='';
+    this.api.ackMessage(m.id).subscribe({
+      next:res=>{
+        this.msgAckingId='';
+        if(res.code===0){ m.ackedAt=res.data?.ackedAt||new Date().toISOString(); m.read=true; }
+        else this.msgAckError=res.message||'确认失败，请重试';
+      },
+      error:err=>{ this.msgAckingId=''; this.msgAckError=err?.error?.message||'确认失败，请重试'; }
+    });
+  }
+  speakPrep(){
+    if(!this.prep) return;
+    const published=(this.prep.publishedItems||[]).map(i=>i.title+'。'+(i.detail||'')).join(' ');
+    this.speech.toggle('prep',this.prep.stageTitle+'。'+this.prep.stageBody+' '+published);
   }
   loadPrep(){
     if(!this.primary) return;

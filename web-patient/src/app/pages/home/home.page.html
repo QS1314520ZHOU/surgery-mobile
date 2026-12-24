@@ -25,12 +25,23 @@
       <section class="important-section" aria-label="重要未读消息">
         <div class="section-head"><h2>重要通知</h2><a routerLink="/messages">全部消息</a></div>
         @for (m of unreadMessages; track m.id) {
-          <button type="button" class="important-msg" (click)="openMessage(m)">
-            <span class="important-dot" aria-hidden="true"></span>
-            <span class="important-main"><strong>{{ m.title }}</strong><small>{{ m.content }}</small></span>
-            <span class="important-time num">{{ m.time | date:'MM-dd HH:mm' }}</span>
-          </button>
+          <div class="important-msg">
+            <button type="button" class="important-open" (click)="openMessage(m)">
+              <span class="important-dot" aria-hidden="true"></span>
+              <span class="important-main"><strong>{{ m.title }}</strong><small>{{ m.content }}</small></span>
+              <span class="important-time num">{{ m.time | date:'MM-dd HH:mm' }}</span>
+            </button>
+            @if (m.needAck) {
+              @if (m.ackedAt) {
+                <p class="ack-receipt">✓ 已确认收到 · {{ m.ackedAt | date:'MM-dd HH:mm' }}</p>
+              } @else {
+                <button type="button" class="btn ack-confirm-btn" [disabled]="msgAckingId===m.id" (click)="ackMessage(m)">
+                  {{ msgAckingId===m.id ? '确认中…' : '确认收到' }}</button>
+              }
+            }
+          </div>
         }
+        @if (msgAckError) { <p class="error" role="alert">{{ msgAckError }}</p> }
       </section>
     }
     <section class="services">
@@ -46,6 +57,16 @@
         <span class="service-wide-main"><strong>家属授权</strong><small>生成链接，让家属查看脱敏手术进度</small></span>
         <ui-icon name="arrow" />
       </a>
+      <a class="service-wide" routerLink="/preop-questionnaire">
+        <span class="service-icon blue"><ui-icon name="clipboard" /></span>
+        <span class="service-wide-main"><strong>术前问卷</strong><small>填写过敏、用药等自报信息，医护审核</small></span>
+        <ui-icon name="arrow" />
+      </a>
+      <a class="service-wide" routerLink="/rehab-diary">
+        <span class="service-icon violet"><ui-icon name="book" /></span>
+        <span class="service-wide-main"><strong>康复日记</strong><small>记录术后疼痛与活动恢复情况</small></span>
+        <ui-icon name="arrow" />
+      </a>
     </section>
     @if (primary && prepLoading) { <section class="prep-section"><div class="state" role="status">正在加载准备事项…</div></section> }
     @if (primary && prepError) {
@@ -55,7 +76,30 @@
       <section class="prep-section">
         <div class="section-head"><h2>准备事项</h2><span>医护发布</span></div>
         <div class="prep-card">
-          <h3>{{ p.stageTitle }}</h3><p>{{ p.stageBody }}</p>
+          <div class="prep-head">
+            <h3>{{ p.stageTitle }}</h3>
+            @if (speech.supported) {
+              <button type="button" class="speak-btn" (click)="speakPrep()"
+                [attr.aria-pressed]="speech.speakingId==='prep'">
+                {{ speech.speakingId==='prep' ? '■ 停止朗读' : '🔊 朗读准备事项' }}</button>
+            }
+          </div>
+          <p>{{ p.stageBody }}</p>
+          @if (p.publishedItems?.length) {
+            <div class="published-box">
+              <p class="published-title">医护发布的准备事项</p>
+              @if (p.publishedBy || p.publishedAt) {
+                <p class="source-line">发布：{{ p.publishedBy || '医护' }}
+                  @if (p.publishedAt) { · {{ p.publishedAt | date:'MM-dd HH:mm' }} }</p>
+              }
+              @for (item of p.publishedItems; track $index) {
+                <div class="published-item">
+                  <strong>{{ item.title }}</strong>
+                  @if (item.detail) { <small>{{ item.detail }}</small> }
+                </div>
+              }
+            </div>
+          }
           @if (p.source || p.updatedAt) {
             <p class="source-line">来源：{{ p.source || '手术麻醉系统' }}
               @if (p.updatedAt) { · 更新于 {{ p.updatedAt | date:'MM-dd HH:mm' }} }</p>

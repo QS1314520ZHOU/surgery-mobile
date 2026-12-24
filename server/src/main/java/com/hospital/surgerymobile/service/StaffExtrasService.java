@@ -205,7 +205,7 @@ public class StaffExtrasService {
         if (urgent > 0) {
             list.add(note("staff-urgent-" + today, "今日急诊 " + urgent + " 台",
                     "请优先关注绿色通道与接台", "high", dayStart,
-                    "今日排班", null, session.getString("trueName")));
+                    "急诊", null, session.getString("trueName")));
         }
         if (pending > 0) {
             list.add(note("staff-pending-" + today, "未完成台次 " + pending,
@@ -247,13 +247,20 @@ public class StaffExtrasService {
         }
         if (!visitPending.isEmpty()) {
             Object firstOper = visitPending.get(0).get("operId");
+            Instant earliestPlan = null;
+            for (Map<String, Object> row : visitPending) {
+                Instant plan = ProgressService.toInstantValue(row.get("planTime"));
+                if (plan != null && (earliestPlan == null || plan.isBefore(earliestPlan))) {
+                    earliestPlan = plan;
+                }
+            }
             list.add(note("staff-visit-pending-" + today,
                     "术后访视待处理 " + visitPending.size() + " 台",
                     "近7天已完成手术中有 " + visitPending.size()
                             + " 台尚未完成术后访视，打开术后访视列表分配/记录",
                     "mid", dayStart, "术后访视",
                     firstOper == null ? null : String.valueOf(firstOper),
-                    session.getString("trueName")));
+                    session.getString("trueName"), earliestPlan));
         }
 
         // 交接班待确认汇总（只一条；ID 含最新交接 id，新交接到达会重新提醒）
@@ -287,17 +294,47 @@ public class StaffExtrasService {
                 }
                 String latestId = latest.getString("id") != null
                         ? latest.getString("id") : String.valueOf(latest.get("_id"));
+                Instant earliestCreated = null;
+                for (Document h : pendingHandovers) {
+                    Instant created = ProgressService.toInstantValue(h.getString("createdAt"));
+                    if (created != null && (earliestCreated == null
+                            || created.isBefore(earliestCreated))) {
+                        earliestCreated = created;
+                    }
+                }
                 list.add(note("staff-handover-pending-" + latestId,
                         "交接班待确认 " + pendingHandovers.size() + " 份",
                         "共 " + itemCount + " 项交接事项待你确认，打开交接班列表查看并确认",
                         anyHigh ? "high" : "mid",
                         latest.getString("createdAt") != null
                                 ? latest.getString("createdAt") : dayStart,
-                        "交接班", firstOperId, me));
+                        "交接班", firstOperId, me, earliestCreated));
             }
         }
 
-        // 合并处理状态
+        // 术前资料完整性缺项汇总（今日待接手术，只一条）
+        List<Map<String, Object>> incomplete = incompleteToday(rows);
+        if (!incomplete.isEmpty()) {
+            Map<String, Object> first = incomplete.get(0);
+            int missingTotal = 0;
+            Instant earliestPlan = null;
+            for (Map<String, Object> row : incomplete) {
+                missingTotal += ((Number) row.get("missingCount")).intValue();
+                Instant plan = ProgressService.toInstantValue(row.get("planTime"));
+                if (plan != null && (earliestPlan == null || plan.isBefore(earliestPlan))) {
+                    earliestPlan = plan;
+                }
+            }
+            list.add(note("staff-completeness-" + today,
+                    "术前资料待补齐 " + incomplete.size() + " 台",
+                    "今日待接手术共 " + missingTotal
+                            + " 项资料缺失/待确认，打开患者详情查看完整性清单",
+                    "mid", dayStart, "资料完整性",
+                    String.valueOf(first.get("operId")),
+                    session.getString("trueName"), earliestPlan));
+        }
+
+        // 合并处理状态（认领/转交/已处理）
         List<String> taskIds = new ArrayList<>();
         for (Map<String, Object> m : list) taskIds.add(String.valueOf(m.get("id")));
         Map<String, Document> processed = new LinkedHashMap<>();
@@ -306,15 +343,28 @@ public class StaffExtrasService {
             if (d.getString("taskId") != null) processed.put(d.getString("taskId"), d);
         }
         int pendingCount = 0;
+        Instant now = Instant.now();
         for (Map<String, Object> m : list) {
-            Document done = processed.get(String.valueOf(m.get("id")));
-            if (done != null) {
-                m.put("status", "processed");
-                m.put("processedBy", done.getString("processedBy"));
-                m.put("processedAt", done.getString("processedAt"));
-            } else {
-                pendingCount++;
+            Document state = processed.get(String.valueOf(m.get("id")));
+            if (state != null) {
+                String status = state.getString("status");
+                if (status == null) {
+                    status = state.getString("processedAt") != null ? "processed" : "pending";
+                }
+                m.put("status", status);
+                m.put("processedBy", state.getString("processedBy"));
+                m.put("processedAt", state.getString("processedAt"));
+                m.put("claimedBy", state.getString("claimedBy"));
+                m.put("claimedAt", state.getString("claimedAt"));
+                m.put("transferredFrom", state.getString("transferredFrom"));
+                if (state.getString("assignee") != null) {
+                    m.put("assignee", state.getString("assignee"));
+                }
             }
+            boolean done = "processed".equals(m.get("status"));
+            if (!done) pendingCount++;
+            Instant dueAt = ProgressService.toInstantValue(m.get("dueAt"));
+            m.put("overdue", !done && dueAt != null && dueAt.isBefore(now));
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("list", list);
@@ -732,7 +782,7 @@ public class StaffExtrasService {
         return s == null || s.isBlank() || "null".equals(s) ? "未记录" : s.trim();
     }
 
-    private String firstNonBlank(String a, String b) {
+    private static String firstNonBlank(String a, String b) {
         if (a != null && !a.isBlank()) return a;
         return b;
     }
@@ -744,32 +794,386 @@ public class StaffExtrasService {
         return String.join("，", parts);
     }
 
-    /** 处理待办：taskId 唯一，幂等。 */
+    /** 认领待办：状态 processing，责任人=当前医护；已处理不回退。 */
+    public Map<String, Object> claimNotification(String token, String taskId) {
+        Document session = staffService.requireStaff(token);
+        String id = requireTaskId(taskId);
+        Document existing = taskState(id);
+        if (existing != null && isProcessed(existing)) {
+            return taskOut(id, "processed", existing);
+        }
+        String now = Instant.now().toString();
+        Document set = new Document()
+                .append("status", "processing")
+                .append("claimedBy", session.getString("trueName"))
+                .append("claimedAt", now)
+                .append("assignee", session.getString("trueName"))
+                .append("staffId", session.getString("staffId"))
+                .append("updatedAt", now);
+        app.getCollection("staff_task_processes").updateOne(
+                new Document("taskId", id),
+                new Document("$set", set)
+                        .append("$setOnInsert", new Document("_id", UUID.randomUUID().toString())
+                                .append("taskId", id)
+                                .append("createdAt", now)),
+                new UpdateOptions().upsert(true));
+        auditTask("staff_task_claim", id, session, "processing");
+        Map<String, Object> out = taskOut(id, "processing", set);
+        out.put("claimedBy", session.getString("trueName"));
+        out.put("claimedAt", now);
+        out.put("assignee", session.getString("trueName"));
+        return out;
+    }
+
+    /** 转交待办：责任人改为 toStaff，状态回 pending，记录 transferredFrom。 */
+    public Map<String, Object> transferNotification(String token, String taskId,
+                                                    Map<String, Object> body) {
+        Document session = staffService.requireStaff(token);
+        String id = requireTaskId(taskId);
+        String toStaff = body == null || body.get("toStaff") == null
+                ? null : String.valueOf(body.get("toStaff")).trim();
+        if (toStaff == null || toStaff.isEmpty()) {
+            throw new IllegalArgumentException("缺少接收人 toStaff");
+        }
+        if (toStaff.length() > 50) {
+            throw new IllegalArgumentException("接收人不能超过 50 字");
+        }
+        Document existing = taskState(id);
+        if (existing != null && isProcessed(existing)) {
+            throw new IllegalArgumentException("待办已处理，不能转交");
+        }
+        String now = Instant.now().toString();
+        Document set = new Document()
+                .append("status", "pending")
+                .append("assignee", toStaff)
+                .append("transferredFrom", session.getString("trueName"))
+                .append("transferredAt", now)
+                .append("claimedBy", null)
+                .append("claimedAt", null)
+                .append("staffId", session.getString("staffId"))
+                .append("updatedAt", now);
+        app.getCollection("staff_task_processes").updateOne(
+                new Document("taskId", id),
+                new Document("$set", set)
+                        .append("$setOnInsert", new Document("_id", UUID.randomUUID().toString())
+                                .append("taskId", id)
+                                .append("createdAt", now)),
+                new UpdateOptions().upsert(true));
+        auditTask("staff_task_transfer", id, session, "pending");
+        Map<String, Object> out = taskOut(id, "pending", set);
+        out.put("assignee", toStaff);
+        out.put("transferredFrom", session.getString("trueName"));
+        return out;
+    }
+
+    /** 处理待办：taskId 唯一，幂等；认领后处理保留 claimedBy。 */
     public Map<String, Object> processNotification(String token, String taskId,
                                                    Map<String, Object> body) {
         Document session = staffService.requireStaff(token);
+        String id = requireTaskId(taskId);
+        Document existing = taskState(id);
+        if (existing != null && isProcessed(existing)) {
+            return taskOut(id, "processed", existing);
+        }
+        String noteText = body == null || body.get("note") == null
+                ? null : String.valueOf(body.get("note")).trim();
+        if (noteText != null && noteText.length() > 500) {
+            throw new IllegalArgumentException("处理备注不能超过 500 字");
+        }
+        String now = Instant.now().toString();
+        Document set = new Document()
+                .append("status", "processed")
+                .append("processedBy", session.getString("trueName"))
+                .append("staffId", session.getString("staffId"))
+                .append("processedAt", now)
+                .append("updatedAt", now);
+        if (noteText != null && !noteText.isEmpty()) set.append("note", noteText);
+        app.getCollection("staff_task_processes").updateOne(
+                new Document("taskId", id),
+                new Document("$set", set)
+                        .append("$setOnInsert", new Document("_id", UUID.randomUUID().toString())
+                                .append("taskId", id)
+                                .append("createdAt", now)),
+                new UpdateOptions().upsert(true));
+        auditTask("staff_task_process", id, session, "processed");
+        Map<String, Object> out = taskOut(id, "processed", set);
+        out.put("processedBy", session.getString("trueName"));
+        out.put("processedAt", now);
+        return out;
+    }
+
+    private String requireTaskId(String taskId) {
         if (taskId == null || taskId.isBlank()) {
             throw new IllegalArgumentException("缺少待办 id");
         }
-        String noteText = body == null || body.get("note") == null
-                ? null : String.valueOf(body.get("note"));
-        Document filter = new Document("taskId", taskId.trim());
-        Document insert = new Document(filter)
-                .append("processedBy", session.getString("trueName"))
-                .append("staffId", session.getString("staffId"))
-                .append("processedAt", Instant.now().toString());
-        if (noteText != null) insert.append("note", noteText);
-        app.getCollection("staff_task_processes").updateOne(filter,
-                new Document("$setOnInsert", insert),
-                new UpdateOptions().upsert(true));
+        return taskId.trim();
+    }
+
+    private Document taskState(String taskId) {
+        return app.findOne(new Query(Criteria.where("taskId").is(taskId)),
+                Document.class, "staff_task_processes");
+    }
+
+    private boolean isProcessed(Document state) {
+        return "processed".equals(state.getString("status"))
+                || (state.getString("status") == null
+                && state.getString("processedAt") != null);
+    }
+
+    private Map<String, Object> taskOut(String taskId, String status, Document state) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
-        out.put("status", "processed");
+        out.put("id", taskId);
+        out.put("status", status);
+        out.put("assignee", state == null ? null : state.getString("assignee"));
+        out.put("claimedBy", state == null ? null : state.getString("claimedBy"));
+        out.put("claimedAt", state == null ? null : state.getString("claimedAt"));
+        out.put("transferredFrom", state == null ? null : state.getString("transferredFrom"));
+        out.put("processedBy", state == null ? null : state.getString("processedBy"));
+        out.put("processedAt", state == null ? null : state.getString("processedAt"));
         return out;
+    }
+
+    private void auditTask(String action, String taskId, Document session, String status) {
+        app.getCollection("audit_logs").insertOne(new Document()
+                .append("_id", UUID.randomUUID().toString())
+                .append("action", action)
+                .append("taskId", taskId)
+                .append("staffId", session.getString("staffId"))
+                .append("staffName", session.getString("trueName"))
+                .append("status", status)
+                .append("createdAt", Instant.now().toString()));
+    }
+
+    // ---------- 术前资料完整性 ----------
+
+    /**
+     * 术前资料完整性：手术安排/诊断/麻醉方式/ASA/禁食/四类文书/核查/
+     * 患者准备确认/术前问卷。缺失标 missing、无法判定标 unknown，不推断。
+     */
+    public Map<String, Object> completeness(String token, String operId) {
+        staffService.requireStaff(token);
+        Document op = requireOperation(operId);
+        String id = ProgressService.idToString(op.get("_id"));
+        Document schedule = op.get("schedule", Document.class);
+        Document applied = op.get("appliedInfo", Document.class);
+        Map<String, Document> docs = new LinkedHashMap<>();
+        docs.put("mazuiDan", docByOperId("mazuiDan", id));
+        docs.put("shuQianDan", docByOperId("shuQianDan", id));
+        docs.put("fuSuDan", docByOperId("fuSuDan", id));
+        docs.put("shuHouZhenTongPeiFang", docByOperId("shuHouZhenTongPeiFang", id));
+        List<Map<String, Object>> items = completenessItems(
+                schedule == null ? null : schedule.get("planTime"),
+                schedule == null ? null : schedule.getString("operRoom"),
+                applied == null ? null : applied.getString("shuQianZhenDuan"),
+                schedule == null ? null : schedule.getString("mazuiMethod"),
+                id, docs, checkedItems(id).size(),
+                existsInApp("prep_acknowledgements", id),
+                latestQuestionnaireStatus(id));
+        return completenessOut(id, items);
+    }
+
+    /** 今日待接（未完成/未取消）手术中资料不完整的台次（批量查询）。 */
+    private List<Map<String, Object>> incompleteToday(List<Map<String, Object>> rows) {
+        List<Map<String, Object>> pendingRows = new ArrayList<>();
+        List<String> operIds = new ArrayList<>();
+        for (Map<String, Object> r : rows) {
+            String phase = String.valueOf(r.get("phaseLabel"));
+            if ("已完成".equals(phase) || "已取消".equals(phase)) continue;
+            if (r.get("operId") == null) continue;
+            pendingRows.add(r);
+            operIds.add(String.valueOf(r.get("operId")));
+        }
+        if (operIds.isEmpty()) return List.of();
+
+        Map<String, Map<String, Document>> docsByOper = new HashMap<>();
+        for (String coll : List.of("mazuiDan", "shuQianDan", "fuSuDan",
+                "shuHouZhenTongPeiFang")) {
+            List<Document> docs = ordb.find(new Query(Criteria.where("operId").in(operIds)),
+                    Document.class, coll);
+            if (docs == null) continue;
+            for (Document d : docs) {
+                docsByOper.computeIfAbsent(d.getString("operId"),
+                        k -> new LinkedHashMap<>()).put(coll, d);
+            }
+        }
+        Map<String, Set<String>> checksByOper = new HashMap<>();
+        List<Document> checks = app.find(new Query(Criteria.where("operId").in(operIds)),
+                Document.class, "preop_checks");
+        if (checks != null) {
+            for (Document d : checks) {
+                if (Boolean.TRUE.equals(d.getBoolean("checked"))
+                        && CHECK_ITEMS.contains(d.getString("item"))) {
+                    checksByOper.computeIfAbsent(d.getString("operId"),
+                            k -> new HashSet<>()).add(d.getString("item"));
+                }
+            }
+        }
+        Set<String> acked = operIdsInApp("prep_acknowledgements", operIds);
+        Map<String, String> questionnaireByOper = new HashMap<>();
+        List<Document> questionnaires = app.find(
+                new Query(Criteria.where("operId").in(operIds)),
+                Document.class, "preop_questionnaires");
+        if (questionnaires != null) {
+            for (Document d : questionnaires) {
+                questionnaireByOper.put(d.getString("operId"),
+                        d.getString("reviewStatus") != null
+                                ? d.getString("reviewStatus") : "pending");
+            }
+        }
+
+        List<Map<String, Object>> incomplete = new ArrayList<>();
+        for (Map<String, Object> r : pendingRows) {
+            String operId = String.valueOf(r.get("operId"));
+            List<Map<String, Object>> items = completenessItems(
+                    r.get("planTime"),
+                    r.get("operRoom") == null ? null : String.valueOf(r.get("operRoom")),
+                    r.get("shuQianZhenDuan") == null
+                            ? null : String.valueOf(r.get("shuQianZhenDuan")),
+                    r.get("mazuiMethod") == null ? null : String.valueOf(r.get("mazuiMethod")),
+                    operId,
+                    docsByOper.getOrDefault(operId, Map.of()),
+                    checksByOper.getOrDefault(operId, Set.of()).size(),
+                    acked.contains(operId),
+                    questionnaireByOper.get(operId));
+            long missingCount = items.stream()
+                    .filter(i -> !"ok".equals(i.get("status"))).count();
+            if (missingCount > 0) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("operId", operId);
+                row.put("planTime", r.get("planTime"));
+                row.put("missingCount", (int) missingCount);
+                incomplete.add(row);
+            }
+        }
+        return incomplete;
+    }
+
+    static List<Map<String, Object>> completenessItems(
+            Object planTime, String operRoom, String diagnosis, String scheduleAnesthesia,
+            String operId, Map<String, Document> docs, int checkDone,
+            boolean prepAcked, String questionnaireStatus) {
+        Document mz = docs == null ? null : docs.get("mazuiDan");
+        boolean hexId = operId != null && operId.matches("[0-9a-fA-F]{24}");
+        int docCount = 0;
+        if (docs != null) {
+            for (String coll : List.of("mazuiDan", "shuQianDan", "fuSuDan",
+                    "shuHouZhenTongPeiFang")) {
+                if (docs.get(coll) != null) docCount++;
+            }
+        }
+        String anesthesia = firstNonBlank(scheduleAnesthesia,
+                mz == null ? null : mz.getString("mazuiMethod"));
+        List<Map<String, Object>> items = new ArrayList<>();
+        items.add(completenessItem("schedule", "手术安排",
+                planTime != null && operRoom != null && !operRoom.isBlank() ? "ok" : "missing",
+                planTime == null ? "未排计划时间"
+                        : operRoom == null || operRoom.isBlank() ? "未排手术间" : "已排班"));
+        items.add(completenessItem("diagnosis", "诊断",
+                nonBlank(diagnosis) ? "ok" : "missing",
+                nonBlank(diagnosis) ? "已记录" : "未记录术前诊断"));
+        items.add(completenessItem("anesthesia", "麻醉方式",
+                nonBlank(anesthesia) ? "ok" : "missing",
+                nonBlank(anesthesia) ? anesthesia : "未记录麻醉方式"));
+        items.add(completenessItem("asa", "ASA",
+                mz == null ? "unknown"
+                        : nonBlank(mz.getString("asa")) ? "ok" : "missing",
+                mz == null ? "麻醉单未生成，无法判定"
+                        : nonBlank(mz.getString("asa")) ? mz.getString("asa") : "麻醉单未填 ASA"));
+        items.add(completenessItem("fasting", "禁食信息",
+                mz == null ? "unknown"
+                        : nonBlank(mz.getString("shuQianJinShi")) ? "ok" : "missing",
+                mz == null ? "麻醉单未生成，无法判定"
+                        : nonBlank(mz.getString("shuQianJinShi"))
+                        ? mz.getString("shuQianJinShi") : "麻醉单未填禁食信息"));
+        items.add(completenessItem("documents", "四类文书",
+                !hexId ? "unknown" : docCount == 4 ? "ok" : "missing",
+                !hexId ? "手术标识异常，无法判定" : "已生成 " + docCount + "/4"));
+        items.add(completenessItem("checks", "术前核查",
+                checkDone >= CHECK_ITEMS.size() ? "ok" : "missing",
+                "已确认 " + Math.min(checkDone, CHECK_ITEMS.size())
+                        + "/" + CHECK_ITEMS.size() + " 项"));
+        items.add(completenessItem("prepAck", "患者准备确认",
+                prepAcked ? "ok" : "missing",
+                prepAcked ? "患者已阅读确认" : "患者尚未确认"));
+        items.add(completenessItem("questionnaire", "术前问卷提交",
+                questionnaireStatus != null ? "ok" : "missing",
+                questionnaireStatus == null ? "患者尚未提交"
+                        : "已提交，审核状态 " + questionnaireStatus));
+        return items;
+    }
+
+    private static Map<String, Object> completenessItem(String key, String label,
+                                                        String status, String detail) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("key", key);
+        m.put("label", label);
+        m.put("status", status);
+        m.put("detail", detail);
+        return m;
+    }
+
+    private static boolean nonBlank(String s) {
+        return s != null && !s.isBlank();
+    }
+
+    static Map<String, Object> completenessOut(String operId,
+                                               List<Map<String, Object>> items) {
+        int okCount = 0;
+        List<String> missing = new ArrayList<>();
+        for (Map<String, Object> item : items) {
+            if ("ok".equals(item.get("status"))) {
+                okCount++;
+            } else {
+                missing.add(String.valueOf(item.get("label")));
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("operId", operId);
+        out.put("items", items);
+        out.put("okCount", okCount);
+        out.put("total", items.size());
+        out.put("missing", missing);
+        out.put("note", "完整性按现有记录判定，缺失不推断临床结论");
+        return out;
+    }
+
+    private boolean existsInApp(String collection, String operId) {
+        return app.findOne(new Query(Criteria.where("operId").is(operId)),
+                Document.class, collection) != null;
+    }
+
+    private Set<String> operIdsInApp(String collection, List<String> operIds) {
+        Set<String> found = new HashSet<>();
+        List<Document> docs = app.find(new Query(Criteria.where("operId").in(operIds)),
+                Document.class, collection);
+        if (docs != null) {
+            for (Document d : docs) {
+                if (d.getString("operId") != null) found.add(d.getString("operId"));
+            }
+        }
+        return found;
+    }
+
+    private String latestQuestionnaireStatus(String operId) {
+        List<Document> docs = app.find(new Query(Criteria.where("operId").is(operId))
+                        .with(org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.DESC, "submittedAt"))
+                        .limit(1),
+                Document.class, "preop_questionnaires");
+        if (docs == null || docs.isEmpty()) return null;
+        String status = docs.get(0).getString("reviewStatus");
+        return status != null ? status : "pending";
     }
 
     private Map<String, Object> note(String id, String title, String body, String level,
                                      String time, String source, String operId, String assignee) {
+        return note(id, title, body, level, time, source, operId, assignee, null);
+    }
+
+    private Map<String, Object> note(String id, String title, String body, String level,
+                                     String time, String source, String operId, String assignee,
+                                     Instant dueBasis) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id);
         m.put("title", title);
@@ -783,7 +1187,56 @@ public class StaffExtrasService {
         m.put("assignee", assignee);
         m.put("processedBy", null);
         m.put("processedAt", null);
+        m.put("claimedBy", null);
+        m.put("claimedAt", null);
+        m.put("transferredFrom", null);
+        Instant basis = dueBasis != null ? dueBasis : ProgressService.toInstantValue(time);
+        Instant dueAt = dueAtFor(source, basis);
+        m.put("dueAt", dueAt == null ? null : dueAt.toString());
+        m.put("dueRule", dueRuleFor(source));
+        m.put("overdue", false);
         return m;
+    }
+
+    /**
+     * 待办截止规则（应用规则，待院方确认）：
+     * 急诊=生成+2h，核查/资料完整性=手术计划时间，访视=计划+3天，
+     * 交接=创建+12h，其他=生成+24h。basis 为各来源的生成/计划/创建基准时间。
+     */
+    static Instant dueAtFor(String source, Instant basis) {
+        if (basis == null) return null;
+        if (source == null) return basis.plusSeconds(24 * 3600);
+        switch (source) {
+            case "急诊":
+                return basis.plusSeconds(2 * 3600);
+            case "术前核查":
+            case "资料完整性":
+                return basis;
+            case "术后访视":
+                return basis.plusSeconds(3 * 24 * 3600);
+            case "交接班":
+                return basis.plusSeconds(12 * 3600);
+            default:
+                return basis.plusSeconds(24 * 3600);
+        }
+    }
+
+    static String dueRuleFor(String source) {
+        if (source == null) return "应用规则：生成后 24 小时内处理（待院方确认）";
+        switch (source) {
+            case "急诊":
+                return "应用规则：急诊待办生成后 2 小时内处理（待院方确认）";
+            case "术前核查":
+                return "应用规则：手术计划时间前完成核查（待院方确认）";
+            case "资料完整性":
+                return "应用规则：手术计划时间前补齐资料（待院方确认）";
+            case "术后访视":
+                return "应用规则：计划手术时间后 3 天内完成访视（待院方确认）";
+            case "交接班":
+                return "应用规则：交接创建后 12 小时内确认（待院方确认）";
+            default:
+                return "应用规则：生成后 24 小时内处理（待院方确认）";
+        }
     }
 
     private Map<String, Object> rowOf(Document op) {

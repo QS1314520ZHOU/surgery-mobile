@@ -2,11 +2,13 @@ import { Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ApiService, EducationItem, EducationStage } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
+import { SpeechService } from '../../core/speech.service';
 
 @Component({selector:'app-education',imports:[DatePipe,BottomNavComponent],
 templateUrl:'./education.page.html',styleUrl:'./education.page.scss'})
 export class EducationPage implements OnInit {
   private api=inject(ApiService);
+  speech=inject(SpeechService);
   items:EducationItem[]=[]; openId=''; loading=true; error='';
   stage:EducationStage='all';
   stages:{value:EducationStage;label:string}[]=[
@@ -29,6 +31,7 @@ export class EducationPage implements OnInit {
       error:err=>{ this.loading=false; this.items=[]; this.error=err?.error?.message||'加载失败，请检查网络后重试'; }
     });
   }
-  toggle(id:string){ this.openId=this.openId===id?'':id; }
+  toggle(id:string){ this.openId=this.openId===id?'':id; if(this.openId!==id) this.speech.stop(); }
+  speak(item:EducationItem){ this.speech.toggle('edu:'+item.id,item.title+'。'+item.body); }
   stageLabel(s?:string){ return ({preop:'术前',day:'手术当天',postop:'术后'} as Record<string,string>)[s||'']||''; }
 }

@@ -138,6 +138,56 @@ export interface NotificationItem {
   assignee?: string;
   processedBy?: string;
   processedAt?: string;
+  claimedBy?: string;
+  claimedAt?: string;
+  transferredFrom?: string;
+  dueAt?: string;
+  overdue?: boolean;
+}
+
+export interface CompletenessItem {
+  key: string;
+  label: string;
+  status?: string;
+  detail?: string;
+}
+
+export interface CompletenessData {
+  items?: CompletenessItem[];
+  okCount?: number;
+  total?: number;
+  missing?: string[] | CompletenessItem[];
+}
+
+export interface QuestionnaireAnswer {
+  key?: string;
+  label?: string;
+  value?: string | number | boolean | null;
+}
+
+export interface PreopQuestionnaire {
+  status?: string;
+  comment?: string;
+  reviewComment?: string;
+  submittedAt?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  answers?: QuestionnaireAnswer[] | Record<string, unknown>;
+  items?: QuestionnaireAnswer[];
+  [key: string]: unknown;
+}
+
+export interface PrepPublishItem {
+  title: string;
+  detail?: string;
+}
+
+export interface PrepPublishData {
+  items?: PrepPublishItem[];
+  publishedBy?: string;
+  publishedAt?: string;
+  patientAckAt?: string | null;
+  status?: string;
 }
 
 export type VisitStatus = 'pending' | 'done';
@@ -349,6 +399,62 @@ export class ApiService {
     return this.http.post<ApiResponse<{ ok: boolean; status?: string }>>(
       `/api/staff/notifications/${encodeURIComponent(id)}/process`,
       {}
+    );
+  }
+
+  claimNotification(
+    id: string
+  ): Observable<ApiResponse<{ ok: boolean; status?: string; claimedBy?: string; claimedAt?: string }>> {
+    return this.http.post<
+      ApiResponse<{ ok: boolean; status?: string; claimedBy?: string; claimedAt?: string }>
+    >(`/api/staff/notifications/${encodeURIComponent(id)}/claim`, {});
+  }
+
+  transferNotification(
+    id: string,
+    toStaff: string
+  ): Observable<ApiResponse<{ ok: boolean; status?: string; assignee?: string; transferredFrom?: string }>> {
+    return this.http.post<
+      ApiResponse<{ ok: boolean; status?: string; assignee?: string; transferredFrom?: string }>
+    >(`/api/staff/notifications/${encodeURIComponent(id)}/transfer`, { toStaff });
+  }
+
+  completeness(operId: string): Observable<ApiResponse<CompletenessData>> {
+    return this.http.get<ApiResponse<CompletenessData>>(
+      `/api/staff/patients/${encodeURIComponent(operId)}/completeness`
+    );
+  }
+
+  preopQuestionnaire(operId: string): Observable<ApiResponse<PreopQuestionnaire>> {
+    return this.http.get<ApiResponse<PreopQuestionnaire>>(
+      `/api/staff/patients/${encodeURIComponent(operId)}/preop-questionnaire`
+    );
+  }
+
+  reviewPreopQuestionnaire(
+    operId: string,
+    status: string,
+    comment: string
+  ): Observable<ApiResponse<{ ok: boolean } & PreopQuestionnaire>> {
+    return this.http.post<ApiResponse<{ ok: boolean } & PreopQuestionnaire>>(
+      `/api/staff/patients/${encodeURIComponent(operId)}/preop-questionnaire/review`,
+      { status, comment }
+    );
+  }
+
+  prepPublish(operId: string): Observable<ApiResponse<PrepPublishData>> {
+    return this.http.get<ApiResponse<PrepPublishData>>(
+      `/api/staff/patients/${encodeURIComponent(operId)}/prep-publish`
+    );
+  }
+
+  publishPrep(
+    operId: string,
+    items: PrepPublishItem[]
+  ): Observable<ApiResponse<{ ok: boolean } & PrepPublishData>> {
+    return this.http.post<ApiResponse<{ ok: boolean } & PrepPublishData>>(
+      `/api/staff/patients/${encodeURIComponent(operId)}/prep-publish`,
+      { items }
     );
   }
 

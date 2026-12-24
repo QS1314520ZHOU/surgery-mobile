@@ -21,7 +21,7 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
 
   filter = '全部';
   room = '';
-  view: 'list' | 'room' = 'list';
+  view: 'list' | 'room' | 'timeline' = 'list';
   query = '';
   readonly filters = ['全部', '进行中', '待接', '已完成', '急诊'];
 
@@ -162,13 +162,54 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
     return /取消/.test(`${s.phaseLabel || ''} ${s.scheduleFlag || ''}`);
   }
 
+
+  /** 时间轴轴范围：覆盖可见排班计划时刻，前后各留 1 小时，至少 4 小时跨度。 */
+  get timelineRange(): { startHour: number; endHour: number } {
+    const hours = this.visible
+      .map((s) => Date.parse(s.planTime || ''))
+      .filter((t) => !Number.isNaN(t))
+      .map((t) => new Date(t).getHours() + new Date(t).getMinutes() / 60);
+    if (!hours.length) return { startHour: 7, endHour: 19 };
+    let start = Math.max(0, Math.floor(Math.min(...hours)) - 1);
+    let end = Math.min(24, Math.ceil(Math.max(...hours)) + 2);
+    if (end - start < 4) end = Math.min(24, start + 4);
+    return { startHour: start, endHour: end };
+  }
+
+  get timelineTicks(): number[] {
+    const { startHour, endHour } = this.timelineRange;
+    const ticks: number[] = [];
+    for (let h = startHour; h <= endHour; h += 2) ticks.push(h);
+    if (ticks[ticks.length - 1] !== endHour) ticks.push(endHour);
+    return ticks;
+  }
+
+  tickLeft(hour: number): number {
+    const { startHour, endHour } = this.timelineRange;
+    return ((hour - startHour) / (endHour - startHour)) * 100;
+  }
+
+  /** 无时长数据：条为固定宽度，左边缘对齐计划时刻。 */
+  barLeft(s: ScheduleRow): number {
+    const t = Date.parse(s.planTime || '');
+    if (Number.isNaN(t)) return 0;
+    const d = new Date(t);
+    const hour = d.getHours() + d.getMinutes() / 60;
+    return Math.min(96, Math.max(0, this.tickLeft(hour)));
+  }
+
+  get unscheduled(): ScheduleRow[] {
+    return this.visible.filter((s) => Number.isNaN(Date.parse(s.planTime || '')));
+  }
+
   ngOnInit(): void {
     const qp = this.route.snapshot.queryParamMap;
     this.date = qp.get('date') || this.todayStr;
     const f = qp.get('filter');
     if (f && this.filters.includes(f)) this.filter = f;
     this.room = qp.get('room') || '';
-    if (qp.get('view') === 'room') this.view = 'room';
+    const viewParam = qp.get('view');
+    if (viewParam === 'room' || viewParam === 'timeline') this.view = viewParam;
     this.query = qp.get('q') || '';
     this.load();
   }
@@ -212,7 +253,7 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
     if (scroll) this.scrollToSchedule();
   }
 
-  setView(v: 'list' | 'room'): void {
+  setView(v: 'list' | 'room' | 'timeline'): void {
     this.view = v;
     this.syncQuery();
   }

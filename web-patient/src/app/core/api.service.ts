@@ -24,6 +24,25 @@ export interface EducationItem {
 export interface MessageItem {
   id:string; type?:string; title:string; content:string; time:string;
   read?:boolean; operId?:string;
+  /** 排班变更等重要通知需患者确认回执 */
+  needAck?:boolean; ackedAt?:string|null;
+}
+export interface PublishedPrepItem { title:string; detail?:string; }
+export interface PreopAnswers {
+  allergy:string; medication:string; fasting:string;
+  smoking:string; chronic:string; note?:string;
+}
+export type PreopReviewStatus='pending'|'approved'|'need_more'|string;
+export interface PreopQuestionnaire {
+  id?:string; operId?:string; answers?:PreopAnswers;
+  reviewStatus?:PreopReviewStatus; reviewComment?:string;
+  reviewedBy?:string; reviewedAt?:string;
+  submittedAt?:string; createdAt?:string; updatedAt?:string;
+}
+export interface RehabDiaryEntry {
+  id?:string; operId?:string; operName?:string; surgeryName?:string;
+  pain?:number; activity?:string; note?:string;
+  createdAt?:string; submittedAt?:string;
 }
 export interface PrepChecklistItem { id:string; title:string; detail:string; critical:boolean; }
 export interface Prep {
@@ -34,6 +53,8 @@ export interface Prep {
     waterCutoffPassed?:boolean; minutesUntilNoFood?:number; minutesUntilNoWater?:number;
     hoursUntilNoFood?:number; minutesRemainNoFood?:number; };
   checklist:PrepChecklistItem[];
+  /** 医护针对本台手术发布的准备事项，与通用清单区分 */
+  publishedItems?:PublishedPrepItem[]; publishedBy?:string; publishedAt?:string;
   postOp?:{ hasAnalgesiaPump?:boolean; analgesiaMethod?:string|null; tips:string[]; };
   operName?:string; operRoom?:string; urgent?:boolean; patient?:Record<string,unknown>;
 }
@@ -128,6 +149,26 @@ export class ApiService {
     return this.http.post<ApiResponse<{ok:boolean;unreadCount?:number}>>(`/api/patient/messages/${encodeURIComponent(id)}/read`,{}).pipe(
       tap(res=>{ if(res.code===0){ if(res.data?.unreadCount!==undefined) this.unread.set(res.data.unreadCount); else this.unread.decrement(); } })
     );
+  }
+  /** 重要通知确认回执（如排班变更），与已读相互独立。 */
+  ackMessage(id:string){
+    return this.http.post<ApiResponse<{ok:boolean;ackedAt?:string}>>(
+      `/api/patient/messages/${encodeURIComponent(id)}/ack`,{});
+  }
+  /** 术前问卷：GET 返回单条或 {list} 均兼容，调用方归一化。 */
+  preopQuestionnaire(operId?:string){
+    return this.http.get<ApiResponse<PreopQuestionnaire|{list:PreopQuestionnaire[]}|null>>(
+      '/api/patient/preop-questionnaire',{params:operId?{operId}:{}});
+  }
+  submitPreopQuestionnaire(operId:string, answers:PreopAnswers){
+    return this.http.post<ApiResponse<PreopQuestionnaire>>(
+      '/api/patient/preop-questionnaire',{operId,answers});
+  }
+  rehabDiary(){
+    return this.http.get<ApiResponse<{list:RehabDiaryEntry[]}|RehabDiaryEntry[]>>('/api/patient/rehab-diary');
+  }
+  submitRehabDiary(entry:{operId:string;pain:number;activity:string;note?:string}){
+    return this.http.post<ApiResponse<RehabDiaryEntry>>('/api/patient/rehab-diary',entry);
   }
   profile(){
     return this.http.get<ApiResponse<Profile>>('/api/patient/profile').pipe(

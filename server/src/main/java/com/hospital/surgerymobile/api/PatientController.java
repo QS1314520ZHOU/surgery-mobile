@@ -2,6 +2,7 @@ package com.hospital.surgerymobile.api;
 
 import com.hospital.surgerymobile.model.ApiResponse;
 import com.hospital.surgerymobile.model.BindRequest;
+import com.hospital.surgerymobile.service.BusinessLoopService;
 import com.hospital.surgerymobile.service.KnowledgeService;
 import com.hospital.surgerymobile.service.PatientExtrasService;
 import com.hospital.surgerymobile.service.PatientFlowService;
@@ -25,13 +26,16 @@ public class PatientController {
     private final PatientFlowService flow;
     private final PatientExtrasService extras;
     private final KnowledgeService knowledge;
+    private final BusinessLoopService loop;
 
     public PatientController(PatientService service, PatientFlowService flow,
-                             PatientExtrasService extras, KnowledgeService knowledge) {
+                             PatientExtrasService extras, KnowledgeService knowledge,
+                             BusinessLoopService loop) {
         this.service = service;
         this.flow = flow;
         this.extras = extras;
         this.knowledge = knowledge;
+        this.loop = loop;
     }
 
     @PostMapping("/sms/send")
@@ -277,6 +281,76 @@ public class PatientController {
             return ApiResponse.ok(knowledge.search(q));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
+        }
+    }
+
+    @PostMapping("/messages/{id}/ack")
+    public ApiResponse<Map<String, Object>> ackMessage(
+            @PathVariable("id") String id,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(flow.ackMessage(firstNonBlank(token, queryToken), id));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/preop-questionnaire")
+    public ApiResponse<Map<String, Object>> submitQuestionnaire(
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(loop.submitQuestionnaire(firstNonBlank(token, queryToken), body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @GetMapping("/preop-questionnaire")
+    public ApiResponse<Map<String, Object>> myQuestionnaire(
+            @RequestParam("operId") String operId,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(loop.myQuestionnaire(firstNonBlank(token, queryToken), operId));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/rehab-diary")
+    public ApiResponse<Map<String, Object>> addRehabDiary(
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(loop.addRehabDiary(firstNonBlank(token, queryToken), body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @GetMapping("/rehab-diary")
+    public ApiResponse<Map<String, Object>> rehabDiary(
+            @RequestParam("operId") String operId,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(loop.rehabDiary(firstNonBlank(token, queryToken), operId));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
         }
     }
 
