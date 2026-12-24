@@ -78,7 +78,7 @@ class RemainingListTest {
         assertEquals(2, room3.get("turnoverSamples"));
         assertEquals(150.0, room3.get("avgTurnoverMinutes"));
         assertEquals(150.0, room3.get("medianTurnoverMinutes"));
-        assertTrue(String.valueOf(room3.get("definition")).contains("非实际占用"));
+        assertTrue(String.valueOf(room3.get("definition")).contains("计划时间间隔"));
         Map<String, Object> room5 = rooms.get(1);
         assertEquals(1, room5.get("turnoverSamples"));
         assertNull(room5.get("avgTurnoverMinutes"));
