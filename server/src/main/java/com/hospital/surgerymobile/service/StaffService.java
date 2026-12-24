@@ -406,6 +406,9 @@ public class StaffService {
                     deptVolume.add(m);
                 });
         out.put("deptVolume", deptVolume);
+        out.put("roomUtilization", roomUtilization(periodOps));
+        out.put("trend", dailyTrend(periodOps,
+                distinctOperIdSet("mazuiDan", operIds, true), fromDate, days));
 
         // 取消原因：质控记录全量 Top5，rate 为占取消总数比例
         long cancelTotal = ordb.count(
@@ -451,7 +454,9 @@ public class StaffService {
         meta.put("period", "近" + days + "天（含今日）；旧总量字段为全量累计，dailyVolume 按 createTime");
         meta.put("definition", "周期以计划手术时间 schedule.planTime 落入周期为准，无计划时间以 createTime 兜底；"
                 + "比率为百分比，分母为 0 时 rate=null；核查/随访/访视为应用自有库口径，"
-                + "取消原因分布为质控记录全量口径（无周期字段）");
+                + "取消原因分布为质控记录全量口径（无周期字段）；"
+                + "roomUtilization 为同间相邻计划时间差（计划口径、非实际占用），"
+                + "trend 为每日急诊占比/麻醉文书完成率，分母 0 时为 null");
         meta.put("source", "ORDB 手术麻醉系统（只读聚合）+ 应用自有库 surgery_mobile");
         meta.put("generatedAt", Instant.now().toString());
         out.put("meta", meta);
@@ -517,16 +522,134 @@ public class StaffService {
 
     /** 集合中 operId 命中给定台次的去重台次数（ordbColl=true 查 ORDB，否则自有库）。 */
     private long countDistinctOperIds(String collection, List<String> operIds, boolean ordbColl) {
-        if (operIds.isEmpty()) return 0;
+        return distinctOperIdSet(collection, operIds, ordbColl).size();
+    }
+
+    private Set<String> distinctOperIdSet(String collection, List<String> operIds,
+                                          boolean ordbColl) {
+        Set<String> hit = new HashSet<>();
+        if (operIds.isEmpty()) return hit;
         MongoTemplate tpl = ordbColl ? ordb : app;
         Set<String> wanted = new HashSet<>(operIds);
-        Set<String> hit = new HashSet<>();
         for (Document d : tpl.find(new Query(Criteria.where("operId").in(operIds)),
                 Document.class, collection)) {
             String id = d.getString("operId");
             if (id != null && wanted.contains(id)) hit.add(id);
         }
-        return hit.size();
+        return hit;
+    }
+
+    /**
+     * 手术间利用率/周转（计划口径）：同手术间相邻台次计划时间差为周转间隔样本，
+     * 非实际占用时长；已取消台次不计，间隔须在 (0, 12h] 内；
+     * 样本（间隔数）少于 2 时 avg/median 为 null，不冒充。
+     */
+    static List<Map<String, Object>> roomUtilization(List<Document> periodOps) {
+        Map<String, List<Instant>> byRoom = new java.util.TreeMap<>();
+        Map<String, Long> counts = new HashMap<>();
+        for (Document op : periodOps) {
+            Document schedule = op.get("schedule", Document.class);
+            if (schedule == null) continue;
+            if ("已取消".equals(schedule.getString("flag"))) continue;
+            String room = schedule.getString("operRoom");
+            if (room == null || room.isBlank()) room = "未记录手术间";
+            counts.merge(room, 1L, Long::sum);
+            Instant plan = ProgressService.toInstantValue(schedule.get("planTime"));
+            if (plan != null) {
+                byRoom.computeIfAbsent(room, k -> new ArrayList<>()).add(plan);
+            } else {
+                byRoom.putIfAbsent(room, new ArrayList<>());
+            }
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map.Entry<String, Long> e : counts.entrySet()) {
+            List<Instant> times = byRoom.getOrDefault(e.getKey(), List.of());
+            List<Double> gaps = turnoverGapsMinutes(times);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("room", e.getKey());
+            m.put("count", e.getValue());
+            m.put("avgTurnoverMinutes", gaps.size() < 2 ? null : round1(mean(gaps)));
+            m.put("medianTurnoverMinutes", gaps.size() < 2 ? null : round1(median(gaps)));
+            m.put("turnoverSamples", gaps.size());
+            m.put("definition", "同手术间相邻台次计划时间差（分钟，计划口径、非实际占用）；"
+                    + "已取消不计，间隔须在 0-12 小时内，样本少于 2 时不计算均值/中位数");
+            out.add(m);
+        }
+        out.sort((a, b) -> Long.compare(
+                ((Number) b.get("count")).longValue(),
+                ((Number) a.get("count")).longValue()));
+        return out;
+    }
+
+    static List<Double> turnoverGapsMinutes(List<Instant> planTimes) {
+        List<Instant> sorted = new ArrayList<>(planTimes);
+        sorted.sort(Comparator.naturalOrder());
+        List<Double> gaps = new ArrayList<>();
+        for (int i = 1; i < sorted.size(); i++) {
+            double minutes = (sorted.get(i).toEpochMilli()
+                    - sorted.get(i - 1).toEpochMilli()) / 60000.0;
+            if (minutes > 0 && minutes <= 12 * 60) gaps.add(minutes);
+        }
+        return gaps;
+    }
+
+    static double mean(List<Double> values) {
+        return values.stream().mapToDouble(Double::doubleValue).average().orElse(0);
+    }
+
+    static double median(List<Double> values) {
+        List<Double> sorted = new ArrayList<>(values);
+        sorted.sort(Comparator.naturalOrder());
+        int n = sorted.size();
+        if (n == 0) return 0;
+        return n % 2 == 1 ? sorted.get(n / 2)
+                : (sorted.get(n / 2 - 1) + sorted.get(n / 2)) / 2.0;
+    }
+
+    private static double round1(double v) {
+        return Math.round(v * 10.0) / 10.0;
+    }
+
+    /**
+     * 每日趋势：急诊占比与麻醉文书完成率（百分比），
+     * 归属日期按周期口径（计划时间优先、无则创建时间），分母 0 时为 null。
+     */
+    static List<Map<String, Object>> dailyTrend(List<Document> periodOps,
+                                                Set<String> mazuiOperIds,
+                                                LocalDate fromDate, int days) {
+        Map<String, long[]> byDate = new LinkedHashMap<>();
+        for (int i = 0; i < days; i++) {
+            byDate.put(fromDate.plusDays(i).toString(), new long[3]);
+        }
+        for (Document op : periodOps) {
+            Document schedule = op.get("schedule", Document.class);
+            Instant plan = schedule == null ? null
+                    : ProgressService.toInstantValue(schedule.get("planTime"));
+            Instant basis = plan != null ? plan
+                    : ProgressService.toInstantValue(op.get("createTime"));
+            if (basis == null) continue;
+            String date = basis.atZone(ZONE).toLocalDate().toString();
+            long[] agg = byDate.get(date);
+            if (agg == null) continue;
+            agg[0]++;
+            Document applied = op.get("appliedInfo", Document.class);
+            if (applied != null && "urgent".equals(applied.getString("type"))) agg[1]++;
+            String operId = ProgressService.idToString(op.get("_id"));
+            if (operId != null && mazuiOperIds.contains(operId)) agg[2]++;
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map.Entry<String, long[]> e : byDate.entrySet()) {
+            long total = e.getValue()[0];
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("date", e.getKey());
+            m.put("count", total);
+            m.put("urgentRate", total <= 0 ? null
+                    : Math.round(e.getValue()[1] * 10000.0 / total) / 100.0);
+            m.put("documentRate", total <= 0 ? null
+                    : Math.round(e.getValue()[2] * 10000.0 / total) / 100.0);
+            out.add(m);
+        }
+        return out;
     }
 
     /** preop_checks 已确认项数（按台次+核查项去重，防多人重复确认超分母）。 */

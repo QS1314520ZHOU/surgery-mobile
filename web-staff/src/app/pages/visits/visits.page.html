@@ -23,6 +23,30 @@
       }
     </div>
 
+
+    @if (!loading && !error && pendingVisible().length) {
+      <section class="batch-bar" aria-label="批量分配待访视">
+        <label class="batch-check">
+          <input type="checkbox" [checked]="allPendingSelected()"
+            (change)="toggleSelectAll($any($event.target).checked)" [disabled]="batchSubmitting" />
+          全选待访视（已选 {{ selectedCount() }} / {{ pendingVisible().length }}）
+        </label>
+        <div class="batch-actions">
+          <input class="batch-input" [(ngModel)]="batchAssignee" name="batchAssignee"
+            placeholder="指定责任人姓名（可选）" autocomplete="off" [disabled]="batchSubmitting"
+            aria-label="指定责任人姓名" />
+          <button type="button" class="process-btn" (click)="batchAssign(true)"
+            [disabled]="batchSubmitting || !selectedCount()">
+            {{ batchSubmitting ? '分配中…' : '批量分配给我' }}
+          </button>
+          <button type="button" class="note-link visit-btn" (click)="batchAssign(false)"
+            [disabled]="batchSubmitting || !selectedCount()">分配给指定人</button>
+        </div>
+        @if (actionError) { <p class="error visit-feedback" role="alert">{{ actionError }}</p> }
+        @if (actionDone) { <p class="visit-feedback is-ok" role="status">{{ actionDone }}</p> }
+      </section>
+    }
+
     @if (loading) {
       <div class="state-view" role="status">正在加载术后访视…</div>
     } @else if (error) {
@@ -51,6 +75,14 @@
             <ui-icon class="visit-chevron" [class.open]="expandedId === v.operId" name="arrow" />
           </button>
 
+          @if (!isDone(v)) {
+            <label class="batch-check visit-select">
+              <input type="checkbox" [checked]="isSelected(v)"
+                (change)="toggleSelect(v, $any($event.target).checked)"
+                [attr.aria-label]="'勾选' + (v.patientName || '患者') + '批量分配'" />
+              勾选批量分配
+            </label>
+          }
           <div class="note-tags visit-tags">
             <span class="tag-chip" [class.is-done]="isDone(v)" [class.is-pending]="!isDone(v)">{{ visitLabel(v) }}</span>
             <span class="tag-chip" [class.is-done]="v.surveySubmitted" [class.is-pending]="!v.surveySubmitted">{{ surveyLabel(v) }}</span>

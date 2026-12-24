@@ -5,6 +5,7 @@ import com.hospital.surgerymobile.model.ApiException;
 import com.hospital.surgerymobile.model.LoginRequest;
 import com.hospital.surgerymobile.service.BusinessLoopService;
 import com.hospital.surgerymobile.service.KnowledgeService;
+import com.hospital.surgerymobile.service.QualityConsultService;
 import com.hospital.surgerymobile.service.StaffExtrasService;
 import com.hospital.surgerymobile.service.StaffHandoverService;
 import com.hospital.surgerymobile.service.StaffService;
@@ -30,16 +31,19 @@ public class StaffController {
     private final KnowledgeService knowledge;
     private final StaffHandoverService handovers;
     private final BusinessLoopService loop;
+    private final QualityConsultService qualityConsult;
 
     public StaffController(StaffService service, StaffWorkbenchService workbench,
                            StaffExtrasService extras, KnowledgeService knowledge,
-                           StaffHandoverService handovers, BusinessLoopService loop) {
+                           StaffHandoverService handovers, BusinessLoopService loop,
+                           QualityConsultService qualityConsult) {
         this.service = service;
         this.workbench = workbench;
         this.extras = extras;
         this.knowledge = knowledge;
         this.handovers = handovers;
         this.loop = loop;
+        this.qualityConsult = qualityConsult;
     }
 
     @PostMapping("/login")
@@ -458,6 +462,154 @@ public class StaffController {
             @RequestParam(value = "token", required = false) String queryToken) {
         try {
             return ApiResponse.ok(loop.prepPublication(firstNonBlank(token, queryToken), operId));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/quality-issues")
+    public ApiResponse<Map<String, Object>> createQualityIssue(
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(qualityConsult.createQualityIssue(
+                    firstNonBlank(token, queryToken), body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @GetMapping("/quality-issues")
+    public ApiResponse<Map<String, Object>> qualityIssues(
+            @RequestParam(value = "status", required = false) String status,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(qualityConsult.qualityIssues(
+                    firstNonBlank(token, queryToken), status));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/quality-issues/{id}/rectify")
+    public ApiResponse<Map<String, Object>> rectifyQualityIssue(
+            @PathVariable("id") String id,
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(qualityConsult.rectifyQualityIssue(
+                    firstNonBlank(token, queryToken), id, body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (ApiException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/quality-issues/{id}/review")
+    public ApiResponse<Map<String, Object>> reviewQualityIssue(
+            @PathVariable("id") String id,
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(qualityConsult.reviewQualityIssue(
+                    firstNonBlank(token, queryToken), id, body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (ApiException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/handovers/{id}/items/{index}/confirm")
+    public ApiResponse<Map<String, Object>> confirmHandoverItem(
+            @PathVariable("id") String id,
+            @PathVariable("index") int index,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(handovers.confirmItem(
+                    firstNonBlank(token, queryToken), id, index));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (ApiException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @GetMapping("/consult-messages")
+    public ApiResponse<Map<String, Object>> consultMessages(
+            @RequestParam(value = "status", required = false) String status,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(qualityConsult.staffConsultMessages(
+                    firstNonBlank(token, queryToken), status));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/consult-messages/{id}/reply")
+    public ApiResponse<Map<String, Object>> replyConsultMessage(
+            @PathVariable("id") String id,
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(qualityConsult.replyConsultMessage(
+                    firstNonBlank(token, queryToken), id, body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (ApiException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/visits/batch-assign")
+    public ApiResponse<Map<String, Object>> batchAssignVisits(
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(extras.batchAssignVisits(
+                    firstNonBlank(token, queryToken), body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/patients/{operId}/summary-draft/review")
+    public ApiResponse<Map<String, Object>> reviewSummaryDraft(
+            @PathVariable("operId") String operId,
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(extras.reviewSummaryDraft(
+                    firstNonBlank(token, queryToken), operId, body));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {

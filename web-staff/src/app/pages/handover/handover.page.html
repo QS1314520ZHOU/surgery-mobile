@@ -27,6 +27,11 @@
               placeholder="接班同事姓名" autocomplete="off" [disabled]="creating" />
           </div>
           <div class="handover-field">
+            <label for="handover-to-id">接收人工号（可选）</label>
+            <input id="handover-to-id" [(ngModel)]="form.toStaffId" name="toStaffId"
+              placeholder="按工号分配更准确，避免同名" autocomplete="off" [disabled]="creating" />
+          </div>
+          <div class="handover-field">
             <label for="handover-date">班次日期</label>
             <input id="handover-date" type="date" [(ngModel)]="form.shiftDate" name="shiftDate"
               [disabled]="creating" />
@@ -118,7 +123,7 @@
           <div class="handover-top">
             <span class="handover-route">
               {{ h.fromStaff || '交班人' }} <span aria-hidden="true">→</span>
-              <span class="sr-only">交接给</span> {{ h.toStaff || '接收人' }}
+              <span class="sr-only">交接给</span> {{ h.toStaff || '接收人' }}@if (h.toStaffId) { <small>（工号 {{ h.toStaffId }}）</small> }
             </span>
             <span class="tag-chip" [class.is-done]="isConfirmed(h)" [class.is-pending]="!isConfirmed(h)">
               {{ statusLabel(h) }}
@@ -127,6 +132,9 @@
           <div class="note-meta">
             <span class="num">班次：{{ shiftLabel(h) }}</span>
             @if (h.createdAt) { <span class="num">发出：{{ h.createdAt | date: 'MM-dd HH:mm' }}</span> }
+            @if (h.items?.length) {
+              <span>事项确认：{{ confirmedItemCount(h) }}/{{ h.items!.length }}@if (allItemsConfirmed(h)) { · 全部已确认 }</span>
+            }
             @if (isConfirmed(h)) {
               @if (h.confirmedBy) { <span>确认人：{{ h.confirmedBy }}</span> }
               @if (h.confirmedAt) { <span class="num">确认：{{ h.confirmedAt | date: 'MM-dd HH:mm' }}</span> }
@@ -148,6 +156,19 @@
                     <a class="handover-oper-link" [routerLink]="['/patients', item.operId]">
                       查看关联手术详情
                     </a>
+                  }
+                  @if (itemConfirmed(item)) {
+                    <p class="item-confirmed">
+                      ✓ 已确认@if (item.confirmedBy) { · {{ item.confirmedBy }} }@if (item.confirmedAt) { · <span class="num">{{ item.confirmedAt | date: 'MM-dd HH:mm' }}</span> }
+                    </p>
+                  } @else if (canConfirm(h)) {
+                    <div class="note-actions item-confirm-actions">
+                      <button type="button" class="note-link item-confirm-btn"
+                        (click)="confirmItem(h, item, $index)"
+                        [disabled]="!!confirmingItemKey || !!submittingId">
+                        {{ confirmingItemKey === h.id + ':' + $index ? '确认中…' : '确认此项' }}
+                      </button>
+                    </div>
                   }
                 </li>
               }

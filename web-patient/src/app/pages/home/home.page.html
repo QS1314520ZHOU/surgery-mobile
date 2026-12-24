@@ -67,6 +67,11 @@
         <span class="service-wide-main"><strong>康复日记</strong><small>记录术后疼痛与活动恢复情况</small></span>
         <ui-icon name="arrow" />
       </a>
+      <a class="service-wide" routerLink="/consult-messages">
+        <span class="service-icon blue"><ui-icon name="message" /></span>
+        <span class="service-wide-main"><strong>咨询留言</strong><small>向医护留言，查看回复（非急诊通道）</small></span>
+        <ui-icon name="arrow" />
+      </a>
     </section>
     @if (primary && prepLoading) { <section class="prep-section"><div class="state" role="status">正在加载准备事项…</div></section> }
     @if (primary && prepError) {

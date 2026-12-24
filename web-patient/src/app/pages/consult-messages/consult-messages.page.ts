@@ -1,0 +1,73 @@
+import { Component, OnInit, inject } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ApiService, ConsultMessage, SurgerySummary } from '../../core/api.service';
+import { BottomNavComponent } from '../../core/bottom-nav.component';
+
+@Component({selector:'app-consult-messages',imports:[DatePipe,FormsModule,BottomNavComponent],
+templateUrl:'./consult-messages.page.html',styleUrl:'./consult-messages.page.scss'})
+export class ConsultMessagesPage implements OnInit {
+  private api=inject(ApiService);
+  readonly maxLength=500;
+  surgeries:SurgerySummary[]=[]; operId='';
+  content='';
+  messages:ConsultMessage[]=[];
+  disclaimer='';
+  loading=true; loadError='';
+  submitting=false; error=''; submitted=false;
+
+  ngOnInit(){ this.load(); }
+
+  load(){
+    this.loading=true; this.loadError='';
+    // 关联手术可选：加载失败不阻断留言，仍可不关联手术提交。
+    this.api.surgeries().subscribe({
+      next:res=>{ if(res.code===0) this.surgeries=res.data||[]; },
+      error:()=>{ /* 静默降级为不关联手术 */ }
+    });
+    this.api.consultMessages().subscribe({
+      next:res=>{
+        this.loading=false;
+        if(res.code!==0){ this.loadError=res.message||'留言加载失败'; return; }
+        const data=res.data as {list:ConsultMessage[];disclaimer?:string}|ConsultMessage[];
+        this.messages=Array.isArray(data)?data:(data?.list||[]);
+        this.disclaimer=(!Array.isArray(data)&&data?.disclaimer)
+          || this.messages.find(m=>m.disclaimer)?.disclaimer || '';
+      },
+      error:err=>{ this.loading=false; this.loadError=err?.error?.message||'留言加载失败，请检查网络后重试'; }
+    });
+  }
+
+  get pendingCount(){
+    return this.messages.filter(m=>!this.isReplied(m)).length;
+  }
+  isReplied(m:ConsultMessage){
+    return !!m.reply || ['replied','answered','closed','已回复'].includes((m.status||'').toLowerCase());
+  }
+  statusLabel(m:ConsultMessage){ return this.isReplied(m) ? '已回复' : '待回复'; }
+  surgeryName(m:ConsultMessage){
+    if(!m.operId) return '未关联手术';
+    return m.operName||m.surgeryName
+      ||this.surgeries.find(s=>s.operId===m.operId)?.operName||'关联手术';
+  }
+
+  submit(){
+    if(this.submitting) return;
+    const text=this.content.trim();
+    this.error=''; this.submitted=false;
+    if(!text){ this.error='请填写留言内容'; return; }
+    if(text.length>this.maxLength){ this.error=`留言不能超过 ${this.maxLength} 字`; return; }
+    this.submitting=true;
+    this.api.submitConsultMessage(text,this.operId||undefined).subscribe({
+      next:res=>{
+        this.submitting=false;
+        if(res.code===0){
+          this.submitted=true; this.content='';
+          if(res.data?.content) this.messages=[res.data,...this.messages];
+          else this.load();
+        } else this.error=res.message||'提交失败，请重试';
+      },
+      error:err=>{ this.submitting=false; this.error=err?.error?.message||'提交失败，请重试'; }
+    });
+  }
+}

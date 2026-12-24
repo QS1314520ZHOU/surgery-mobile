@@ -1,0 +1,389 @@
+package com.hospital.surgerymobile.service;
+
+import com.hospital.surgerymobile.model.ApiException;
+import org.bson.Document;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.stereotype.Service;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * 剩余清单扩展：质控整改闭环（问题 → 整改 → 复核关闭/重开）与
+ * 医护咨询留言（患者留言 → 医护回复，非急诊通道）。
+ * 写入只进自有库 quality_issues / consult_messages / audit_logs；ORDB 只读校验归属。
+ * 审计不记正文（整改说明/留言/回复内容均不进审计）。
+ */
+@Service
+public class QualityConsultService {
+
+    static final String CONSULT_DISCLAIMER =
+            "咨询留言为非急诊通道，医护回复时间不确定；如有紧急不适请立即联系病区医护或拨打急救电话。";
+
+    private final MongoTemplate app;
+    private final PatientService patientService;
+    private final StaffService staffService;
+
+    public QualityConsultService(MongoTemplate appTemplate, PatientService patientService,
+                                 StaffService staffService) {
+        this.app = appTemplate;
+        this.patientService = patientService;
+        this.staffService = staffService;
+    }
+
+    // ---------- 质控整改 ----------
+
+    /** 创建质控问题：status=open，责任人/标题必填，dueDate 可选 yyyy-MM-dd。 */
+    public Map<String, Object> createQualityIssue(String token, Map<String, Object> body) {
+        Document session = staffService.requireStaff(token);
+        if (body == null) throw new IllegalArgumentException("缺少质控问题内容");
+        String title = requiredText(body.get("title"), "问题标题", 200);
+        String assignee = requiredText(body.get("assignee"), "整改责任人", 50);
+        String metricKey = optionalText(body.get("metricKey"), "metricKey", 64);
+        String detail = optionalText(body.get("detail"), "问题说明", 1000);
+        String dueDate = validateDueDate(body.get("dueDate"));
+        String id = UUID.randomUUID().toString();
+        String now = Instant.now().toString();
+        Document doc = new Document()
+                .append("_id", id)
+                .append("id", id)
+                .append("title", title)
+                .append("metricKey", metricKey)
+                .append("detail", detail)
+                .append("assignee", assignee)
+                .append("status", "open")
+                .append("createdBy", session.getString("trueName"))
+                .append("createdAt", now)
+                .append("dueDate", dueDate)
+                .append("rectifyNote", null)
+                .append("rectifiedBy", null)
+                .append("rectifiedAt", null)
+                .append("reviewStatus", null)
+                .append("reviewedBy", null)
+                .append("reviewedAt", null)
+                .append("reviewComment", null);
+        app.getCollection("quality_issues").insertOne(doc);
+        audit("quality_issue_create", id, null, session, "open");
+        Map<String, Object> out = qualityView(doc);
+        out.put("ok", true);
+        return out;
+    }
+
+    /** 质控问题列表：status=all|open|rectified|closed，openCount 为待整改全量口径。 */
+    public Map<String, Object> qualityIssues(String token, String status) {
+        staffService.requireStaff(token);
+        String wanted = status == null || status.isBlank()
+                ? "all" : status.trim().toLowerCase();
+        if (!List.of("all", "open", "rectified", "closed").contains(wanted)) {
+            throw new IllegalArgumentException("status 仅支持 all/open/rectified/closed");
+        }
+        Query query = "all".equals(wanted)
+                ? new Query() : new Query(Criteria.where("status").is(wanted));
+        List<Document> docs = app.find(query
+                        .with(Sort.by(Sort.Direction.DESC, "createdAt")).limit(100),
+                Document.class, "quality_issues");
+        List<Map<String, Object>> list = new ArrayList<>();
+        if (docs != null) for (Document d : docs) list.add(qualityView(d));
+        long openCount = app.count(new Query(Criteria.where("status").is("open")),
+                "quality_issues");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("list", list);
+        out.put("openCount", openCount);
+        return out;
+    }
+
+    /** 提交整改：open/rectified → rectified（已关闭不可整改），note 必填。 */
+    public Map<String, Object> rectifyQualityIssue(String token, String id,
+                                                   Map<String, Object> body) {
+        Document session = staffService.requireStaff(token);
+        Document doc = requireQualityIssue(id);
+        String note = requiredText(body == null ? null : body.get("note"), "整改说明", 1000);
+        String status = doc.getString("status");
+        if ("closed".equals(status)) {
+            throw new IllegalArgumentException("已关闭的质控问题不可再整改");
+        }
+        if (!"open".equals(status) && !"rectified".equals(status)) {
+            throw new IllegalArgumentException("当前状态不可整改：" + status);
+        }
+        String now = Instant.now().toString();
+        app.getCollection("quality_issues").updateOne(
+                new Document("id", doc.getString("id")),
+                new Document("$set", new Document()
+                        .append("status", "rectified")
+                        .append("rectifyNote", note)
+                        .append("rectifiedBy", session.getString("trueName"))
+                        .append("rectifiedAt", now)
+                        .append("reviewStatus", null)
+                        .append("reviewedBy", null)
+                        .append("reviewedAt", null)
+                        .append("reviewComment", null)));
+        audit("quality_issue_rectify", doc.getString("id"), null, session, "rectified");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("id", doc.getString("id"));
+        out.put("status", "rectified");
+        out.put("rectifiedBy", session.getString("trueName"));
+        out.put("rectifiedAt", now);
+        return out;
+    }
+
+    /** 复核：仅 rectified 可复核；closed 关闭，reopen 回 open 重新整改。 */
+    public Map<String, Object> reviewQualityIssue(String token, String id,
+                                                  Map<String, Object> body) {
+        Document session = staffService.requireStaff(token);
+        Document doc = requireQualityIssue(id);
+        String result = body == null ? null : str(body.get("result"));
+        if (!"closed".equals(result) && !"reopen".equals(result)) {
+            throw new IllegalArgumentException("result 仅支持 closed/reopen");
+        }
+        String comment = optionalText(body.get("comment"), "复核意见", 500);
+        if (!"rectified".equals(doc.getString("status"))) {
+            throw new IllegalArgumentException("仅待复核（已整改）问题可复核，当前状态："
+                    + doc.getString("status"));
+        }
+        String now = Instant.now().toString();
+        String nextStatus = "closed".equals(result) ? "closed" : "open";
+        app.getCollection("quality_issues").updateOne(
+                new Document("id", doc.getString("id")),
+                new Document("$set", new Document()
+                        .append("status", nextStatus)
+                        .append("reviewStatus", result)
+                        .append("reviewedBy", session.getString("trueName"))
+                        .append("reviewedAt", now)
+                        .append("reviewComment", comment)));
+        audit("quality_issue_review", doc.getString("id"), null, session, nextStatus);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("id", doc.getString("id"));
+        out.put("status", nextStatus);
+        out.put("reviewStatus", result);
+        out.put("reviewedBy", session.getString("trueName"));
+        out.put("reviewedAt", now);
+        return out;
+    }
+
+    private Document requireQualityIssue(String id) {
+        if (id == null || id.isBlank()) throw new IllegalArgumentException("缺少质控问题 id");
+        Document doc = app.findOne(new Query(Criteria.where("id").is(id.trim())),
+                Document.class, "quality_issues");
+        if (doc == null) throw new ApiException(404, "质控问题不存在");
+        return doc;
+    }
+
+    static Map<String, Object> qualityView(Document d) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", d.getString("id") != null ? d.getString("id") : String.valueOf(d.get("_id")));
+        m.put("title", d.getString("title"));
+        m.put("metricKey", d.getString("metricKey"));
+        m.put("detail", d.getString("detail"));
+        m.put("assignee", d.getString("assignee"));
+        m.put("status", d.getString("status"));
+        m.put("createdBy", d.getString("createdBy"));
+        m.put("createdAt", d.getString("createdAt"));
+        m.put("dueDate", d.getString("dueDate"));
+        m.put("rectifyNote", d.getString("rectifyNote"));
+        m.put("rectifiedBy", d.getString("rectifiedBy"));
+        m.put("rectifiedAt", d.getString("rectifiedAt"));
+        m.put("reviewStatus", d.getString("reviewStatus"));
+        m.put("reviewedBy", d.getString("reviewedBy"));
+        m.put("reviewedAt", d.getString("reviewedAt"));
+        m.put("reviewComment", d.getString("reviewComment"));
+        return m;
+    }
+
+    static String validateDueDate(Object raw) {
+        String value = raw == null ? null : String.valueOf(raw).trim();
+        if (value == null || value.isEmpty()) return null;
+        try {
+            return LocalDate.parse(value).toString();
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("dueDate 须为 yyyy-MM-dd");
+        }
+    }
+
+    // ---------- 咨询留言 ----------
+
+    /** 患者留言：content 必填，operId 可选（给了必须属于本人）；非急诊通道。 */
+    public Map<String, Object> createConsultMessage(String token, Map<String, Object> body) {
+        Document binding = patientService.requireBinding(token);
+        if (body == null) throw new IllegalArgumentException("缺少留言内容");
+        String content = requiredText(body.get("content"), "留言内容", 1000);
+        String operId = optionalText(body.get("operId"), "operId", 64);
+        String canonicalOperId = null;
+        if (operId != null) {
+            Document op = patientService.findOperation(operId);
+            if (op == null) throw new IllegalArgumentException("手术记录不存在");
+            if (!binding.getString("visitID").equals(op.getString("visitID"))) {
+                throw new SecurityException("无权关联该手术");
+            }
+            canonicalOperId = ProgressService.idToString(op.get("_id"));
+        }
+        String id = UUID.randomUUID().toString();
+        String now = Instant.now().toString();
+        Document doc = new Document()
+                .append("_id", id)
+                .append("id", id)
+                .append("visitID", binding.getString("visitID"))
+                .append("patientNameMasked", maskName(binding.getString("name")))
+                .append("operId", canonicalOperId)
+                .append("content", content)
+                .append("status", "pending")
+                .append("createdAt", now)
+                .append("reply", null)
+                .append("repliedBy", null)
+                .append("repliedAt", null);
+        app.getCollection("consult_messages").insertOne(doc);
+        audit("consult_message_create", id, binding.getString("visitID"), null, "pending");
+        Map<String, Object> out = consultView(doc, false);
+        out.put("ok", true);
+        return out;
+    }
+
+    /** 患者查看本人留言与回复（倒序，上限 50）。 */
+    public Map<String, Object> myConsultMessages(String token) {
+        Document binding = patientService.requireBinding(token);
+        List<Document> docs = app.find(new Query(Criteria.where("visitID")
+                        .is(binding.getString("visitID")))
+                        .with(Sort.by(Sort.Direction.DESC, "createdAt")).limit(50),
+                Document.class, "consult_messages");
+        List<Map<String, Object>> list = new ArrayList<>();
+        if (docs != null) for (Document d : docs) list.add(consultView(d, false));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("list", list);
+        out.put("disclaimer", CONSULT_DISCLAIMER);
+        return out;
+    }
+
+    /** 医护留言列表：status=all|pending|replied，患者姓名脱敏展示。 */
+    public Map<String, Object> staffConsultMessages(String token, String status) {
+        staffService.requireStaff(token);
+        String wanted = status == null || status.isBlank()
+                ? "all" : status.trim().toLowerCase();
+        if (!List.of("all", "pending", "replied").contains(wanted)) {
+            throw new IllegalArgumentException("status 仅支持 all/pending/replied");
+        }
+        Query query = "all".equals(wanted)
+                ? new Query() : new Query(Criteria.where("status").is(wanted));
+        List<Document> docs = app.find(query
+                        .with(Sort.by(Sort.Direction.DESC, "createdAt")).limit(100),
+                Document.class, "consult_messages");
+        List<Map<String, Object>> list = new ArrayList<>();
+        if (docs != null) for (Document d : docs) list.add(consultView(d, true));
+        long pendingCount = app.count(new Query(Criteria.where("status").is("pending")),
+                "consult_messages");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("list", list);
+        out.put("pendingCount", pendingCount);
+        out.put("disclaimer", CONSULT_DISCLAIMER);
+        return out;
+    }
+
+    /** 医护回复留言：reply 必填，状态置 replied（可更新回复），审计不记正文。 */
+    public Map<String, Object> replyConsultMessage(String token, String id,
+                                                   Map<String, Object> body) {
+        Document session = staffService.requireStaff(token);
+        if (id == null || id.isBlank()) throw new IllegalArgumentException("缺少留言 id");
+        String reply = requiredText(body == null ? null : body.get("reply"), "回复内容", 1000);
+        Document doc = app.findOne(new Query(Criteria.where("id").is(id.trim())),
+                Document.class, "consult_messages");
+        if (doc == null) throw new ApiException(404, "咨询留言不存在");
+        String now = Instant.now().toString();
+        app.getCollection("consult_messages").updateOne(
+                new Document("id", doc.getString("id")),
+                new Document("$set", new Document()
+                        .append("reply", reply)
+                        .append("repliedBy", session.getString("trueName"))
+                        .append("repliedAt", now)
+                        .append("status", "replied")));
+        audit("consult_message_reply", doc.getString("id"),
+                doc.getString("visitID"), session, "replied");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("id", doc.getString("id"));
+        out.put("status", "replied");
+        out.put("repliedBy", session.getString("trueName"));
+        out.put("repliedAt", now);
+        out.put("disclaimer", CONSULT_DISCLAIMER);
+        return out;
+    }
+
+    static Map<String, Object> consultView(Document d, boolean forStaff) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", d.getString("id") != null ? d.getString("id") : String.valueOf(d.get("_id")));
+        if (forStaff) {
+            m.put("patientNameMasked", d.getString("patientNameMasked") != null
+                    ? d.getString("patientNameMasked") : "—");
+        }
+        m.put("operId", d.getString("operId"));
+        m.put("content", d.getString("content"));
+        m.put("status", d.getString("status"));
+        m.put("createdAt", d.getString("createdAt"));
+        m.put("reply", d.getString("reply"));
+        m.put("repliedBy", d.getString("repliedBy"));
+        m.put("repliedAt", d.getString("repliedAt"));
+        m.put("disclaimer", CONSULT_DISCLAIMER);
+        return m;
+    }
+
+    static String maskName(String name) {
+        if (name == null || name.isBlank()) return "—";
+        String n = name.trim();
+        if (n.length() == 1) return n + "*";
+        if (n.length() == 2) return n.charAt(0) + "*";
+        return n.charAt(0) + "**" + n.charAt(n.length() - 1);
+    }
+
+    // ---------- 通用 ----------
+
+    static String requiredText(Object raw, String label, int max) {
+        String value = raw == null ? null : String.valueOf(raw).trim();
+        if (value == null || value.isEmpty()) {
+            throw new IllegalArgumentException(label + "不能为空");
+        }
+        if (value.length() > max) {
+            throw new IllegalArgumentException(label + "不能超过 " + max + " 字");
+        }
+        return value;
+    }
+
+    static String optionalText(Object raw, String label, int max) {
+        if (raw == null) return null;
+        String value = String.valueOf(raw).trim();
+        if (value.isEmpty()) return null;
+        if (value.length() > max) {
+            throw new IllegalArgumentException(label + "不能超过 " + max + " 字");
+        }
+        return value;
+    }
+
+    private void audit(String action, String refId, String visitID,
+                       Document session, String status) {
+        Document doc = new Document()
+                .append("_id", UUID.randomUUID().toString())
+                .append("action", action)
+                .append("refId", refId)
+                .append("createdAt", Instant.now().toString());
+        if (visitID != null) doc.append("visitID", visitID);
+        if (session != null) {
+            doc.append("staffId", session.getString("staffId"));
+            doc.append("staffName", session.getString("trueName"));
+        }
+        if (status != null) doc.append("status", status);
+        app.getCollection("audit_logs").insertOne(doc);
+    }
+
+    private String str(Object value) {
+        if (value == null) return null;
+        String s = String.valueOf(value).trim();
+        return s.isEmpty() ? null : s;
+    }
+}

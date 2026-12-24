@@ -49,6 +49,11 @@ export class VisitsPage implements OnInit {
   actionError = '';
   actionDone = '';
 
+  /** 批量分配：已勾选的待访视 operId 集合。 */
+  selected = new Set<string>();
+  batchAssignee = '';
+  batchSubmitting = false;
+
   private seq = 0;
 
   get myName(): string {
@@ -100,6 +105,7 @@ export class VisitsPage implements OnInit {
     if (this.filter === value) return;
     this.filter = value;
     this.expandedId = '';
+    this.selected.clear();
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { status: value === 'all' ? null : value },
@@ -205,6 +211,74 @@ export class VisitsPage implements OnInit {
         this.submittingId = '';
         this.actionError =
           err?.error?.message || '保存失败，请检查网络后重试（输入已保留）';
+      },
+    });
+  }
+
+  pendingVisible(): VisitItem[] {
+    return this.list.filter((v) => !this.isDone(v));
+  }
+
+  isSelected(v: VisitItem): boolean {
+    return this.selected.has(v.operId);
+  }
+
+  toggleSelect(v: VisitItem, checked: boolean): void {
+    if (checked) this.selected.add(v.operId);
+    else this.selected.delete(v.operId);
+  }
+
+  allPendingSelected(): boolean {
+    const pending = this.pendingVisible();
+    return pending.length > 0 && pending.every((v) => this.selected.has(v.operId));
+  }
+
+  toggleSelectAll(checked: boolean): void {
+    for (const v of this.pendingVisible()) {
+      if (checked) this.selected.add(v.operId);
+      else this.selected.delete(v.operId);
+    }
+  }
+
+  selectedCount(): number {
+    return this.pendingVisible().filter((v) => this.selected.has(v.operId)).length;
+  }
+
+  batchAssign(toMe: boolean): void {
+    if (this.batchSubmitting) return;
+    const operIds = this.pendingVisible()
+      .filter((v) => this.selected.has(v.operId))
+      .map((v) => v.operId);
+    if (!operIds.length) {
+      this.actionError = '请先勾选待访视病例。';
+      return;
+    }
+    const assignee = toMe ? undefined : this.batchAssignee.trim();
+    if (!toMe && !assignee) {
+      this.actionError = '请填写指定责任人姓名，或使用“批量分配给我”。';
+      return;
+    }
+    this.batchSubmitting = true;
+    this.actionError = '';
+    this.actionDone = '';
+    this.api.batchAssignVisits(operIds, assignee).subscribe({
+      next: (res) => {
+        this.batchSubmitting = false;
+        if (res.code === 0) {
+          const name = res.data?.assignee || assignee || this.myName;
+          for (const v of this.list) {
+            if (operIds.includes(v.operId)) v.assignee = name || v.assignee;
+          }
+          this.selected.clear();
+          const n = res.data?.updated ?? res.data?.count ?? operIds.length;
+          this.actionDone = `已批量分配 ${n} 例给${name || '指定责任人'}。`;
+        } else {
+          this.actionError = res.message || '批量分配失败，请重试';
+        }
+      },
+      error: (err) => {
+        this.batchSubmitting = false;
+        this.actionError = err?.error?.message || '批量分配失败，请检查网络后重试';
       },
     });
   }

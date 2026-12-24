@@ -118,6 +118,15 @@ export interface PlatformConfig {
   templates?:Record<string,string>|string[];
   platform?:string;
 }
+export interface ConsultMessage {
+  id?:string; operId?:string|null; operName?:string; surgeryName?:string;
+  content:string; status?:'pending'|'replied'|string;
+  reply?:string|null; repliedBy?:string|null; repliedAt?:string|null;
+  createdAt?:string; submittedAt?:string; disclaimer?:string;
+}
+export interface ConsultMessagesData {
+  list:ConsultMessage[]; disclaimer?:string;
+}
 export interface ConsultInfo {
   operId:string; patient?:Record<string,unknown>; operName?:string; diagnosis?:string;
   mazuiMethodHis?:string; operLevel?:string;
@@ -185,6 +194,14 @@ export class ApiService {
   }
   consult(operId:string){
     return this.http.get<ApiResponse<ConsultInfo>>('/api/patient/surgeries/consult',{params:{operId}});
+  }
+  /** 医护咨询留言（非急诊通道）：列表含回复状态与免责声明。 */
+  consultMessages(){
+    return this.http.get<ApiResponse<ConsultMessagesData|ConsultMessage[]>>('/api/patient/consult-messages');
+  }
+  submitConsultMessage(content:string, operId?:string){
+    return this.http.post<ApiResponse<ConsultMessage>>('/api/patient/consult-messages',
+      operId ? {operId,content} : {content});
   }
   familyShares(){
     return this.http.get<ApiResponse<{list:FamilyShare[]}>>('/api/patient/family-shares');

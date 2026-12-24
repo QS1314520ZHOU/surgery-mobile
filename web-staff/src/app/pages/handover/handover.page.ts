@@ -57,12 +57,15 @@ export class HandoverPage implements OnInit {
   confirmingId = '';
   /** 正在提交确认的交接 id，防重复。 */
   submittingId = '';
+  /** 正在逐项确认的事项键 `${handoverId}:${index}`。 */
+  confirmingItemKey = '';
   actionError = '';
   actionDone = '';
 
   showForm = false;
   form = {
     toStaff: '',
+    toStaffId: '',
     shiftDate: this.today(),
     note: '',
     items: [emptyItem()] as DraftItem[],
@@ -244,6 +247,7 @@ export class HandoverPage implements OnInit {
     this.api
       .createHandover({
         toStaff,
+        toStaffId: this.form.toStaffId.trim() || undefined,
         shiftDate: this.form.shiftDate || undefined,
         note: this.form.note.trim() || undefined,
         items,
@@ -254,6 +258,7 @@ export class HandoverPage implements OnInit {
           if (res.code === 0) {
             this.form = {
               toStaff: '',
+              toStaffId: '',
               shiftDate: this.today(),
               note: '',
               items: [emptyItem()],
@@ -281,5 +286,54 @@ export class HandoverPage implements OnInit {
             err?.error?.message || '发出失败，请检查网络后重试（填写内容已保留）';
         },
       });
+  }
+
+  itemConfirmed(item: HandoverItem): boolean {
+    return !!item.confirmedAt || !!item.confirmedBy;
+  }
+
+  confirmedItemCount(h: Handover): number {
+    return (h.items || []).filter((i) => this.itemConfirmed(i)).length;
+  }
+
+  allItemsConfirmed(h: Handover): boolean {
+    const items = h.items || [];
+    return items.length > 0 && items.every((i) => this.itemConfirmed(i));
+  }
+
+  /** 逐项确认：仅接收人本人，未确认事项可逐条确认留痕。 */
+  confirmItem(h: Handover, item: HandoverItem, index: number): void {
+    const key = `${h.id}:${index}`;
+    if (this.confirmingItemKey || this.itemConfirmed(item) || !this.canConfirm(h)) return;
+    this.confirmingItemKey = key;
+    this.actionError = '';
+    this.actionDone = '';
+    this.api.confirmHandoverItem(h.id, index).subscribe({
+      next: (res) => {
+        this.confirmingItemKey = '';
+        if (res.code === 0) {
+          item.confirmedBy = res.data?.confirmedBy || this.myName || item.confirmedBy;
+          item.confirmedAt = res.data?.confirmedAt || new Date().toISOString();
+          if (res.data?.status) h.status = res.data.status;
+          if (this.allItemsConfirmed(h) && !this.isConfirmed(h)) {
+            h.status = 'confirmed';
+            h.confirmedBy = this.myName || h.confirmedBy;
+            h.confirmedAt = item.confirmedAt;
+            if (this.pendingInCount !== null && this.pendingInCount > 0) {
+              this.pendingInCount -= 1;
+            }
+          }
+          this.actionDone = this.allItemsConfirmed(h)
+            ? '全部事项已确认，交接完成。'
+            : `事项 ${index + 1} 已确认（${this.confirmedItemCount(h)}/${(h.items || []).length}）。`;
+        } else {
+          this.actionError = res.message || '逐项确认失败，请重试';
+        }
+      },
+      error: (err) => {
+        this.confirmingItemKey = '';
+        this.actionError = err?.error?.message || '逐项确认失败，请检查网络后重试';
+      },
+    });
   }
 }

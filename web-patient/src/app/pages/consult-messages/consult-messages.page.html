@@ -1,0 +1,76 @@
+<div class="page">
+  <div class="page-header">
+    <h1>咨询留言</h1>
+    <div class="sub">向医护留言，回复会显示在这里</div>
+  </div>
+  <div class="content">
+    <div class="urgent-note" role="alert">
+      <strong>这里不是急诊通道</strong>
+      <p>留言回复可能需要等待。如出现明显不适、疼痛加重或其他紧急情况，请立即联系病房医护或前往急诊，不要等待留言回复。</p>
+    </div>
+
+    <div class="section-title">给医护留言</div>
+    <div class="form-panel">
+      @if (surgeries.length) {
+        <div class="field">
+          <label for="cm-surgery">关联手术（可选）</label>
+          <select id="cm-surgery" [(ngModel)]="operId" class="sel" [disabled]="submitting">
+            <option value="">不关联具体手术</option>
+            @for (s of surgeries; track s.operId) {
+              <option [value]="s.operId">{{ s.operName || '手术' }}（{{ s.planTime ? (s.planTime | date:'yyyy-MM-dd HH:mm') : '时间待确认' }}）</option>
+            }
+          </select>
+        </div>
+      }
+      <div class="field">
+        <label for="cm-content">留言内容</label>
+        <textarea id="cm-content" [(ngModel)]="content" rows="4" [maxlength]="maxLength"
+          [disabled]="submitting" placeholder="如：手术当天家属在哪里等候？术后多久可以下床？"></textarea>
+        <div class="char-count" [class.over]="content.trim().length > maxLength">
+          {{ content.trim().length }} / {{ maxLength }} 字</div>
+      </div>
+      <p class="self-report-note">{{ disclaimer || '医护回复仅供参考，不能代替面诊与医嘱；具体安排以病房通知为准。' }}</p>
+      @if (error) { <p class="error" role="alert">{{ error }}</p> }
+      @if (submitted) { <p class="ok-tip" role="status">留言已提交，医护回复后会显示在下方</p> }
+      <button class="btn" type="button" [disabled]="submitting || !content.trim()" (click)="submit()">
+        {{ submitting ? '提交中…' : '提交留言' }}</button>
+    </div>
+
+    <div class="section-head-row">
+      <div class="section-title inline">我的留言
+        @if (pendingCount) { <span class="pending-badge">{{ pendingCount }} 条待回复</span> }
+      </div>
+      <button type="button" class="refresh-btn" [disabled]="loading" (click)="load()">
+        {{ loading ? '刷新中…' : '刷新' }}</button>
+    </div>
+    @if (loading) { <div class="state-view" role="status">正在加载留言…</div> }
+    @else if (loadError) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
+      <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
+    @else if (!messages.length) {
+      <div class="empty">暂无留言<br><span class="muted">有问题可以在上方给医护留言</span></div>
+    } @else {
+      @for (m of messages; track m.id || $index) {
+        <article class="msg-card" [class.replied]="isReplied(m)">
+          <div class="msg-top">
+            <span class="status-tag" [class.done]="isReplied(m)">{{ statusLabel(m) }}</span>
+            <span class="muted num">{{ (m.createdAt || m.submittedAt) | date:'yyyy-MM-dd HH:mm' }}</span>
+          </div>
+          <div class="muted surgery-line">{{ surgeryName(m) }}</div>
+          <p class="msg-content">{{ m.content }}</p>
+          @if (m.reply) {
+            <div class="reply-box">
+              <p class="reply-title">医护回复
+                @if (m.repliedBy) { · {{ m.repliedBy }} }
+                @if (m.repliedAt) { <span class="num">{{ m.repliedAt | date:'MM-dd HH:mm' }}</span> }
+              </p>
+              <p>{{ m.reply }}</p>
+            </div>
+          } @else {
+            <p class="waiting-note">已提交，等待医护回复；紧急情况请直接联系医护。</p>
+          }
+        </article>
+      }
+    }
+    <app-bottom-nav />
+  </div>
+</div>

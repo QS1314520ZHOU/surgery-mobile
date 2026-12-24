@@ -97,6 +97,53 @@
         }
       </div>
 
+
+      @if (d.roomUtilization?.length) {
+        <div class="section-title">手术间利用与周转</div>
+        <div class="chart room-table" role="table" aria-label="手术间利用率与周转时间">
+          <div class="room-row room-head" role="row">
+            <span>手术间</span><span>台次</span><span>平均周转</span><span>样本</span>
+          </div>
+          @for (r of d.roomUtilization; track r.room) {
+            <div class="room-row" role="row">
+              <span>{{ r.room || '未分配' }}</span>
+              <span class="num">{{ r.count ?? '—' }}</span>
+              <span class="num">{{ turnoverLabel(r.avgTurnoverMinutes) }}</span>
+              <span class="num">{{ r.turnoverSamples ?? '—' }}</span>
+              @if (r.definition) { <small class="room-def">{{ r.definition }}</small> }
+            </div>
+          }
+        </div>
+        <p class="source-note" style="margin: 0 20px">周转时间为相邻台次间隔的平均值（应用口径），样本不足时不计算，正式口径需院方确认。</p>
+      }
+
+      @if (d.trend?.length) {
+        <div class="section-title">趋势 · 急诊与文书率</div>
+        <div class="chart trend-chart">
+          <div class="trend-legend">
+            <span><i class="trend-dot is-urgent"></i>急诊占比</span>
+            <span><i class="trend-dot is-doc"></i>文书完成率</span>
+          </div>
+          <svg class="trend-svg" viewBox="0 0 100 40" preserveAspectRatio="none" role="img"
+            aria-label="每日急诊占比与文书完成率趋势，分母为零的日期断点">
+            @for (seg of trendSegments('urgentRate'); track $index) {
+              <polyline class="trend-line is-urgent" [attr.points]="seg" />
+            }
+            @for (seg of trendSegments('documentRate'); track $index) {
+              <polyline class="trend-line is-doc" [attr.points]="seg" />
+            }
+          </svg>
+          <div class="trend-dates num">
+            <span>{{ d.trend![0].date.slice(5) }}</span>
+            <span>{{ d.trend![d.trend!.length - 1].date.slice(5) }}</span>
+          </div>
+          <div class="trend-latest num">
+            最新：急诊 {{ trendPointLabel(d.trend![d.trend!.length - 1].urgentRate) }} ·
+            文书 {{ trendPointLabel(d.trend![d.trend!.length - 1].documentRate) }}
+          </div>
+        </div>
+      }
+
       <div class="section-title">取消手术原因</div>
       @for (c of d.cancelReasons; track c.reason) {
         <div class="reason-row">
@@ -107,6 +154,113 @@
         <div class="state-view"><p>暂无质控取消记录。</p></div>
       }
     } }
+
+    <div class="section-title">质控整改闭环</div>
+    <form class="handover-form quality-form" (ngSubmit)="createIssue()" aria-label="登记质控问题">
+      <h2>登记质控问题</h2>
+      <div class="handover-field">
+        <label for="qi-title">问题标题 *</label>
+        <input id="qi-title" [(ngModel)]="newIssue.title" name="qiTitle" maxlength="200"
+          placeholder="如：术前核查记录不完整" autocomplete="off" [disabled]="creatingIssue" />
+      </div>
+      <div class="handover-field">
+        <label for="qi-assignee">整改责任人 *</label>
+        <input id="qi-assignee" [(ngModel)]="newIssue.assignee" name="qiAssignee" maxlength="50"
+          placeholder="责任人姓名" autocomplete="off" [disabled]="creatingIssue" />
+      </div>
+      <div class="handover-field">
+        <label for="qi-category">关联指标/分类（可选）</label>
+        <input id="qi-category" [(ngModel)]="newIssue.category" name="qiCategory" maxlength="50"
+          placeholder="如：文书 / 核查 / 排班" autocomplete="off" [disabled]="creatingIssue" />
+      </div>
+      <div class="handover-field">
+        <label for="qi-desc">问题描述（可选）</label>
+        <textarea id="qi-desc" rows="2" maxlength="1000" [(ngModel)]="newIssue.description"
+          name="qiDesc" placeholder="问题现象与影响范围…" [disabled]="creatingIssue"></textarea>
+      </div>
+      <div class="note-actions">
+        <button type="submit" class="process-btn" [disabled]="creatingIssue">
+          {{ creatingIssue ? '登记中…' : '登记问题' }}
+        </button>
+      </div>
+    </form>
+
+    <div class="filters" role="group" aria-label="按整改状态筛选">
+      @for (f of issueFilters; track f.value) {
+        <button type="button" [class.active]="issueStatus === f.value"
+          [attr.aria-pressed]="issueStatus === f.value" (click)="setIssueStatus(f.value)">{{ f.label }}</button>
+      }
+    </div>
+    @if (issueActionError) { <p class="error handover-banner" role="alert">{{ issueActionError }}</p> }
+    @if (issueFeedback) { <p class="visit-feedback is-ok handover-banner" role="status">{{ issueFeedback }}</p> }
+
+    @if (issuesLoading) {
+      <div class="state-view" role="status">正在加载整改问题…</div>
+    } @else if (issuesError) {
+      <div class="state-view is-error" role="alert">
+        <p>{{ issuesError }}</p>
+        <button type="button" class="retry-btn" (click)="loadIssues()">重试</button>
+      </div>
+    } @else {
+      @for (issue of issues; track issue.id) {
+        <article class="handover-card quality-card">
+          <div class="handover-top">
+            <span class="handover-route">{{ issue.title }}</span>
+            <span class="tag-chip" [class.is-done]="isIssueClosed(issue)" [class.is-pending]="!isIssueClosed(issue)">
+              {{ issueStatusLabel(issue) }}
+            </span>
+          </div>
+          <div class="note-meta">
+            @if (issue.metricKey || issue.category) { <span>{{ issue.metricKey || issue.category }}</span> } @if (issue.assignee) { <span>责任人：{{ issue.assignee }}</span> }
+            @if (issue.createdBy) { <span>登记：{{ issue.createdBy }}</span> }
+            @if (issue.createdAt) { <span class="num">{{ issue.createdAt | date: 'MM-dd HH:mm' }}</span> }
+          </div>
+          @if (issue.detail || issue.description) { <p class="consult-content">{{ issue.detail || issue.description }}</p> }
+          @if (issue.rectifyNote) {
+            <div class="consult-reply">
+              <strong>整改说明</strong>
+              <p>{{ issue.rectifyNote }}</p>
+              <div class="note-meta">
+                @if (issue.rectifiedBy) { <span>{{ issue.rectifiedBy }}</span> }
+                @if (issue.rectifiedAt) { <span class="num">{{ issue.rectifiedAt | date: 'MM-dd HH:mm' }}</span> }
+              </div>
+            </div>
+          }
+          @if (issue.reviewComment) {
+            <p class="handover-note">复核意见：{{ issue.reviewComment }}
+              @if (issue.reviewedBy) { · {{ issue.reviewedBy }} }
+              @if (issue.reviewedAt) { · <span class="num">{{ issue.reviewedAt | date: 'MM-dd HH:mm' }}</span> }
+            </p>
+          }
+          @if (!isIssueClosed(issue)) {
+            <label class="visit-note-label" [attr.for]="'qi-note-' + issue.id">
+              {{ canReview(issue) ? '复核意见（退回时必填）' : '整改说明' }}
+            </label>
+            <textarea class="visit-note" [id]="'qi-note-' + issue.id" rows="2" maxlength="1000"
+              [(ngModel)]="issueDrafts[issue.id]" [name]="'qiNote' + issue.id"
+              [placeholder]="canReview(issue) ? '复核意见…' : '整改措施与完成情况…'"
+              [disabled]="issueSubmittingId === issue.id"></textarea>
+            <div class="note-actions">
+              @if (canReview(issue)) {
+                <button type="button" class="process-btn" (click)="reviewIssue(issue, 'closed')"
+                  [disabled]="!!issueSubmittingId">
+                  {{ issueSubmittingId === issue.id ? '提交中…' : '复核关闭' }}
+                </button>
+                <button type="button" class="note-link" (click)="reviewIssue(issue, 'reopen')"
+                  [disabled]="!!issueSubmittingId">退回整改</button>
+              } @else {
+                <button type="button" class="process-btn" (click)="rectify(issue)"
+                  [disabled]="!!issueSubmittingId">
+                  {{ issueSubmittingId === issue.id ? '提交中…' : '提交整改' }}
+                </button>
+              }
+            </div>
+          }
+        </article>
+      } @empty {
+        <div class="state-view"><p>暂无该状态的质控问题。</p></div>
+      }
+    }
   </div>
   <app-bottom-nav />
 </div>

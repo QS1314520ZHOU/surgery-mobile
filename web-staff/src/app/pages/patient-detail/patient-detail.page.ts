@@ -57,6 +57,12 @@ export class PatientDetailPage implements OnInit {
   summarySaving = false;
   summaryError = '';
   summaryFeedback = '';
+  summaryReviewStatus = '';
+  summaryReviewComment = '';
+  summaryReviewedBy = '';
+  summaryReviewedAt = '';
+  summaryReviewDraft = '';
+  summaryReviewing = '';
 
   // 资料完整性 / 术前问卷审核 / 准备事项发布（失败不阻断详情）
   completeness: CompletenessData | null = null;
@@ -308,11 +314,15 @@ export class PatientDetailPage implements OnInit {
     this.api.summaryDraft(this.operId).subscribe({
       next: (res) => {
         this.summaryLoading = false;
-        if (res.code === 0 && res.data?.content) {
-          this.summaryContent = res.data.content;
+        if (res.code === 0 && res.data) {
+          if (res.data.content) this.summaryContent = res.data.content;
           this.summarySavedBy = res.data.savedBy || '';
           this.summarySavedAt = res.data.savedAt || '';
           this.summaryStatus = res.data.status || '';
+          this.summaryReviewStatus = res.data.reviewStatus || '';
+          this.summaryReviewComment = res.data.reviewComment || '';
+          this.summaryReviewedBy = res.data.reviewedBy || '';
+          this.summaryReviewedAt = res.data.reviewedAt || '';
         }
       },
       error: () => {
@@ -338,6 +348,10 @@ export class PatientDetailPage implements OnInit {
           this.summarySavedBy = '';
           this.summarySavedAt = '';
           this.summaryStatus = '';
+          this.summaryReviewStatus = '';
+          this.summaryReviewComment = '';
+          this.summaryReviewedBy = '';
+          this.summaryReviewedAt = '';
         } else {
           this.summaryError = res.message || '摘要草稿生成失败，请重试';
         }
@@ -370,6 +384,50 @@ export class PatientDetailPage implements OnInit {
       error: (err) => {
         this.summarySaving = false;
         this.summaryError = err?.error?.message || '保存失败，编辑内容已保留，请重试';
+      },
+    });
+  }
+
+  summaryReviewLabel(): string {
+    const s = (this.summaryReviewStatus || '').toLowerCase();
+    if (['approved', 'passed', '已通过'].includes(s)) return '审核通过';
+    if (['returned', 'rejected', '已退回'].includes(s)) return '已退回修改';
+    return this.summarySavedAt ? '待审核' : '未保存草稿';
+  }
+
+  reviewSummary(result: 'approved' | 'returned'): void {
+    if (this.summaryReviewing || this.summarySaving || this.summaryGenerating) return;
+    if (!this.summarySavedAt) {
+      this.summaryError = '请先保存草稿后再审核。';
+      return;
+    }
+    const comment = this.summaryReviewDraft.trim();
+    if (result === 'returned' && !comment) {
+      this.summaryError = '退回时请填写审核留言。';
+      return;
+    }
+    this.summaryReviewing = result;
+    this.summaryError = '';
+    this.summaryFeedback = '';
+    this.api.reviewSummaryDraft(this.operId, result, comment).subscribe({
+      next: (res) => {
+        this.summaryReviewing = '';
+        if (res.code === 0) {
+          this.summaryReviewStatus = res.data?.reviewStatus || result;
+          this.summaryReviewComment = res.data?.reviewComment || comment;
+          this.summaryReviewedBy = res.data?.reviewedBy || this.summaryReviewedBy;
+          this.summaryReviewedAt = res.data?.reviewedAt || new Date().toISOString();
+          if (res.data?.status) this.summaryStatus = res.data.status;
+          this.summaryReviewDraft = '';
+          this.summaryFeedback =
+            result === 'approved' ? '摘要草稿审核通过。' : '摘要草稿已退回，留言已保存。';
+        } else {
+          this.summaryError = res.message || '审核提交失败，请重试';
+        }
+      },
+      error: (err) => {
+        this.summaryReviewing = '';
+        this.summaryError = err?.error?.message || '审核提交失败，请检查网络后重试';
       },
     });
   }

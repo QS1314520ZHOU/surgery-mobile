@@ -259,6 +259,38 @@
             {{ summarySaving ? '保存中…' : '保存草稿' }}
           </button>
         </div>
+        <div class="summary-review">
+          <div class="summary-review-head">
+            <strong>草稿审核</strong>
+            <span class="tag-chip" [class.is-done]="summaryReviewLabel() === '审核通过'"
+              [class.is-pending]="summaryReviewLabel() !== '审核通过'">{{ summaryReviewLabel() }}</span>
+          </div>
+          @if (summaryReviewComment) {
+            <p class="handover-note">审核留言：{{ summaryReviewComment }}
+              @if (summaryReviewedBy) { · {{ summaryReviewedBy }} }
+              @if (summaryReviewedAt) { · <span class="num">{{ summaryReviewedAt | date: 'MM-dd HH:mm' }}</span> }
+            </p>
+          }
+          <label class="summary-label" for="summary-review-comment">审核留言（退回时必填）</label>
+          <textarea id="summary-review-comment" class="summary-text" rows="2" maxlength="1000"
+            [(ngModel)]="summaryReviewDraft" name="summaryReviewDraft"
+            [disabled]="!!summaryReviewing || summarySaving || summaryGenerating"
+            placeholder="审核意见…"></textarea>
+          <div class="summary-actions">
+            <button type="button" class="process-btn summary-btn" (click)="reviewSummary('approved')"
+              [disabled]="!!summaryReviewing || summarySaving || summaryGenerating || !summarySavedAt">
+              {{ summaryReviewing === 'approved' ? '提交中…' : '审核通过' }}
+            </button>
+            <button type="button" class="note-link summary-btn" (click)="reviewSummary('returned')"
+              [disabled]="!!summaryReviewing || summarySaving || summaryGenerating || !summarySavedAt">
+              {{ summaryReviewing === 'returned' ? '提交中…' : '退回修改' }}
+            </button>
+          </div>
+          @if (!summarySavedAt) {
+            <p class="muted">保存草稿后可进行审核。</p>
+          }
+        </div>
+
       </div>
 
       <div class="section-title">文书 · 只读</div>

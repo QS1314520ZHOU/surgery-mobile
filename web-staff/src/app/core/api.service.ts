@@ -83,6 +83,8 @@ export interface StatsData {
   /** 第三阶段质控指标（带口径定义），旧后端可能缺失。 */
   metrics?: StatsMetric[];
   deptVolume?: { dept: string; count: number }[];
+  roomUtilization?: RoomUtilization[];
+  trend?: TrendPoint[];
   meta?: {
     period?: string;
     days?: number;
@@ -92,6 +94,59 @@ export interface StatsData {
     source?: string;
     generatedAt?: string;
   };
+}
+
+export interface RoomUtilization {
+  room: string;
+  count?: number;
+  avgTurnoverMinutes?: number | null;
+  turnoverSamples?: number;
+  definition?: string;
+}
+
+export interface TrendPoint {
+  date: string;
+  urgentRate?: number | null;
+  documentRate?: number | null;
+}
+
+export type QualityIssueStatus = 'open' | 'rectifying' | 'pending_review' | 'closed' | 'reopened' | string;
+
+export interface QualityIssue {
+  id: string;
+  title: string;
+  description?: string;
+  detail?: string;
+  category?: string;
+  metricKey?: string;
+  assignee?: string;
+  dueDate?: string;
+  status?: QualityIssueStatus;
+  createdBy?: string;
+  createdAt?: string;
+  rectifyNote?: string;
+  rectifiedBy?: string;
+  rectifiedAt?: string;
+  reviewComment?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  [key: string]: unknown;
+}
+
+export interface ConsultMessage {
+  id: string;
+  operId?: string;
+  patientName?: string;
+  patientNameMasked?: string;
+  content?: string;
+  message?: string;
+  question?: string;
+  status?: string;
+  createdAt?: string;
+  reply?: string;
+  repliedBy?: string;
+  repliedAt?: string;
+  [key: string]: unknown;
 }
 
 export interface SummaryDraftSource {
@@ -111,6 +166,10 @@ export interface SummaryDraftSaved {
   savedBy?: string;
   savedAt?: string;
   status?: string;
+  reviewStatus?: string;
+  reviewComment?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
 }
 
 export interface KnowledgeItem {
@@ -234,12 +293,15 @@ export interface HandoverItem {
   title: string;
   detail?: string;
   priority?: HandoverPriority | string;
+  confirmedBy?: string;
+  confirmedAt?: string;
 }
 
 export interface Handover {
   id: string;
   fromStaff?: string;
   toStaff?: string;
+  toStaffId?: string;
   shiftDate?: string;
   items?: HandoverItem[];
   note?: string;
@@ -256,6 +318,7 @@ export interface HandoversData {
 
 export interface CreateHandoverReq {
   toStaff: string;
+  toStaffId?: string;
   shiftDate?: string;
   note?: string;
   items: HandoverItem[];
@@ -507,6 +570,91 @@ export class ApiService {
       `/api/staff/handovers/${encodeURIComponent(id)}/confirm`,
       {}
     );
+  }
+
+
+  qualityIssues(status?: string): Observable<ApiResponse<{ list: QualityIssue[]; total?: number }>> {
+    return this.http.get<ApiResponse<{ list: QualityIssue[]; total?: number }>>(
+      '/api/staff/quality-issues',
+      { params: status && status !== 'all' ? { status } : {} }
+    );
+  }
+
+  createQualityIssue(req: {
+    title: string;
+    assignee: string;
+    metricKey?: string;
+    detail?: string;
+    dueDate?: string;
+  }): Observable<ApiResponse<QualityIssue>> {
+    return this.http.post<ApiResponse<QualityIssue>>('/api/staff/quality-issues', req);
+  }
+
+  rectifyQualityIssue(
+    id: string,
+    note: string
+  ): Observable<ApiResponse<{ ok: boolean } & Partial<QualityIssue>>> {
+    return this.http.post<ApiResponse<{ ok: boolean } & Partial<QualityIssue>>>(
+      `/api/staff/quality-issues/${encodeURIComponent(id)}/rectify`,
+      { note }
+    );
+  }
+
+  reviewQualityIssue(
+    id: string,
+    result: 'closed' | 'reopen',
+    comment: string
+  ): Observable<ApiResponse<{ ok: boolean } & Partial<QualityIssue>>> {
+    return this.http.post<ApiResponse<{ ok: boolean } & Partial<QualityIssue>>>(
+      `/api/staff/quality-issues/${encodeURIComponent(id)}/review`,
+      { result, comment }
+    );
+  }
+
+  consultMessages(status?: string): Observable<ApiResponse<{ list: ConsultMessage[]; total?: number; pendingCount?: number }>> {
+    return this.http.get<ApiResponse<{ list: ConsultMessage[]; total?: number; pendingCount?: number }>>(
+      '/api/staff/consult-messages',
+      { params: status && status !== 'all' ? { status } : {} }
+    );
+  }
+
+  replyConsultMessage(
+    id: string,
+    reply: string
+  ): Observable<ApiResponse<{ ok: boolean } & Partial<ConsultMessage>>> {
+    return this.http.post<ApiResponse<{ ok: boolean } & Partial<ConsultMessage>>>(
+      `/api/staff/consult-messages/${encodeURIComponent(id)}/reply`,
+      { reply }
+    );
+  }
+
+  batchAssignVisits(
+    operIds: string[],
+    assignee?: string
+  ): Observable<ApiResponse<{ ok: boolean; assignee?: string; updated?: number; count?: number }>> {
+    return this.http.post<
+      ApiResponse<{ ok: boolean; assignee?: string; updated?: number; count?: number }>
+    >('/api/staff/visits/batch-assign', assignee ? { operIds, assignee } : { operIds });
+  }
+
+  reviewSummaryDraft(
+    operId: string,
+    result: 'approved' | 'returned',
+    comment: string
+  ): Observable<ApiResponse<{ ok: boolean } & SummaryDraftSaved>> {
+    return this.http.post<ApiResponse<{ ok: boolean } & SummaryDraftSaved>>(
+      `/api/staff/patients/${encodeURIComponent(operId)}/summary-draft/review`,
+      { result, comment }
+    );
+  }
+
+  confirmHandoverItem(
+    id: string,
+    index: number
+  ): Observable<ApiResponse<{ ok: boolean; status?: string; confirmedBy?: string; confirmedAt?: string }>> {
+    return this.http.post<
+      ApiResponse<{ ok: boolean; status?: string; confirmedBy?: string; confirmedAt?: string }>
+    >(`/api/staff/handovers/${encodeURIComponent(id)}/items/${index}/confirm`, {});
   }
 
   listChecks(operId: string): Observable<ApiResponse<{ list: CheckItem[] }>> {

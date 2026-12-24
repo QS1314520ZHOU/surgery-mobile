@@ -1,0 +1,71 @@
+<div class="page">
+  <div class="page-header">
+    <h1>咨询留言</h1>
+    <div class="sub">患者留言脱敏展示 · 回复留痕@if (pendingCount !== null) { · 待回复 {{ pendingCount }} 条 }</div>
+  </div>
+  <div class="content">
+    <div class="filters" role="group" aria-label="按回复状态筛选">
+      @for (f of filters; track f.value) {
+        <button type="button" [class.active]="filter === f.value"
+          [attr.aria-pressed]="filter === f.value" (click)="setFilter(f.value)">{{ f.label }}</button>
+      }
+    </div>
+
+    @if (actionError) { <p class="error handover-banner" role="alert">{{ actionError }}</p> }
+    @if (actionDone) { <p class="visit-feedback is-ok handover-banner" role="status">{{ actionDone }}</p> }
+
+    @if (loading) {
+      <div class="state-view" role="status">正在加载咨询留言…</div>
+    } @else if (error) {
+      <div class="state-view is-error" role="alert">
+        <p>{{ error }}</p>
+        <button type="button" class="retry-btn" (click)="load()">重试</button>
+      </div>
+    } @else {
+      @for (m of list; track m.id) {
+        <article class="handover-card consult-card">
+          <div class="handover-top">
+            <span class="handover-route">{{ maskedName(m) }}</span>
+            <span class="tag-chip" [class.is-done]="isReplied(m)" [class.is-pending]="!isReplied(m)">
+              {{ statusLabel(m) }}
+            </span>
+          </div>
+          @if (m.createdAt) {
+            <div class="note-meta"><span class="num">留言：{{ m.createdAt | date: 'MM-dd HH:mm' }}</span></div>
+          }
+          <p class="consult-content">{{ contentOf(m) }}</p>
+          @if (m.operId) {
+            <a class="handover-oper-link" [routerLink]="['/patients', m.operId]">查看关联手术详情</a>
+          }
+          @if (isReplied(m)) {
+            <div class="consult-reply">
+              <strong>医护回复</strong>
+              <p>{{ m.reply }}</p>
+              <div class="note-meta">
+                @if (m.repliedBy) { <span>{{ m.repliedBy }}</span> }
+                @if (m.repliedAt) { <span class="num">{{ m.repliedAt | date: 'MM-dd HH:mm' }}</span> }
+              </div>
+            </div>
+          } @else {
+            <label class="visit-note-label" [attr.for]="'consult-reply-' + m.id">回复留言</label>
+            <textarea class="visit-note" [id]="'consult-reply-' + m.id" rows="3" maxlength="1000"
+              [(ngModel)]="drafts[m.id]" [name]="'reply' + m.id"
+              placeholder="回复患者咨询…紧急情况请引导走正式医患沟通渠道"
+              [disabled]="submittingId === m.id"></textarea>
+            <div class="note-actions">
+              <button type="button" class="process-btn" (click)="reply(m)"
+                [disabled]="!!submittingId">
+                {{ submittingId === m.id ? '发送中…' : '发送回复' }}
+              </button>
+            </div>
+          }
+        </article>
+      } @empty {
+        <div class="state-view">
+          <p>{{ filter === 'pending' ? '暂无待回复留言。' : '暂无咨询留言。' }}</p>
+        </div>
+      }
+    }
+  </div>
+  <app-bottom-nav active="/" />
+</div>

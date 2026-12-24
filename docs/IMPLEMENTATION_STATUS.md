@@ -104,6 +104,28 @@
 - 准备事项发布：发布角色、模板库、与通用清单的优先级、患者确认是否需逐项回执待确认；当前为整单确认。
 - 康复日记：记录频次、异常自报（如高疼痛）是否触发医护提醒待临床确认；当前仅记录与查看。
 
+## 剩余清单扩展已实现（后端接口，2026-12-24）
+
+| 需求 | 接口 | 说明 |
+|---|---|---|
+| 质控整改闭环 | `POST/GET /api/staff/quality-issues`、`POST /api/staff/quality-issues/{id}/rectify`、`POST /api/staff/quality-issues/{id}/review` | 状态机 `open → rectified → closed`，复核 `reopen` 回 `open` 重新整改；仅 `rectified` 可复核、已关闭不可再整改；写自有库 `quality_issues`（title/metricKey/assignee/dueDate/整改与复核人时间），列表含 `openCount` 全量口径，创建/整改/复核写审计（不记正文） |
+| 利用率与周转/趋势 | `GET /api/staff/stats?days=` 增加 `roomUtilization`、`trend` | `roomUtilization[{room,count,avgTurnoverMinutes,medianTurnoverMinutes,turnoverSamples,definition}]`：同手术间相邻台次计划时间差为周转间隔样本（计划口径、非实际占用；已取消不计，间隔须在 0-12h，样本<2 时均值/中位数为 null）；`trend[{date,count,urgentRate,documentRate}]` 近 days 每日百分比，分母 0 为 null，归属日期同周期口径 |
+| 交接逐项确认+工号 | `POST /api/staff/handovers`（新增 `toStaffId`）、`POST /api/staff/handovers/{id}/items/{index}/confirm`、`GET /api/staff/handovers` | items 增加 `confirmedBy/confirmedAt`（兼容旧数据），逐项确认仅接收人（姓名或工号匹配）、单项幂等，全部确认后整单自动 `confirmed`；原整单 confirm 视为全部确认并补逐项记录；列表含 `toStaffId/itemCount/confirmedItemCount`，收件箱与待确认提醒均按姓名或工号匹配 |
+| 咨询留言 | `POST/GET /api/patient/consult-messages`、`GET /api/staff/consult-messages`、`POST /api/staff/consult-messages/{id}/reply` | 患者留言（content 必填，operId 可选且须属于本人）写自有库 `consult_messages`（`status=pending`，存脱敏姓名）；医护列表脱敏展示 + `pendingCount`，回复置 `replied`；响应含 `disclaimer` 明确非急诊通道；待回复汇总一条进医护待办（`source=咨询留言`，新留言重新提醒） |
+| 随访批量分配 | `POST /api/staff/visits/batch-assign` | `operIds` 1-100 台逐台 upsert `staff_visit_records`（状态 `pending`），手术不存在/重复计入 `skipped` 不中断整批，返回 `{assigned,skipped,assignee}`，写审计 |
+| 摘要审核流 | `POST /api/staff/patients/{operId}/summary-draft/review`、`GET .../summary-draft` | 审核 `approved/returned` + comment，写 `reviewStatus/reviewedBy/reviewedAt/reviewComment` 并审计（不记正文）；草稿未保存拒绝审核；重新保存草稿清空审核状态；GET 返回审核字段与 disclaimer |
+
+剩余清单新增自有库集合：`quality_issues`、`consult_messages`（`staff_handovers.items` 扩展逐项确认字段、`staff_summary_drafts` 扩展审核字段）。
+建议查询索引：`quality_issues(status,createdAt)`、`consult_messages(status,createdAt)`、`consult_messages(visitID,createdAt)`、`staff_handovers(toStaffId,status,createdAt)`。
+
+### 剩余清单仍待院方确认
+
+- 质控整改：问题来源（指标自动触发还是人工登记）、整改责任角色与时限、复核关闭标准待质控部门确认；当前为人工登记闭环。
+- 利用率口径：当前为计划时间差推算，非实际占用/周转；正式口径需接实际入室/出室时间并由院方定义。
+- 交接班：`toStaffId` 与院方工号体系的对应关系、逐项确认是否需签名待确认。
+- 咨询留言：回复责任角色与时限、是否纳入病历/随访记录待确认；明确非急诊通道，紧急情况引导线下联系。
+- 摘要审核：审核人是否须与保存人不同（四眼原则）、审核通过后写回位置待确认。
+
 ## 上线阻断项（未解决前不得正式上线）
 
 1. **演示通道仍保留**（本轮按要求不删除）：演示短信验证码、医护演示口令。正式环境必须关闭/清空，并接入 HIS 取号 + 真实短信通道、统一身份认证。
@@ -128,8 +150,8 @@
 ## 自动化测试（后端单元测试）
 
 - 位置：`server/src/test/java/com/hospital/surgerymobile/service/`，JUnit 5 + Mockito（由 `spring-boot-starter-test` 提供），纯单元测试：mock `MongoTemplate` 与协作 Service，不启动 Spring 上下文、不连真实 Mongo。
-- 覆盖（69 个用例）：`KnowledgeServiceTest`（检索排序/无结果/空查询/来源版本/医疗问题判定/引用/宣教条目）、`StaffHandoverServiceTest`（交接班参数校验、确认 404/403/幂等/成功）、`PatientExtrasServiceFamilyTest`（家属授权 active/expired/revoked 状态、脱敏字段白名单、scope 边界、创建校验与归属）、`StaffServiceStatsTest`（质控分母为 0 时 rate=null、每日量补零、旧比率口径、days 校验）、`PatientFlowServiceMessagesTest`（消息确定性 ID、阶段变更换 ID、未排班无排班通知、取消/急诊/术后消息、已读合并与未读计数）、`BusinessLoopServiceTest`（术前问卷校验/归属/审核、康复日记 pain 校验、准备发布校验与 version 递增）、`BusinessLoopTasksTest`（dueAt 规则、认领/转交/处理状态机、完整性 ok/missing/unknown 与分母、消息 ack 幂等与 needAck 合并）。
+- 覆盖（88 个用例）：`KnowledgeServiceTest`（检索排序/无结果/空查询/来源版本/医疗问题判定/引用/宣教条目）、`StaffHandoverServiceTest`（交接班参数校验、确认 404/403/幂等/成功）、`PatientExtrasServiceFamilyTest`（家属授权 active/expired/revoked 状态、脱敏字段白名单、scope 边界、创建校验与归属）、`StaffServiceStatsTest`（质控分母为 0 时 rate=null、每日量补零、旧比率口径、days 校验）、`PatientFlowServiceMessagesTest`（消息确定性 ID、阶段变更换 ID、未排班无排班通知、取消/急诊/术后消息、已读合并与未读计数）、`BusinessLoopServiceTest`（术前问卷校验/归属/审核、康复日记 pain 校验、准备发布校验与 version 递增）、`BusinessLoopTasksTest`（dueAt 规则、认领/转交/处理状态机、完整性 ok/missing/unknown 与分母、消息 ack 幂等与 needAck 合并）、`QualityConsultServiceTest`（质控整改状态机/校验/404、咨询留言校验/归属/脱敏/回复）、`RemainingListTest`（周转间隔均值中位数与样本不足、每日趋势分母为零、交接逐项确认/工号匹配/幂等、批量分配 skipped、摘要审核流）。
 - 正常环境运行：`cd server && mvn test`。
-- 本环境 Maven 中央仓库经代理 SSL 失败，改用等价方式实际运行并通过（69/69）：curl 下载 junit-platform-console-standalone 1.9.3、mockito-core 4.5.1、byte-buddy、objenesis 到本地 jars 目录（已有 spring/mongo/jackson），`javac -encoding UTF-8 --release 15 -cp 'jars/*'` 编译 main+test 后，用 junit-platform-console-standalone 以显式 jar 列表为 classpath 扫描运行（控制台不展开 classpath 通配符，需逐个列出 jar）。
+- 本环境 Maven 中央仓库经代理 SSL 失败，改用等价方式实际运行并通过（88/88）：curl 下载 junit-platform-console-standalone 1.9.3、mockito-core 4.5.1、byte-buddy、objenesis 到本地 jars 目录（已有 spring/mongo/jackson），`javac -encoding UTF-8 --release 15 -cp 'jars/*'` 编译 main+test 后，用 junit-platform-console-standalone 以显式 jar 列表为 classpath 扫描运行（控制台不展开 classpath 通配符，需逐个列出 jar）。
 - 未覆盖：需真实 Mongo 的集成路径（绑定/随访落库、待办处理、访视/摘要保存、质控周期聚合的真实字段口径、交接班并发确认），后续在测试库或 Testcontainers 环境补集成测试，并与主流程联调一并验收。
 - 仍需在测试 Mongo 环境执行 `mvn -DskipTests package` 及主流程联调（绑定→消息已读→准备确认→随访去重→医护待办处理→核查→质控；家属授权创建→家属查看→撤销/过期→随访任务→医护访视分配/记录→质控周期指标→知识检索→摘要草稿生成/保存→交接班创建/确认/待办提醒）后方可验收。

@@ -21,7 +21,8 @@ import java.util.UUID;
 /**
  * 交接班（S11）：事项、接收人、确认时间、历史查询。
  * 仅写自有库 staff_handovers / audit_logs，不写 ORDB。
- * 接收人以姓名匹配（当前无 RBAC/人员目录接口），同名风险待院方人员关联规则确认。
+ * 接收人以姓名或工号（toStaffId）匹配，同名风险待院方人员关联规则确认；
+ * 支持逐项确认，全部确认后整单自动 confirmed。
  */
 @Service
 public class StaffHandoverService {
@@ -52,6 +53,14 @@ public class StaffHandoverService {
         toStaff = toStaff.trim();
         if (toStaff.length() > MAX_NAME) {
             throw new IllegalArgumentException("接收人姓名不能超过 " + MAX_NAME + " 字");
+        }
+        String toStaffId = text(body.get("toStaffId"));
+        if (toStaffId != null) {
+            toStaffId = toStaffId.trim();
+            if (toStaffId.length() > 64) {
+                throw new IllegalArgumentException("toStaffId 不合法");
+            }
+            if (toStaffId.isEmpty()) toStaffId = null;
         }
 
         String shiftDate = text(body.get("shiftDate"));
@@ -124,7 +133,9 @@ public class StaffHandoverService {
                     .append("operId", operId)
                     .append("title", title)
                     .append("detail", detail)
-                    .append("priority", priority));
+                    .append("priority", priority)
+                    .append("confirmedBy", null)
+                    .append("confirmedAt", null));
         }
 
         String fromStaff = staffName(session);
@@ -136,6 +147,7 @@ public class StaffHandoverService {
                 .append("fromStaff", fromStaff)
                 .append("fromStaffId", session.getString("staffId"))
                 .append("toStaff", toStaff)
+                .append("toStaffId", toStaffId)
                 .append("shiftDate", shiftDate)
                 .append("items", items)
                 .append("note", note)
@@ -156,18 +168,19 @@ public class StaffHandoverService {
     public Map<String, Object> list(String token, String box) {
         Document session = staffService.requireStaff(token);
         String me = staffName(session);
+        String myId = session.getString("staffId");
         String wanted = box == null || box.isBlank() ? "all" : box.trim().toLowerCase();
         if (!List.of("in", "out", "all").contains(wanted)) {
             throw new IllegalArgumentException("box 仅支持 in/out/all");
         }
         Criteria criteria;
         if ("in".equals(wanted)) {
-            criteria = Criteria.where("toStaff").is(me);
+            criteria = receiverCriteria(me, myId);
         } else if ("out".equals(wanted)) {
             criteria = Criteria.where("fromStaff").is(me);
         } else {
             criteria = new Criteria().orOperator(
-                    Criteria.where("toStaff").is(me),
+                    receiverCriteria(me, myId),
                     Criteria.where("fromStaff").is(me));
         }
         List<Document> docs = app.find(new Query(criteria)
@@ -177,8 +190,9 @@ public class StaffHandoverService {
         List<Map<String, Object>> list = new ArrayList<>();
         for (Document d : docs) list.add(view(d));
 
-        long pendingIn = app.count(new Query(Criteria.where("toStaff").is(me)
-                        .and("status").is("pending")),
+        long pendingIn = app.count(new Query(new Criteria().andOperator(
+                        receiverCriteria(me, myId),
+                        Criteria.where("status").is("pending"))),
                 "staff_handovers");
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("list", list);
@@ -194,19 +208,27 @@ public class StaffHandoverService {
                 Document.class, "staff_handovers");
         if (doc == null) throw new ApiException(404, "交接班记录不存在");
         String me = staffName(session);
-        if (!me.equals(doc.getString("toStaff"))) {
+        if (!isReceiver(doc, me, session.getString("staffId"))) {
             throw new ApiException(403, "仅接收人可确认该交接班");
         }
         if ("confirmed".equals(doc.getString("status"))) {
             return confirmResult(doc.getString("confirmedAt"));
         }
         String now = Instant.now().toString();
+        // 整单确认视为全部逐项确认：未确认事项补确认人/时间
+        List<Document> items = itemDocs(doc);
+        for (Document item : items) {
+            if (item.getString("confirmedAt") == null) {
+                item.append("confirmedBy", me).append("confirmedAt", now);
+            }
+        }
         long modified = app.getCollection("staff_handovers").updateOne(
                 new Document("id", id.trim()).append("status", "pending"),
                 new Document("$set", new Document()
                         .append("status", "confirmed")
                         .append("confirmedBy", me)
-                        .append("confirmedAt", now)))
+                        .append("confirmedAt", now)
+                        .append("items", items)))
                 .getModifiedCount();
         if (modified == 0) {
             // 并发下已被确认：重读后幂等返回
@@ -216,6 +238,99 @@ public class StaffHandoverService {
         }
         audit("staff_handover_confirm", id.trim(), session, "confirmed");
         return confirmResult(now);
+    }
+
+    /**
+     * 逐项确认：仅接收人（姓名或工号匹配），单项幂等；
+     * 全部事项确认后整单 status 自动置 confirmed。
+     */
+    public Map<String, Object> confirmItem(String token, String id, int index) {
+        Document session = staffService.requireStaff(token);
+        if (id == null || id.isBlank()) throw new IllegalArgumentException("缺少交接班 id");
+        Document doc = app.findOne(new Query(Criteria.where("id").is(id.trim())),
+                Document.class, "staff_handovers");
+        if (doc == null) throw new ApiException(404, "交接班记录不存在");
+        String me = staffName(session);
+        if (!isReceiver(doc, me, session.getString("staffId"))) {
+            throw new ApiException(403, "仅接收人可确认该交接班");
+        }
+        List<Document> items = itemDocs(doc);
+        if (index < 0 || index >= items.size()) {
+            throw new IllegalArgumentException("事项序号不合法");
+        }
+        Document item = items.get(index);
+        String itemConfirmedAt = item.getString("confirmedAt");
+        boolean already = itemConfirmedAt != null;
+        String now = Instant.now().toString();
+        if (!already) {
+            item.append("confirmedBy", me).append("confirmedAt", now);
+            itemConfirmedAt = now;
+        }
+        long confirmedCount = items.stream()
+                .filter(i -> i.getString("confirmedAt") != null).count();
+        boolean allConfirmed = confirmedCount == items.size();
+        Document set = new Document().append("items", items);
+        String status = doc.getString("status");
+        String confirmedAt = doc.getString("confirmedAt");
+        if (allConfirmed && !"confirmed".equals(status)) {
+            status = "confirmed";
+            confirmedAt = now;
+            set.append("status", "confirmed")
+                    .append("confirmedBy", me)
+                    .append("confirmedAt", now);
+        }
+        if (!already) {
+            app.getCollection("staff_handovers").updateOne(
+                    new Document("id", id.trim()),
+                    new Document("$set", set));
+            audit("staff_handover_item_confirm", id.trim(), session,
+                    allConfirmed ? "confirmed" : "pending");
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("id", id.trim());
+        out.put("index", index);
+        out.put("itemConfirmedBy", item.getString("confirmedBy"));
+        out.put("itemConfirmedAt", itemConfirmedAt);
+        out.put("confirmedItemCount", confirmedCount);
+        out.put("itemCount", items.size());
+        out.put("status", status);
+        out.put("confirmedAt", confirmedAt);
+        return out;
+    }
+
+    /** 接收人匹配：姓名或工号任一命中（旧数据无 toStaffId 时按姓名）。 */
+    static boolean isReceiver(Document doc, String me, String myId) {
+        if (me != null && me.equals(doc.getString("toStaff"))) return true;
+        return myId != null && !myId.isBlank()
+                && myId.equals(doc.getString("toStaffId"));
+    }
+
+    private Criteria receiverCriteria(String me, String myId) {
+        if (myId == null || myId.isBlank()) {
+            return Criteria.where("toStaff").is(me);
+        }
+        return new Criteria().orOperator(
+                Criteria.where("toStaff").is(me),
+                Criteria.where("toStaffId").is(myId));
+    }
+
+    /** 事项 Document 列表（兼容旧数据缺 confirmedBy/confirmedAt，Map 形态转 Document）。 */
+    static List<Document> itemDocs(Document doc) {
+        List<Document> items = new ArrayList<>();
+        Object raw = doc.get("items");
+        if (raw instanceof List) {
+            for (Object o : (List<?>) raw) {
+                if (o instanceof Document) {
+                    items.add(new Document((Document) o));
+                } else if (o instanceof Map) {
+                    Document d = new Document();
+                    ((Map<?, ?>) o).forEach((k, v) -> d.append(String.valueOf(k), v));
+                    items.add(d);
+                }
+            }
+        }
+        return items;
     }
 
     private Map<String, Object> confirmResult(String confirmedAt) {
@@ -231,6 +346,7 @@ public class StaffHandoverService {
         m.put("id", d.getString("id") != null ? d.getString("id") : String.valueOf(d.get("_id")));
         m.put("fromStaff", d.getString("fromStaff"));
         m.put("toStaff", d.getString("toStaff"));
+        m.put("toStaffId", d.getString("toStaffId"));
         m.put("shiftDate", d.getString("shiftDate"));
         List<Map<String, Object>> items = new ArrayList<>();
         Object raw = d.get("items");
@@ -244,11 +360,16 @@ public class StaffHandoverService {
                     im.put("detail", item.getString("detail"));
                     im.put("priority", item.getString("priority") != null
                             ? item.getString("priority") : "normal");
+                    im.put("confirmedBy", item.getString("confirmedBy"));
+                    im.put("confirmedAt", item.getString("confirmedAt"));
                     items.add(im);
                 }
             }
         }
         m.put("items", items);
+        m.put("itemCount", items.size());
+        m.put("confirmedItemCount", items.stream()
+                .filter(i -> i.get("confirmedAt") != null).count());
         m.put("note", d.getString("note"));
         m.put("status", d.getString("status"));
         m.put("createdAt", d.getString("createdAt"));

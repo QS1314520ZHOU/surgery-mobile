@@ -1,0 +1,148 @@
+import { Component, OnInit, inject } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ApiService, ConsultMessage } from '../../core/api.service';
+import { BottomNavComponent } from '../../core/bottom-nav.component';
+import { TokenService } from '../../core/token.service';
+
+type ConsultFilter = 'pending' | 'all';
+
+/** 医护咨询留言：患者留言脱敏展示，医护回复留痕；不替代正式医患沟通渠道。 */
+@Component({
+  selector: 'app-consult-messages',
+  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent],
+  templateUrl: './consult-messages.page.html',
+  styleUrl: './consult-messages.page.scss',
+})
+export class ConsultMessagesPage implements OnInit {
+  private api = inject(ApiService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private tokens = inject(TokenService);
+
+  readonly filters: { value: ConsultFilter; label: string }[] = [
+    { value: 'pending', label: '待回复' },
+    { value: 'all', label: '全部' },
+  ];
+
+  filter: ConsultFilter = 'pending';
+  list: ConsultMessage[] = [];
+  pendingCount: number | null = null;
+  loading = true;
+  error = '';
+  drafts: Record<string, string> = {};
+  submittingId = '';
+  actionError = '';
+  actionDone = '';
+  private seq = 0;
+
+  get myName(): string {
+    return this.tokens.user?.trueName || '';
+  }
+
+  ngOnInit(): void {
+    const s = this.route.snapshot.queryParamMap.get('status');
+    if (s === 'pending' || s === 'all') this.filter = s;
+    this.load();
+  }
+
+  load(): void {
+    const seq = ++this.seq;
+    this.loading = true;
+    this.error = '';
+    this.api.consultMessages(this.filter).subscribe({
+      next: (res) => {
+        if (seq !== this.seq) return;
+        this.loading = false;
+        if (res.code === 0) {
+          this.list = res.data.list || [];
+          this.pendingCount =
+            res.data.pendingCount ??
+            (this.filter === 'pending'
+              ? this.list.filter((m) => !this.isReplied(m)).length
+              : this.pendingCount);
+        } else {
+          this.error = res.message || '加载失败';
+        }
+      },
+      error: (err) => {
+        if (seq !== this.seq) return;
+        this.loading = false;
+        this.error = err?.error?.message || '加载失败，请检查网络后重试';
+      },
+    });
+  }
+
+  setFilter(value: ConsultFilter): void {
+    if (this.filter === value) return;
+    this.filter = value;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { status: value === 'pending' ? null : value },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    this.load();
+  }
+
+  isReplied(m: ConsultMessage): boolean {
+    const s = (m.status || '').toLowerCase();
+    return !!m.reply || ['replied', 'done', 'closed', '已回复'].includes(s);
+  }
+
+  statusLabel(m: ConsultMessage): string {
+    return this.isReplied(m) ? '已回复' : '待回复';
+  }
+
+  /** 脱敏：优先后端脱敏名，否则本地只保留首字。 */
+  maskedName(m: ConsultMessage): string {
+    if (m.patientNameMasked) return m.patientNameMasked;
+    const name = (m.patientName || '').trim();
+    if (!name) return '患者';
+    return name.length <= 1 ? `${name}*` : `${name[0]}${'*'.repeat(Math.min(name.length - 1, 2))}`;
+  }
+
+  contentOf(m: ConsultMessage): string {
+    return m.content || m.message || m.question || '（无留言内容）';
+  }
+
+  reply(m: ConsultMessage): void {
+    if (this.submittingId) return;
+    const reply = (this.drafts[m.id] || '').trim();
+    if (!reply) {
+      this.actionError = '请先填写回复内容。';
+      return;
+    }
+    this.submittingId = m.id;
+    this.actionError = '';
+    this.actionDone = '';
+    this.api.replyConsultMessage(m.id, reply).subscribe({
+      next: (res) => {
+        this.submittingId = '';
+        if (res.code === 0) {
+          const wasPending = !this.isReplied(m);
+          m.reply = res.data?.reply || reply;
+          m.repliedBy = res.data?.repliedBy || this.myName || m.repliedBy;
+          m.repliedAt = res.data?.repliedAt || new Date().toISOString();
+          m.status = res.data?.status || 'replied';
+          this.drafts[m.id] = '';
+          if (wasPending && this.pendingCount !== null && this.pendingCount > 0) {
+            this.pendingCount -= 1;
+          }
+          this.actionDone = '回复已发送并留痕。';
+          if (this.filter === 'pending') {
+            this.list = this.list.filter((x) => x.id !== m.id);
+          }
+        } else {
+          this.actionError = res.message || '回复失败，请重试（输入已保留）';
+        }
+      },
+      error: (err) => {
+        this.submittingId = '';
+        this.actionError =
+          err?.error?.message || '回复失败，请检查网络后重试（输入已保留）';
+      },
+    });
+  }
+}

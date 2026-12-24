@@ -1760,3 +1760,54 @@ button.handover-new { cursor: pointer; }
 .loop-input:disabled { opacity: .6; }
 .prep-item-edit { margin: 0 0 12px; }
 .prep-remove { margin-top: 10px; color: var(--alert); border-color: #f5c6c0; }
+
+/* 剩余清单：质控整改/利用率/趋势、逐项确认、批量分配、摘要审核、咨询留言 */
+.quality-form { margin: 0 16px 12px; }
+.quality-card { margin: 0 16px 12px; }
+.room-table { padding: 8px 16px; }
+.room-row {
+  display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px 14px;
+  align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.room-row:last-child { border-bottom: 0; }
+.room-head { color: var(--ink-3); font-size: 12px; font-weight: 800; }
+.room-def { grid-column: 1 / -1; color: var(--ink-3); font-size: 12px; line-height: 1.6; }
+.trend-chart { padding: 14px 16px; }
+.trend-legend { display: flex; gap: 18px; margin-bottom: 8px; font-size: 12px; color: var(--ink-2); font-weight: 750; }
+.trend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+.trend-dot.is-urgent { background: #d97706; }
+.trend-dot.is-doc { background: var(--mint); }
+.trend-svg { width: 100%; height: 120px; display: block; }
+.trend-line { fill: none; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.trend-line.is-urgent { stroke: #d97706; }
+.trend-line.is-doc { stroke: var(--mint); }
+.trend-dates { display: flex; justify-content: space-between; color: var(--ink-3); font-size: 11px; }
+.trend-latest { margin-top: 8px; font-size: 13px; color: var(--ink-2); font-weight: 750; }
+.item-confirmed { margin: 8px 0 0; color: var(--mint-dark, #078a6d); font-size: 13px; font-weight: 750; }
+.item-confirm-actions { margin-top: 8px; }
+.item-confirm-btn { min-height: 44px; }
+.batch-bar {
+  margin: 0 16px 12px; padding: 14px 16px; border: 1px solid rgba(207,218,228,.72);
+  border-radius: 18px; background: #fff; box-shadow: var(--shadow);
+}
+.batch-check {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
+  font-size: 14px; font-weight: 750; color: var(--ink); cursor: pointer;
+}
+.batch-check input { width: 22px; height: 22px; accent-color: var(--primary); }
+.batch-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; }
+.batch-input {
+  flex: 1 1 160px; min-height: 48px; padding: 10px 14px;
+  border: 1px solid var(--line); border-radius: 14px; font: inherit; font-size: 16px; color: var(--ink);
+}
+.visit-select { margin: 4px 16px 0; }
+.summary-review { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.summary-review-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.consult-card { margin: 0 16px 12px; }
+.consult-content { margin: 10px 0; line-height: 1.7; overflow-wrap: anywhere; }
+.consult-reply {
+  margin-top: 12px; padding: 12px 14px; border-radius: 14px;
+  background: #e6f7f2; border: 1px solid var(--line);
+}
+.consult-reply p { margin: 6px 0; line-height: 1.7; overflow-wrap: anywhere; }

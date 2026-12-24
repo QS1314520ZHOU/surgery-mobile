@@ -265,9 +265,15 @@ public class StaffExtrasService {
 
         // 交接班待确认汇总（只一条；ID 含最新交接 id，新交接到达会重新提醒）
         String me = session.getString("trueName");
+        String myStaffId = session.getString("staffId");
         if (me != null && !me.isBlank()) {
+            Criteria receiver = myStaffId == null || myStaffId.isBlank()
+                    ? Criteria.where("toStaff").is(me)
+                    : new Criteria().orOperator(Criteria.where("toStaff").is(me),
+                            Criteria.where("toStaffId").is(myStaffId));
             List<Document> pendingHandovers = app.find(new Query(
-                            Criteria.where("toStaff").is(me).and("status").is("pending"))
+                            new Criteria().andOperator(receiver,
+                                    Criteria.where("status").is("pending")))
                             .with(org.springframework.data.domain.Sort.by(
                                     org.springframework.data.domain.Sort.Direction.DESC, "createdAt"))
                             .limit(50),
@@ -332,6 +338,36 @@ public class StaffExtrasService {
                     "mid", dayStart, "资料完整性",
                     String.valueOf(first.get("operId")),
                     session.getString("trueName"), earliestPlan));
+        }
+
+        // 待回复咨询留言汇总（只一条；ID 含最新留言 id，新留言到达会重新提醒）
+        List<Document> pendingConsults = app.find(new Query(
+                        Criteria.where("status").is("pending"))
+                        .with(org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.DESC, "createdAt"))
+                        .limit(50),
+                Document.class, "consult_messages");
+        if (pendingConsults != null && !pendingConsults.isEmpty()) {
+            Document latestConsult = pendingConsults.get(0);
+            String latestConsultId = latestConsult.getString("id") != null
+                    ? latestConsult.getString("id")
+                    : String.valueOf(latestConsult.get("_id"));
+            Instant earliestConsult = null;
+            for (Document c : pendingConsults) {
+                Instant created = ProgressService.toInstantValue(c.getString("createdAt"));
+                if (created != null && (earliestConsult == null
+                        || created.isBefore(earliestConsult))) {
+                    earliestConsult = created;
+                }
+            }
+            list.add(note("staff-consult-pending-" + latestConsultId,
+                    "咨询留言待回复 " + pendingConsults.size() + " 条",
+                    "患者咨询留言待回复（非急诊通道），打开咨询留言列表回复",
+                    "mid",
+                    latestConsult.getString("createdAt") != null
+                            ? latestConsult.getString("createdAt") : dayStart,
+                    "咨询留言", latestConsult.getString("operId"),
+                    session.getString("trueName"), earliestConsult));
         }
 
         // 合并处理状态（认领/转交/已处理）
@@ -418,6 +454,59 @@ public class StaffExtrasService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
         out.put("assignee", assignee);
+        return out;
+    }
+
+    /**
+     * 随访批量分配：逐台 upsert staff_visit_records（状态置 pending），
+     * 手术不存在/重复 operId 计入 skipped，不中断整批。
+     */
+    public Map<String, Object> batchAssignVisits(String token, Map<String, Object> body) {
+        Document session = staffService.requireStaff(token);
+        if (body == null || !(body.get("operIds") instanceof List)
+                || ((List<?>) body.get("operIds")).isEmpty()) {
+            throw new IllegalArgumentException("operIds 至少 1 台");
+        }
+        List<?> rawIds = (List<?>) body.get("operIds");
+        if (rawIds.size() > 100) {
+            throw new IllegalArgumentException("单批分配不能超过 100 台");
+        }
+        String assignee = body.get("assignee") == null
+                || String.valueOf(body.get("assignee")).isBlank()
+                ? session.getString("trueName")
+                : String.valueOf(body.get("assignee")).trim();
+        if (assignee != null && assignee.length() > 50) {
+            throw new IllegalArgumentException("assignee 不能超过 50 字");
+        }
+        String now = Instant.now().toString();
+        int assigned = 0;
+        List<String> skipped = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (Object raw : rawIds) {
+            String operId = raw == null ? null : String.valueOf(raw).trim();
+            if (operId == null || operId.isEmpty() || !seen.add(operId)) {
+                skipped.add(String.valueOf(raw));
+                continue;
+            }
+            Document op = patientService.findOperation(operId);
+            if (op == null) {
+                skipped.add(operId);
+                continue;
+            }
+            String canonicalOperId = ProgressService.idToString(op.get("_id"));
+            upsertVisitRecord(canonicalOperId, new Document()
+                    .append("assignee", assignee)
+                    .append("status", "pending")
+                    .append("updatedAt", now));
+            assigned++;
+        }
+        auditVisit("staff_visit_batch_assign", null, session,
+                "assigned=" + assigned + ",skipped=" + skipped.size());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("assignee", assignee);
+        out.put("assigned", assigned);
+        out.put("skipped", skipped);
         return out;
     }
 
@@ -701,7 +790,11 @@ public class StaffExtrasService {
                         .append("savedBy", session.getString("trueName"))
                         .append("staffId", session.getString("staffId"))
                         .append("savedAt", now)
-                        .append("status", "draft"))
+                        .append("status", "draft")
+                        .append("reviewStatus", null)
+                        .append("reviewedBy", null)
+                        .append("reviewedAt", null)
+                        .append("reviewComment", null))
                         .append("$setOnInsert", new Document("_id", UUID.randomUUID().toString())
                                 .append("operId", id)
                                 .append("createdAt", now)),
@@ -736,6 +829,63 @@ public class StaffExtrasService {
         out.put("savedBy", d == null ? null : d.getString("savedBy"));
         out.put("savedAt", d == null ? null : d.getString("savedAt"));
         out.put("status", d == null ? null : d.getString("status"));
+        out.put("reviewStatus", d == null ? null : d.getString("reviewStatus"));
+        out.put("reviewedBy", d == null ? null : d.getString("reviewedBy"));
+        out.put("reviewedAt", d == null ? null : d.getString("reviewedAt"));
+        out.put("reviewComment", d == null ? null : d.getString("reviewComment"));
+        out.put("disclaimer", "草稿需医护审核后使用，不构成医疗结论");
+        return out;
+    }
+
+    /**
+     * 摘要草稿审核流：approved 通过 / returned 退回修改；
+     * 草稿未保存时拒绝审核，审计不记 comment 正文。重新保存会清空审核状态。
+     */
+    public Map<String, Object> reviewSummaryDraft(String token, String operId,
+                                                  Map<String, Object> body) {
+        Document session = staffService.requireStaff(token);
+        Document op = requireOperation(operId);
+        String id = ProgressService.idToString(op.get("_id"));
+        String result = body == null || body.get("result") == null
+                ? null : String.valueOf(body.get("result")).trim().toLowerCase();
+        if (!"approved".equals(result) && !"returned".equals(result)) {
+            throw new IllegalArgumentException("result 仅支持 approved/returned");
+        }
+        String comment = body == null || body.get("comment") == null
+                ? null : String.valueOf(body.get("comment")).trim();
+        if (comment != null && comment.length() > 500) {
+            throw new IllegalArgumentException("审核意见不能超过 500 字");
+        }
+        if (comment != null && comment.isEmpty()) comment = null;
+        Document d = app.findOne(new Query(Criteria.where("operId").is(id)),
+                Document.class, "staff_summary_drafts");
+        if (d == null || d.getString("content") == null
+                || d.getString("content").isBlank()) {
+            throw new IllegalArgumentException("摘要草稿尚未保存，不能审核");
+        }
+        String now = Instant.now().toString();
+        app.getCollection("staff_summary_drafts").updateOne(
+                new Document("operId", id),
+                new Document("$set", new Document()
+                        .append("reviewStatus", result)
+                        .append("reviewedBy", session.getString("trueName"))
+                        .append("reviewedAt", now)
+                        .append("reviewComment", comment)));
+        app.getCollection("audit_logs").insertOne(new Document()
+                .append("_id", UUID.randomUUID().toString())
+                .append("action", "staff_summary_draft_review")
+                .append("operId", id)
+                .append("staffId", session.getString("staffId"))
+                .append("staffName", session.getString("trueName"))
+                .append("status", result)
+                .append("createdAt", now));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("operId", id);
+        out.put("reviewStatus", result);
+        out.put("reviewedBy", session.getString("trueName"));
+        out.put("reviewedAt", now);
+        out.put("disclaimer", "草稿需医护审核后使用，不构成医疗结论");
         return out;
     }
 

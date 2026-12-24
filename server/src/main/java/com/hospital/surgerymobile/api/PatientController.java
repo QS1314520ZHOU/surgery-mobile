@@ -7,6 +7,7 @@ import com.hospital.surgerymobile.service.KnowledgeService;
 import com.hospital.surgerymobile.service.PatientExtrasService;
 import com.hospital.surgerymobile.service.PatientFlowService;
 import com.hospital.surgerymobile.service.PatientService;
+import com.hospital.surgerymobile.service.QualityConsultService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,15 +28,18 @@ public class PatientController {
     private final PatientExtrasService extras;
     private final KnowledgeService knowledge;
     private final BusinessLoopService loop;
+    private final QualityConsultService qualityConsult;
 
     public PatientController(PatientService service, PatientFlowService flow,
                              PatientExtrasService extras, KnowledgeService knowledge,
-                             BusinessLoopService loop) {
+                             BusinessLoopService loop,
+                             QualityConsultService qualityConsult) {
         this.service = service;
         this.flow = flow;
         this.extras = extras;
         this.knowledge = knowledge;
         this.loop = loop;
+        this.qualityConsult = qualityConsult;
     }
 
     @PostMapping("/sms/send")
@@ -351,6 +355,33 @@ public class PatientController {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {
             return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/consult-messages")
+    public ApiResponse<Map<String, Object>> createConsultMessage(
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(qualityConsult.createConsultMessage(
+                    firstNonBlank(token, queryToken), body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @GetMapping("/consult-messages")
+    public ApiResponse<Map<String, Object>> consultMessages(
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(qualityConsult.myConsultMessages(
+                    firstNonBlank(token, queryToken)));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
         }
     }
 
