@@ -59,6 +59,7 @@
    - `cancelTotal` / `cancelReasons`：`zhiKongItemData.zkItemcode='取消手术'` → **库内 0 条**  
    - 真实相关码为 `入室后麻醉取消`、`麻醉开始后手术取消`，且 `text` 几乎全空，`comReasons` 只在 config  
    - **建议**：原因分布改读 `zhiKongItemConfig` 的模板原因 + 用 schedule 取消作分子；或院方确认取消原因实际落在哪个字段
+   - **修复（2026-12-24）**：`cancelTotal`/`cancelReasons` 已与 `cancelRate` 统一为周期内 `schedule.flag=已取消` 口径；原因依次取入室后麻醉取消/麻醉开始后手术取消/取消手术的 `text`，无 text 记码名（原因未填写）、无质控记录记原因未记录，`rate` 分母为已取消总数。取消原因实际落点仍待院方确认（见第 4 节）
 
 2. **documentRate**  
    - 全量 16798/18228≈92% 是「有麻醉单的手术占比」，不是完成率；代码注释已标明，前端展示需带口径说明
@@ -79,4 +80,4 @@
 - [ ] 取消原因字段口径院方确认
 - [ ] 第二医护账号跑双人交接
 - [ ] 用业务日窗口复跑统计（非演示机当天）
-- [ ] 联调数据清理脚本入库（可选）
+- [x] 联调数据清理脚本入库：`server/cleanup_test_data.js`（默认 dry-run 只统计，`APPLY=true` 才真删；仅限演示/测试库）

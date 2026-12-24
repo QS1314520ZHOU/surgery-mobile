@@ -28,6 +28,14 @@ public class StaffService {
 
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
 
+    /**
+     * 取消相关质控码（按优先级）。真库联调确认：{@code 取消手术} 码库内 0 条，
+     * 真实码为入室后麻醉取消 / 麻醉开始后手术取消且 text 几乎全空
+     * （见 docs/INTEGRATION_TEST_REPORT.md 第 3 节）；取消原因实际落点待院方确认。
+     */
+    static final List<String> CANCEL_ZK_CODES =
+            List.of("入室后麻醉取消", "麻醉开始后手术取消", "取消手术");
+
     private final MongoTemplate ordb;
     private final MongoTemplate app;
     private final ProgressService progress;
@@ -351,6 +359,7 @@ public class StaffService {
         List<String> postopIds = new ArrayList<>();
         long urgent = 0;
         long cancelled = 0;
+        List<String> cancelledIds = new ArrayList<>();
         Map<String, Long> deptCounts = new HashMap<>();
         for (Document op : periodOps) {
             String operId = ProgressService.idToString(op.get("_id"));
@@ -358,7 +367,10 @@ public class StaffService {
             Document applied = op.get("appliedInfo", Document.class);
             Document schedule = op.get("schedule", Document.class);
             if (applied != null && "urgent".equals(applied.getString("type"))) urgent++;
-            if (schedule != null && "已取消".equals(schedule.getString("flag"))) cancelled++;
+            if (schedule != null && "已取消".equals(schedule.getString("flag"))) {
+                cancelled++;
+                if (operId != null) cancelledIds.add(operId);
+            }
             String dept = applied == null ? null : applied.getString("srcDeptName");
             deptCounts.merge(dept == null || dept.isBlank() ? "未记录科室" : dept,
                     1L, Long::sum);
@@ -380,7 +392,7 @@ public class StaffService {
         metrics.add(metric("urgentRate", "急诊占比", urgent, periodTotal,
                 "周期内急诊台次 / 周期手术量"));
         metrics.add(metric("cancelRate", "取消率", cancelled, periodTotal,
-                "周期内已取消台次（schedule.flag=已取消）/ 周期手术量；取消原因分布为质控记录全量口径"));
+                "周期内已取消台次（schedule.flag=已取消）/ 周期手术量；cancelTotal 与取消原因分布同此周期口径"));
         metrics.add(metric("documentRate", "麻醉文书完成率", mazuiDone, periodTotal,
                 "周期手术中存在麻醉单的台次 / 周期手术量（ORDB 只读）"));
         metrics.add(metric("preopCheckRate", "术前核查完成率", checksDone,
@@ -410,26 +422,23 @@ public class StaffService {
         out.put("trend", dailyTrend(periodOps,
                 distinctOperIdSet("mazuiDan", operIds, true), fromDate, days));
 
-        // 取消原因：质控记录全量 Top5，rate 为占取消总数比例
-        long cancelTotal = ordb.count(
-                new Query(Criteria.where("zkItemcode").is("取消手术")), "zhiKongItemData");
-        List<Document> cancelRows = ordb.getCollection("zhiKongItemData").aggregate(List.of(
-                new Document("$match", new Document("zkItemcode", "取消手术")),
-                new Document("$group", new Document("_id", "$text").append("n", new Document("$sum", 1))),
-                new Document("$sort", new Document("n", -1)),
-                new Document("$limit", 5)
-        )).into(new ArrayList<>());
-        List<Map<String, Object>> cancels = new ArrayList<>();
-        for (Document d : cancelRows) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("reason", d.get("_id"));
-            int n = d.getInteger("n") == null ? 0 : d.getInteger("n");
-            m.put("count", n);
-            m.put("rate", cancelTotal <= 0 ? null : rate(n, cancelTotal));
-            cancels.add(m);
-        }
-        out.put("cancelReasons", cancels);
+        // 取消原因（口径修复，见联调报告第 3 节）：分子与 cancelRate 统一为
+        // 周期内 schedule.flag=已取消 的手术，cancelTotal 与之对齐；原因依次取
+        // zhiKongItemData 中取消相关码的 text，无 text 用码名、无记录归「原因未记录」。
+        // ORDB 只读；取消原因实际落点与 operId 关联字段待院方确认。
+        long cancelTotal = cancelled;
+        List<Document> cancelRows = cancelledIds.isEmpty() ? List.of()
+                : ordb.find(new Query(new Criteria().andOperator(
+                        Criteria.where("operId").in(cancelledIds),
+                        Criteria.where("zkItemcode").in(CANCEL_ZK_CODES))),
+                        Document.class, "zhiKongItemData");
+        out.put("cancelReasons",
+                cancelReasonDistribution(cancelledIds, cancelRows, cancelTotal));
         out.put("cancelTotal", cancelTotal);
+        out.put("cancelReasonNote", "周期内已取消台次（schedule.flag=已取消）为分母，与 cancelRate 同口径；"
+                + "原因取质控记录入室后麻醉取消/麻醉开始后手术取消/取消手术的 text，"
+                + "无 text 记为码名（原因未填写），无质控记录记为原因未记录；"
+                + "取消原因实际落点待院方确认");
 
         Map<String, Object> byDate = new LinkedHashMap<>();
         for (Map<String, Object> row : progress.dailyVolume(days)) {
@@ -454,12 +463,77 @@ public class StaffService {
         meta.put("period", "近" + days + "天（含今日）；旧总量字段为全量累计，dailyVolume 按 createTime");
         meta.put("definition", "周期以计划手术时间 schedule.planTime 落入周期为准，无计划时间以 createTime 兜底；"
                 + "比率为百分比，分母为 0 时 rate=null；核查/随访/访视为应用自有库口径，"
-                + "取消原因分布为质控记录全量口径（无周期字段）；"
+                + "cancelTotal 与取消原因分布为周期内 schedule.flag=已取消 口径（与 cancelRate 一致，"
+                + "原因取质控取消相关码 text，落点待院方确认）；"
                 + "roomUtilization 为同间相邻计划时间差（计划口径、非实际占用），"
                 + "trend 为每日急诊占比/麻醉文书完成率，分母 0 时为 null");
         meta.put("source", "ORDB 手术麻醉系统（只读聚合）+ 应用自有库 surgery_mobile");
         meta.put("generatedAt", Instant.now().toString());
         out.put("meta", meta);
+        return out;
+    }
+
+    /**
+     * 单台已取消手术的原因归类（纯函数）。
+     * 按 {@link #CANCEL_ZK_CODES} 优先级取首个命中的质控记录：
+     * text 非空用 text；无 text 用「码名（原因未填写）」；无任何记录归「原因未记录」。
+     */
+    static String classifyCancelReason(List<Document> rowsForOp) {
+        if (rowsForOp != null) {
+            for (String code : CANCEL_ZK_CODES) {
+                for (Document row : rowsForOp) {
+                    if (row != null && code.equals(row.getString("zkItemcode"))) {
+                        String text = row.getString("text");
+                        return text == null || text.isBlank()
+                                ? code + "（原因未填写）" : text.trim();
+                    }
+                }
+            }
+        }
+        return "原因未记录";
+    }
+
+    /**
+     * 取消原因分布（纯函数）：每台已取消手术归一类，count 合计 = cancelTotal，
+     * rate 为占已取消总数的百分比，分母为 0 时返回空列表（不画假率）。
+     * cancelledIds 少于 cancelTotal（无 operId 无法关联）时差额归「原因未记录」。
+     */
+    static List<Map<String, Object>> cancelReasonDistribution(
+            List<String> cancelledIds, List<Document> zkRows, long cancelTotal) {
+        if (cancelTotal <= 0) return List.of();
+        Map<String, List<Document>> byOperId = new HashMap<>();
+        if (zkRows != null) {
+            for (Document row : zkRows) {
+                if (row == null) continue;
+                Object operId = row.get("operId");
+                if (operId != null) {
+                    byOperId.computeIfAbsent(String.valueOf(operId),
+                            k -> new ArrayList<>()).add(row);
+                }
+            }
+        }
+        Map<String, Long> counts = new HashMap<>();
+        long classified = 0;
+        if (cancelledIds != null) {
+            for (String operId : new HashSet<>(cancelledIds)) {
+                counts.merge(classifyCancelReason(byOperId.get(operId)), 1L, Long::sum);
+                classified++;
+            }
+        }
+        if (classified < cancelTotal) {
+            counts.merge("原因未记录", cancelTotal - classified, Long::sum);
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        counts.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue(Comparator.reverseOrder())
+                        .thenComparing(Map.Entry.comparingByKey()))
+                .forEach(e -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("reason", e.getKey());
+                    m.put("count", e.getValue());
+                    m.put("rate", rate(e.getValue(), cancelTotal));
+                    out.add(m);
+                });
         return out;
     }
 
@@ -677,7 +751,7 @@ public class StaffService {
         return hit.size();
     }
 
-    private double rate(long numerator, long denominator) {
+    private static double rate(long numerator, long denominator) {
         if (denominator <= 0) return 0;
         return Math.round(numerator * 10000.0 / denominator) / 100.0;
     }

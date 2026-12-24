@@ -97,5 +97,63 @@ class StaffServiceStatsTest {
         Map<String, Object> meta = (Map<String, Object>) out.get("meta");
         assertEquals(14, meta.get("days"));
         assertEquals("Asia/Shanghai", meta.get("timezone"));
+        // 无周期手术时取消口径为 0、分布为空，不画假率
+        assertEquals(0L, out.get("cancelTotal"));
+        assertEquals(List.of(), out.get("cancelReasons"));
+        assertNotNull(out.get("cancelReasonNote"));
+    }
+
+    private Document zk(String operId, String code, String text) {
+        return new Document("operId", operId)
+                .append("zkItemcode", code).append("text", text);
+    }
+
+    @Test
+    void classifyCancelReasonPrefersTextByCodePriority() {
+        // 入室后麻醉取消优先级高于取消手术；text 非空用 text
+        assertEquals("患者病情变化", StaffService.classifyCancelReason(List.of(
+                zk("op1", "取消手术", "旧码原因"),
+                zk("op1", "入室后麻醉取消", " 患者病情变化 "))));
+        assertEquals("麻醉开始后手术取消（原因未填写）",
+                StaffService.classifyCancelReason(List.of(
+                        zk("op1", "麻醉开始后手术取消", "  "))));
+        assertEquals("入室后麻醉取消（原因未填写）",
+                StaffService.classifyCancelReason(List.of(
+                        zk("op1", "入室后麻醉取消", null))));
+    }
+
+    @Test
+    void classifyCancelReasonWithoutRecordIsUnrecorded() {
+        assertEquals("原因未记录", StaffService.classifyCancelReason(List.of()));
+        assertEquals("原因未记录", StaffService.classifyCancelReason(null));
+        assertEquals("原因未记录", StaffService.classifyCancelReason(
+                List.of(zk("op1", "其他质控项", "无关"))));
+    }
+
+    @Test
+    void cancelReasonDistributionSumsToCancelTotal() {
+        List<Map<String, Object>> rows = StaffService.cancelReasonDistribution(
+                List.of("op1", "op2", "op3", "op3"),
+                List.of(zk("op1", "入室后麻醉取消", ""),
+                        zk("op2", "麻醉开始后手术取消", "术中发现禁忌")),
+                4);
+        long sum = rows.stream()
+                .mapToLong(r -> ((Number) r.get("count")).longValue()).sum();
+        assertEquals(4L, sum, "分布合计必须等于已取消总数（含无 operId 差额）");
+        Map<String, Map<String, Object>> byReason = new java.util.HashMap<>();
+        rows.forEach(r -> byReason.put(String.valueOf(r.get("reason")), r));
+        assertEquals(1L, byReason.get("入室后麻醉取消（原因未填写）").get("count"));
+        assertEquals(25.0,
+                (Double) byReason.get("术中发现禁忌").get("rate"), 0.001);
+        // op3 无质控记录 1 台 + 无 operId 差额 1 台
+        assertEquals(2L, byReason.get("原因未记录").get("count"));
+        assertEquals(50.0, (Double) byReason.get("原因未记录").get("rate"), 0.001);
+        assertEquals("原因未记录", rows.get(0).get("reason"), "按 count 降序");
+    }
+
+    @Test
+    void cancelReasonDistributionZeroTotalIsEmpty() {
+        assertEquals(List.of(),
+                StaffService.cancelReasonDistribution(List.of(), List.of(), 0));
     }
 }

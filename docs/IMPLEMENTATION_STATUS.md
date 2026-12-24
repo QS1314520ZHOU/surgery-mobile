@@ -45,7 +45,7 @@
 
 | 需求 | 接口 | 说明 |
 |---|---|---|
-| S09 质控深化 | `GET /api/staff/stats?days=7\|14\|30`（默认 14，兼容旧无参） | 保留旧全量字段；新增 `metrics[{key,label,numerator,denominator,rate,definition}]`：手术量、急诊占比、取消率、麻醉文书完成率、术前核查完成率（自有库 `preop_checks` 已确认项按台次+项去重 / 周期手术量×6）、随访回收率、术后访视完成率（后三者注明应用自有库口径）；比率为百分比，分母为 0 时 `rate=null` 不画假率；`deptVolume` 科室 Top8；`cancelReasons` 增加 `rate`（占取消总数，质控记录全量口径）；`meta` 增加 `days/from/to/timezone/definition`，周期以计划手术时间优先、无计划时间以创建时间兜底，如实注明 |
+| S09 质控深化 | `GET /api/staff/stats?days=7\|14\|30`（默认 14，兼容旧无参） | 保留旧全量字段；新增 `metrics[{key,label,numerator,denominator,rate,definition}]`：手术量、急诊占比、取消率、麻醉文书完成率、术前核查完成率（自有库 `preop_checks` 已确认项按台次+项去重 / 周期手术量×6）、随访回收率、术后访视完成率（后三者注明应用自有库口径）；比率为百分比，分母为 0 时 `rate=null` 不画假率；`deptVolume` 科室 Top8；`cancelTotal`/`cancelReasons[{reason,count,rate}]` 与 `cancelRate` 同口径：周期内 `schedule.flag=已取消` 为分母，原因依次取质控记录入室后麻醉取消/麻醉开始后手术取消/取消手术的 `text`，无 text 记码名（原因未填写）、无记录记原因未记录，附 `cancelReasonNote`（真库联调后修复双口径，原因落点待院方确认）；`meta` 增加 `days/from/to/timezone/definition`，周期以计划手术时间优先、无计划时间以创建时间兜底，如实注明 |
 | P09 知识检索 | `GET /api/patient/knowledge/search?q=`、`GET /api/staff/knowledge/search?q=` | 分别需患者/医护鉴权；种子条目复用分阶段宣教（与 P04 同源）+ 双端功能指南，含 `id/title/body/stage/source/version/updatedAt/reviewed/keywords`，全部标注待院方审核；中文子串+二元组加权匹配，返回 `{list[{id,title,snippet,stage,source,version,updatedAt,reviewed,score}],total,q}`，无结果空列表 |
 | P09 助手检索 | `POST /api/app-help` | 先判医疗问题（诊断/用药/麻醉方案等强信号词）→ 明确引导联系医护、不给医疗结论；否则先检索知识条目，命中基于条目正文组织回答，`sources` 返回命中的 `{id,title,version,updatedAt,source}`，`mode=knowledge`；未命中保留原功能指南/可选本地模型逻辑；不接外部模型、不发送真实病历 |
 | S10 摘要草稿 | `POST /api/staff/patients/{operId}/summary-draft` | 医护鉴权、校验手术存在；结构化字段（患者/科室/诊断/手术/麻醉/阶段/计划时间/手术间/ASA/禁食/四类文书有无/核查进度/问卷自报）确定性模板拼装，缺失写「未记录」不推断；返回 `{operId,draft,sources[{label,value}],generatedAt,disclaimer}`，disclaimer 明示需医护审核、不构成医疗结论 |
@@ -56,7 +56,7 @@
 ### 第三阶段仍待院方确认
 
 - 知识库审核发布流程：当前为代码内种子（宣教+功能指南，`reviewed=false`）；正式上线需院方审核、版本发布与失效机制，条目维护责任人与更新渠道待定。
-- 质控口径：周期以计划时间优先/创建时间兜底、取消以 `schedule.flag=已取消` 判定、取消原因分布为质控记录全量口径（无周期字段）、核查/随访/访视完成率为应用自有库口径，均待院方质控部门确认后固化；科室维度是否需下钻、是否含取消台次待定。
+- 质控口径：周期以计划时间优先/创建时间兜底、取消以 `schedule.flag=已取消` 判定、取消原因分布已与取消率统一为周期内已取消口径（原因取质控取消相关码 text，实际落点待确认）、核查/随访/访视完成率为应用自有库口径，均待院方质控部门确认后固化；科室维度是否需下钻、是否含取消台次待定。
 - 摘要审核责任：草稿由谁审核、审核后是否写回院方系统/病历、保存期限与可见范围待院方确认；当前仅存自有库且状态恒为 `draft`，不自动生成医疗结论。
 - AI 边界不变：不接外部模型、不发送真实病历；本地模型（可选）仅做功能问答，正式知识检索扩围与摘要能力评估需院方批准。
 
