@@ -9,13 +9,15 @@
   <view wx:if="{{loading}}" class="state">加载中…</view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!list.length}}" class="state">暂无留言</view>
-  <view wx:else wx:for="{{list}}" wx:key="id" class="card">
-    <view class="row"><text class="tag {{item.reply ? 'mint' : 'amber'}}">{{item.statusLabel}}</text>
-      <text class="muted">{{item.timeText}}</text></view>
-    <view class="content">{{item.content}}</view>
-    <view wx:if="{{item.reply}}" class="reply">
-      <view class="muted">医护回复<text wx:if="{{item.repliedBy}}"> · {{item.repliedBy}}</text><text wx:if="{{item.repliedText}}"> · {{item.repliedText}}</text></view>
-      <view>{{item.reply}}</view>
+  <block wx:else>
+    <view wx:for="{{list}}" wx:key="id" class="card">
+      <view class="row"><text class="tag {{item.reply ? 'mint' : 'amber'}}">{{item.statusLabel}}</text>
+        <text class="muted">{{item.timeText}}</text></view>
+      <view class="content">{{item.content}}</view>
+      <view wx:if="{{item.reply}}" class="reply">
+        <view class="muted">医护回复<text wx:if="{{item.repliedBy}}"> · {{item.repliedBy}}</text><text wx:if="{{item.repliedText}}"> · {{item.repliedText}}</text></view>
+        <view>{{item.reply}}</view>
+      </view>
     </view>
-  </view>
+  </block>
 </view>

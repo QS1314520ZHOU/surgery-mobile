@@ -55,3 +55,10 @@ server/mongo_*.js
 server/flow_verify_report.txt
 server/flow_verify2_report.txt
 server/flow_verify*.txt
+
+# WeChat DevTools local / private
+automation/
+.automation/
+project.config.json
+project.private.config.json
+**/project.private.config.json

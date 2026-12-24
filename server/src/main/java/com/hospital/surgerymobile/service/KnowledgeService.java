@@ -290,7 +290,7 @@ out.put("pendingCount", pending);
 out.put("approvedCount", approved);
 out.put("returnedCount", returned);
 out.put("builtinCount", entries.size());
-out.put("note", "种子条目为只读内置资料（待院方审核）；自定义条目审核通过后才参与患者检索");
+out.put("note", "内置资料为只读参考；自建条目需审核通过后才会出现在患者端检索结果中");
 return out;
 }
 

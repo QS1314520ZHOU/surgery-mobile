@@ -34,7 +34,11 @@ Page({
         name: '姓名', sex: '性别', strAge: '年龄', visitID: '住院号', srcDeptName: '科室',
         shuQianZhenDuan: '术前诊断', operName: '手术名称', mazuiMethod: '麻醉方式',
         operRoom: '手术间', planTime: '计划时间', asa: 'ASA', BMI: 'BMI'
-      }).map(r => r.label === '计划时间' ? { label: r.label, value: fmt.fmtTime(r.value) } : r);
+      }).map(r => {
+        if (r.label === '计划时间') return { label: r.label, value: fmt.fmtTime(r.value) };
+        if (r.label === '性别') return { label: r.label, value: fmt.sexLabel(r.value) || r.value };
+        return r;
+      });
       const nodes = (((d || {}).timeline || {}).nodes || []).map(n =>
         Object.assign({}, n, { timeText: n.time ? fmt.fmtTime(n.time) : '' }));
       this.setData({ loading: false, detail: d || {}, basicRows, nodes,

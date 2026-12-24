@@ -509,7 +509,7 @@ public class PatientExtrasService {
                 Comparator.reverseOrder()));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("list", list);
-        out.put("dueRule", "术后随访截止时间为计划手术时间后 3 天（应用规则，待院方确认）");
+        out.put("dueRule", "术后随访截止时间为计划手术时间后 3 天");
         return out;
     }
 

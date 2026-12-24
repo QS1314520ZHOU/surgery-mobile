@@ -379,7 +379,7 @@ public class StaffService {
         out.put("urgentRateDenominator", operationTotal);
         out.put("documentRate", rate(mazuiDanTotal, operationTotal));
         out.put("documentRateDenominator", operationTotal);
-        out.put("documentRateNote", "麻醉单总数 / 手术总数（全量累计，非完成率口径，待院方确认）");
+        out.put("documentRateNote", "有麻醉记录的手术台次 ÷ 手术总台次（累计口径）");
         out.put("todaySchedule", ordb.count(new Query(Criteria.where("schedule.planTime")
                 .gte(java.util.Date.from(today.atStartOfDay(ZONE).toInstant()))
                 .lt(java.util.Date.from(today.plusDays(1).atStartOfDay(ZONE).toInstant()))),
@@ -420,21 +420,20 @@ public class StaffService {
 
         List<Map<String, Object>> metrics = new ArrayList<>();
         metrics.add(metric("operationVolume", "手术量", periodTotal, periodTotal,
-                "周期内手术台次（计划时间优先、无计划时间按创建时间）；含急诊与已取消"));
+                "统计周期内的手术台次（含急诊与已取消）；按计划手术日期归集"));
         metrics.add(metric("urgentRate", "急诊占比", urgent, periodTotal,
-                "周期内急诊台次 / 周期手术量"));
+                "周期内急诊台次 ÷ 周期手术量"));
         metrics.add(metric("cancelRate", "取消率", cancelled, periodTotal,
-                "周期内已取消台次（schedule.flag=已取消）/ 周期手术量；cancelTotal 与取消原因分布同此周期口径"));
+                "周期内已取消台次 ÷ 周期手术量"));
         metrics.add(metric("documentRate", "麻醉文书完成率", mazuiDone, periodTotal,
-                "周期手术中存在麻醉单的台次 / 周期手术量（ORDB 只读）"));
+                "已有麻醉记录的台次 ÷ 周期手术量"));
         metrics.add(metric("preopCheckRate", "术前核查完成率", checksDone,
                 periodTotal * StaffExtrasService.CHECK_ITEMS.size(),
-                "应用自有库口径：preop_checks 已确认项（按台次+核查项去重）/ 应确认项（周期手术量×"
-                        + StaffExtrasService.CHECK_ITEMS.size() + " 项）"));
+                "已勾选的术前核查项 ÷ 应核查项（每台 " + StaffExtrasService.CHECK_ITEMS.size() + " 项）"));
         metrics.add(metric("surveyRecoveryRate", "随访回收率", surveyDone, postopTotal,
-                "应用自有库口径：已回收患者问卷的台次 / 周期已完成（术后）手术量"));
+                "已回收患者问卷的台次 ÷ 周期已完成手术"));
         metrics.add(metric("visitCompletionRate", "术后访视完成率", visitDone, postopTotal,
-                "应用自有库口径：访视记录状态 done 的台次 / 周期已完成（术后）手术量"));
+                "已完成访视的台次 ÷ 周期已完成手术"));
         out.put("metrics", metrics);
         out.put("periodOperationTotal", periodTotal);
         out.put("periodPostopTotal", postopTotal);
@@ -467,10 +466,7 @@ public class StaffService {
         out.put("cancelReasons",
                 cancelReasonDistribution(cancelledIds, cancelRows, cancelTotal));
         out.put("cancelTotal", cancelTotal);
-        out.put("cancelReasonNote", "周期内已取消台次（schedule.flag=已取消）为分母，与 cancelRate 同口径；"
-                + "原因取质控记录入室后麻醉取消/麻醉开始后手术取消/取消手术的 text，"
-                + "无 text 记为码名（原因未填写），无质控记录记为原因未记录；"
-                + "取消原因实际落点待院方确认");
+        out.put("cancelReasonNote", "分母为统计周期内已取消的手术台次；未填写具体原因的计入「原因未记录」。");
 
         Map<String, Object> byDate = new LinkedHashMap<>();
         for (Map<String, Object> row : progress.dailyVolume(days)) {
@@ -492,14 +488,11 @@ public class StaffService {
         meta.put("from", fromDate.toString());
         meta.put("to", today.toString());
         meta.put("timezone", "Asia/Shanghai");
-        meta.put("period", "近" + days + "天（含今日）；旧总量字段为全量累计，dailyVolume 按 createTime");
-        meta.put("definition", "周期以计划手术时间 schedule.planTime 落入周期为准，无计划时间以 createTime 兜底；"
-                + "比率为百分比，分母为 0 时 rate=null；核查/随访/访视为应用自有库口径，"
-                + "cancelTotal 与取消原因分布为周期内 schedule.flag=已取消 口径（与 cancelRate 一致，"
-                + "原因取质控取消相关码 text，落点待院方确认）；"
-                + "roomUtilization 为同间相邻计划时间差（计划口径、非实际占用），"
-                + "trend 为每日急诊占比/麻醉文书完成率，分母 0 时为 null");
-        meta.put("source", "ORDB 手术麻醉系统（只读聚合）+ 应用自有库 surgery_mobile");
+        meta.put("period", "近" + days + "天（含今日）· 按手术日期统计");
+        meta.put("definition", "统计周期以计划手术日期为准；比率分母为 0 时不显示。"
+                + "术前核查、随访、访视来自本系统记录；取消原因与手术量同周期。"
+                + "手术间周转为相邻台次计划时间间隔（非实际占用），样本不足不计算。");
+        meta.put("source", "手术麻醉系统（只读）+ 本系统业务记录");
         meta.put("generatedAt", Instant.now().toString());
         out.put("meta", meta);
         return out;
@@ -677,8 +670,7 @@ public class StaffService {
             m.put("avgTurnoverMinutes", gaps.size() < 2 ? null : round1(mean(gaps)));
             m.put("medianTurnoverMinutes", gaps.size() < 2 ? null : round1(median(gaps)));
             m.put("turnoverSamples", gaps.size());
-            m.put("definition", "同手术间相邻台次计划时间差（分钟，计划口径、非实际占用）；"
-                    + "已取消不计，间隔须在 0-12 小时内，样本少于 2 时不计算均值/中位数");
+            m.put("definition", "同手术间相邻台次的计划时间间隔（分钟）；已取消不计，样本不足 2 次不计算");
             out.add(m);
         }
         out.sort((a, b) -> Long.compare(

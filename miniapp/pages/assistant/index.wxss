@@ -8,7 +8,33 @@
 .sources { margin-top: 18rpx; border-top: 2rpx solid var(--line); padding-top: 14rpx; }
 .src-title { font-size: 26rpx; color: var(--muted); margin-bottom: 8rpx; }
 .src { font-size: 27rpx; margin-bottom: 8rpx; }
-.quick { margin: 24rpx 0; }
+
+/* 快捷问题：换行排列，单项不折行 */
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  margin: 24rpx 0;
+}
+.quick .chip {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 14rpx 24rpx;
+  border: 2rpx solid var(--line);
+  border-radius: 999rpx;
+  background: #fff;
+  font-size: 26rpx;
+  line-height: 1.4;
+  color: var(--ink, #1f2937);
+}
+.quick .chip:active {
+  background: #eef4fb;
+  border-color: var(--blue);
+}
+
 .askbar { display: flex; gap: 16rpx; align-items: center; }
 .ask-input { flex: 1; }
 .ask-btn { min-height: 88rpx; line-height: 88rpx; }

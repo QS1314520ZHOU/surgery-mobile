@@ -2,9 +2,15 @@
 function pad(n) { return n < 10 ? '0' + n : '' + n; }
 function parse(v) {
   if (v == null || v === '') return null;
+  if (v instanceof Date) return isNaN(v.getTime()) ? null : v;
   if (typeof v === 'number') { const d = new Date(v); return isNaN(d.getTime()) ? null : d; }
-  const d = new Date(String(v).replace(' ', 'T'));
-  return isNaN(d.getTime()) ? null : d;
+  const s = String(v);
+  // ISO / 空格分隔
+  const d = new Date(s.includes('T') ? s : s.replace(' ', 'T'));
+  if (!isNaN(d.getTime())) return d;
+  // 兜底：原样再试
+  const d2 = new Date(s);
+  return isNaN(d2.getTime()) ? null : d2;
 }
 function fmtTime(v) {
   const d = parse(v);
@@ -32,6 +38,12 @@ function fmtRate(rate) {
 function stageLabel(stage) {
   return { preop: '术前', day: '手术当天', postop: '术后', all: '全部' }[stage] || stage || '';
 }
+// 数据库 sex 为 male/female，界面统一显示 男/女
+function sexLabel(sex) {
+  if (sex === 'male' || sex === '男' || sex === 'm') return '男';
+  if (sex === 'female' || sex === '女' || sex === 'f') return '女';
+  return sex ? String(sex) : '';
+}
 function taskStatusLabel(status) {
   return { pending: '待处理', processing: '处理中', processed: '已处理', done: '已处理' }[status] || status || '待处理';
 }
@@ -43,5 +55,5 @@ function qualityStatusLabel(status) {
 }
 module.exports = {
   parse, fmtTime, fmtClock, fmtDate, todayStr, orDash, fmtRate,
-  stageLabel, taskStatusLabel, reviewStatusLabel, qualityStatusLabel
+  stageLabel, sexLabel, taskStatusLabel, reviewStatusLabel, qualityStatusLabel
 };
