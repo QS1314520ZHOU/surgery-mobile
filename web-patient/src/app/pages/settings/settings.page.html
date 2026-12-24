@@ -1,0 +1,42 @@
+<div class="page">
+  <div class="page-header">
+    <h1>我的</h1>
+    <div class="sub">绑定信息与账号</div>
+  </div>
+  <div class="content">
+    @if (profile; as p) {
+      <div class="section-title">绑定档案</div>
+      <div class="panel">
+        <div class="row"><span class="k">姓名</span><span class="v">{{ p.name || '—' }}</span></div>
+        <div class="row"><span class="k">住院号</span><span class="v num">{{ p.visitID || '—' }}</span></div>
+        <div class="row"><span class="k">患者ID</span><span class="v num">{{ p.patientID || '—' }}</span></div>
+        <div class="row"><span class="k">关联手术</span><span class="v num">{{ p.surgeryCount || 0 }} 台</span></div>
+        <div class="row"><span class="k">绑定时间</span><span class="v num">{{ p.boundAt || '—' }}</span></div>
+      </div>
+    }
+
+    <div class="section-title">服务</div>
+    <div class="menu">
+      <a routerLink="/survey">术后随访问卷</a>
+      <a routerLink="/education">术前宣教</a>
+      <a routerLink="/messages">消息中心</a>
+    </div>
+
+    <div class="section-title">账号</div>
+    <div class="menu">
+      <button type="button" class="danger" (click)="unbind()">解绑当前住院号</button>
+    </div>
+    @if (msg) {
+      <p class="error" style="padding: 0 16px">{{ msg }}</p>
+    }
+
+    <p class="foot-note">手术麻醉移动端 · 演示环境<br />数据来自院内手术麻醉系统（只读）</p>
+
+    <nav class="bottom-nav">
+      <a routerLink="/">手术</a>
+      <a routerLink="/education">宣教</a>
+      <a routerLink="/messages">消息</a>
+      <a routerLink="/settings" class="active">我的</a>
+    </nav>
+  </div>
+</div>

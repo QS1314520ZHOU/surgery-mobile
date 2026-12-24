@@ -1,0 +1,39 @@
+<div class="page">
+  <div class="page-header">
+    <h1>手术麻醉</h1>
+    <div class="sub">绑定住院信息 · 查看进度与宣教</div>
+  </div>
+  <div class="content">
+    <div class="form-panel">
+      <div class="field">
+        <label>住院号</label>
+        <input [(ngModel)]="visitID" placeholder="请输入住院号" inputmode="numeric" />
+      </div>
+      <div class="field">
+        <label>姓名</label>
+        <input [(ngModel)]="name" placeholder="患者姓名" />
+      </div>
+      <div class="field">
+        <label>身份证后四位（选填）</label>
+        <input [(ngModel)]="idCardLast4" placeholder="如 774X" maxlength="4" />
+      </div>
+      <div class="field">
+        <label>短信验证码</label>
+        <div class="sms-row">
+          <input [(ngModel)]="smsCode" placeholder="6 位数字" inputmode="numeric" />
+          <button class="sms-btn" type="button" (click)="sendSms()">获取验证码</button>
+        </div>
+      </div>
+      @if (demoCode) {
+        <p class="demo-tip num">演示验证码 {{ demoCode }}（已自动填入）</p>
+      }
+      @if (error) {
+        <p class="error">{{ error }}</p>
+      }
+      <button class="btn" type="button" [disabled]="loading" (click)="submit()">
+        {{ loading ? '绑定中' : '绑定并进入' }}
+      </button>
+      <p class="foot-note">演示数据来自院内手术麻醉系统<br />请勿绑定非本人信息</p>
+    </div>
+  </div>
+</div>

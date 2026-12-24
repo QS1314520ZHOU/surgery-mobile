@@ -1,0 +1,36 @@
+<div class="page">
+  <div class="page-header">
+    <h1>消息中心</h1>
+    <div class="sub">待办与提醒</div>
+  </div>
+  <div class="content">
+    @if (error) {
+      <p class="error" style="padding: 12px 14px">{{ error }}</p>
+    }
+    @if (loading) {
+      <p class="muted" style="padding: 12px 14px">加载中…</p>
+    }
+
+    @for (n of list; track n.id) {
+      <div class="note" [class.high]="n.level === 'high'" [class.mid]="n.level === 'mid'">
+        <div class="note-top">
+          <span class="lb">{{ n.title }}</span>
+          <span class="tm num">{{ n.time | date: 'MM-dd HH:mm' }}</span>
+        </div>
+        <div class="body">{{ n.body }}</div>
+      </div>
+    } @empty {
+      @if (!loading) {
+        <div class="empty">暂无消息</div>
+      }
+    }
+
+    <nav class="bottom-nav">
+      <a routerLink="/">排班</a>
+      <a routerLink="/patients">患者</a>
+      <a routerLink="/emergency">急诊</a>
+      <a routerLink="/my-cases">我的</a>
+      <a routerLink="/notifications" class="active">消息</a>
+    </nav>
+  </div>
+</div>

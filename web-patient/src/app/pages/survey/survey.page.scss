@@ -1,0 +1,87 @@
+.sel {
+  width: 100%;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  font-size: 14px;
+  background: #fbfcfb;
+}
+
+.pain-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pain {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  background: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--ink-2);
+}
+
+.pain.on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.seg {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.seg button {
+  border: 1.5px solid var(--line-strong);
+  background: #fff;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--ink-2);
+}
+
+.seg button.on {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-deep);
+  font-weight: 700;
+}
+
+textarea {
+  width: 100%;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.ok-tip {
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+.hist {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.hist:last-child {
+  border-bottom: none;
+}
+
+.hist-top {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}

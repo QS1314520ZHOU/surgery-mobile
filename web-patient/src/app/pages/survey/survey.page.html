@@ -1,0 +1,92 @@
+<div class="page">
+  <div class="page-header">
+    <h1>术后随访</h1>
+    <div class="sub">疼痛与恢复情况反馈</div>
+  </div>
+  <div class="content">
+    <div class="section-title">填写问卷</div>
+    <div class="form-panel">
+      <div class="field">
+        <label>关联手术</label>
+        <select [(ngModel)]="operId" class="sel">
+          @for (s of surgeries; track s.operId) {
+            <option [value]="s.operId">{{ s.operName || '手术' }}（{{ s.planTime || '' }}）</option>
+          }
+        </select>
+      </div>
+
+      <div class="field">
+        <label>疼痛程度（0 不痛 – 10 剧痛）</label>
+        <div class="pain-row">
+          @for (i of [0,1,2,3,4,5,6,7,8,9,10]; track i) {
+            <button type="button" class="pain" [class.on]="painScore === i" (click)="painScore = i">{{ i }}</button>
+          }
+        </div>
+      </div>
+
+      <div class="field">
+        <label>恶心呕吐</label>
+        <div class="seg">
+          @for (o of ['无','轻微','明显']; track o) {
+            <button type="button" [class.on]="nausea === o" (click)="nausea = o">{{ o }}</button>
+          }
+        </div>
+      </div>
+
+      <div class="field">
+        <label>下床活动</label>
+        <div class="seg">
+          @for (o of ['可自主活动','需搀扶','卧床为主']; track o) {
+            <button type="button" [class.on]="mobility === o" (click)="mobility = o">{{ o }}</button>
+          }
+        </div>
+      </div>
+
+      <div class="field">
+        <label>睡眠</label>
+        <div class="seg">
+          @for (o of ['好','尚可','差']; track o) {
+            <button type="button" [class.on]="sleep === o" (click)="sleep = o">{{ o }}</button>
+          }
+        </div>
+      </div>
+
+      <div class="field">
+        <label>补充说明（选填）</label>
+        <textarea [(ngModel)]="comment" rows="3" placeholder="如伤口疼痛、恶心、睡眠等"></textarea>
+      </div>
+
+      @if (error) {
+        <p class="error">{{ error }}</p>
+      }
+      @if (submitted) {
+        <p class="ok-tip">已提交，感谢反馈</p>
+      }
+      <button class="btn" type="button" (click)="submit()">提交反馈</button>
+    </div>
+
+    @if (history.length) {
+      <div class="section-title">历史反馈</div>
+      <div class="panel">
+        @for (h of history; track h.id) {
+          <div class="hist">
+            <div class="hist-top">
+              <strong class="num">疼痛 {{ h.painScore ?? '—' }}</strong>
+              <span class="muted num">{{ h.submittedAt | date: 'MM-dd HH:mm' }}</span>
+            </div>
+            @if (h.comment) {
+              <div class="muted">{{ h.comment }}</div>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <nav class="bottom-nav">
+      <a routerLink="/">手术</a>
+      <a routerLink="/education">宣教</a>
+      <a routerLink="/messages">消息</a>
+      <a routerLink="/settings" class="active">我的</a>
+    </nav>
+  </div>
+</div>

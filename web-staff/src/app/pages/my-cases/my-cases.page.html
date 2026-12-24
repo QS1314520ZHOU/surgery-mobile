@@ -1,0 +1,53 @@
+<div class="page">
+  <div class="page-header">
+    <h1>我的台次</h1>
+    <div class="sub">{{ staffName || '—' }} · 近 3 天 {{ total }} 台</div>
+  </div>
+  <div class="content">
+    @if (error) {
+      <p class="error" style="padding: 12px 14px">{{ error }}</p>
+    }
+    @if (loading) {
+      <p class="muted" style="padding: 12px 14px">加载中…</p>
+    }
+
+    @for (s of list; track s.operId) {
+      <a class="board-row" [routerLink]="['/patients', s.operId]">
+        <div class="board-room">
+          <span class="rno num">{{ s.operRoom || '—' }}</span>
+          <span class="rlab">手术间</span>
+        </div>
+        <div class="board-main">
+          <div class="board-top">
+            <span class="board-time num">{{ s.planTime | date: 'MM-dd HH:mm' }}</span>
+          </div>
+          <div class="board-name">
+            {{ s.name }}
+            <span class="who num">{{ s.sex === 'female' ? '女' : '男' }} {{ s.strAge || '' }}</span>
+            @if (s.urgent) {
+              <span class="badge urgent">急诊</span>
+            }
+          </div>
+          <div class="board-op">{{ s.operName }}</div>
+          <div class="board-meta">
+            <span class="status">{{ s.phaseLabel || '—' }}</span>
+            <span class="sep">|</span>
+            {{ s.srcDeptName || '' }}
+          </div>
+        </div>
+      </a>
+    } @empty {
+      @if (!loading) {
+        <div class="empty">近 3 天暂无与您关联的台次</div>
+      }
+    }
+
+    <nav class="bottom-nav">
+      <a routerLink="/">排班</a>
+      <a routerLink="/patients">患者</a>
+      <a routerLink="/emergency">急诊</a>
+      <a routerLink="/my-cases" class="active">我的</a>
+      <a routerLink="/notifications">消息</a>
+    </nav>
+  </div>
+</div>

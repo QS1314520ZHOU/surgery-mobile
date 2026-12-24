@@ -1,0 +1,25 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: surgery-mobile-server
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.mongo.MongoAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.mongo.MongoDataAutoConfiguration
+
+surgery:
+  mongo:
+    uri: mongodb://127.0.0.1:27017
+    ordb: ORDB
+    datacenter: DataCenter
+    app: surgery_mobile
+  # 本地演示：医护端固定演示密码；生产替换为院内统一认证
+  staff-demo-password: demo1234
+  # 本地演示：短信验证码固定返回（无短信通道）
+  mock-sms-code: "123456"
+
+logging:
+  level:
+    com.hospital.surgerymobile: INFO

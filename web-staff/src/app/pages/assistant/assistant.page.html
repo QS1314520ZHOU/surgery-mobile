@@ -1,0 +1,23 @@
+<div class="page">
+  <header class="page-header"><h1>应用助手</h1><div class="sub"><a routerLink="/" class="back">← 返回首页</a></div></header>
+  <div class="content assistant-content">
+    <div class="intro"><span>✧</span><div><strong>需要什么帮助？</strong><p>查询小程序功能和操作方法。</p></div></div>
+    <p class="notice">请勿输入姓名、住院号或病历信息。医疗问题请咨询医护人员。</p>
+    <div class="suggestions">
+      @for (s of suggestions; track s) { <button type="button" (click)="ask(s)" [disabled]="busy">{{ s }}</button> }
+    </div>
+    <div class="messages" aria-live="polite">
+      @for (m of messages; track $index) {
+        <div class="bubble" [class.user]="m.role === 'user'">
+          @if (m.role === 'assistant') { <small>{{ m.mode === 'ai' ? 'AI 助手' : m.mode === 'guide' ? '功能指南' : '提示' }}</small> }
+          {{ m.text }}
+        </div>
+      }
+      @if (busy) { <p class="muted">正在查询…</p> }
+    </div>
+    <form (ngSubmit)="ask(question)">
+      <input name="question" [(ngModel)]="question" maxlength="300" placeholder="输入功能问题" aria-label="功能问题" />
+      <button class="send" type="submit" [disabled]="busy || !question.trim()">发送</button>
+    </form>
+  </div>
+</div>

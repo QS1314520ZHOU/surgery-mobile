@@ -1,0 +1,58 @@
+<div class="page">
+  <div class="page-header">
+    <h1>术前访视摘要</h1>
+    <div class="sub"><a [routerLink]="['/progress', operId]" class="back">← 返回进度</a></div>
+  </div>
+  <div class="content">
+    @if (loading) {
+      <p class="muted" style="padding: 16px">加载中…</p>
+    }
+    @if (error) {
+      <p class="error" style="padding: 16px">{{ error }}</p>
+    }
+    @if (data; as d) {
+      <div class="section-title">手术信息</div>
+      <div class="panel">
+        <div class="kv">
+          <div><span class="k">手术</span><span class="v">{{ d.operName || '—' }}</span></div>
+          <div><span class="k">诊断</span><span class="v">{{ d.diagnosis || '—' }}</span></div>
+          <div><span class="k">麻醉方式</span><span class="v">{{ d.mazuiMethodHis || '—' }}</span></div>
+          <div><span class="k">手术级别</span><span class="v">{{ d.operLevel || '—' }}</span></div>
+        </div>
+      </div>
+
+      <div class="section-title">麻醉评估要点</div>
+      <div class="panel">
+        @for (row of d.anesSummary; track row.label) {
+          <div class="row">
+            <span class="k">{{ row.label }}</span>
+            <span class="v">{{ row.value || '—' }}</span>
+          </div>
+        } @empty {
+          <p class="muted">暂无评估摘要</p>
+        }
+      </div>
+
+      <div class="section-title">术前检验摘要</div>
+      <div class="panel">
+        @for (row of d.labs; track row.label) {
+          <div class="row">
+            <span class="k">{{ row.label }}</span>
+            <span class="v num">{{ row.value }}</span>
+          </div>
+        } @empty {
+          <p class="muted">暂无结构化检验数据</p>
+        }
+      </div>
+
+      <p class="foot-note">{{ d.note }}</p>
+    }
+
+    <nav class="bottom-nav">
+      <a routerLink="/" class="active">手术</a>
+      <a routerLink="/education">宣教</a>
+      <a routerLink="/messages">消息</a>
+      <a routerLink="/settings">我的</a>
+    </nav>
+  </div>
+</div>

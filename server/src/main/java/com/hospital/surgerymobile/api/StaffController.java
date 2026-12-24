@@ -1,0 +1,188 @@
+package com.hospital.surgerymobile.api;
+
+import com.hospital.surgerymobile.model.ApiResponse;
+import com.hospital.surgerymobile.model.LoginRequest;
+import com.hospital.surgerymobile.service.StaffExtrasService;
+import com.hospital.surgerymobile.service.StaffService;
+import com.hospital.surgerymobile.service.StaffWorkbenchService;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/staff")
+public class StaffController {
+
+    private final StaffService service;
+    private final StaffWorkbenchService workbench;
+    private final StaffExtrasService extras;
+
+    public StaffController(StaffService service, StaffWorkbenchService workbench,
+                           StaffExtrasService extras) {
+        this.service = service;
+        this.workbench = workbench;
+        this.extras = extras;
+    }
+
+    @PostMapping("/login")
+    public ApiResponse<Map<String, Object>> login(@RequestBody LoginRequest req) {
+        try {
+            return ApiResponse.ok(service.login(req));
+        } catch (IllegalArgumentException | SecurityException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @GetMapping("/today")
+    public ApiResponse<Map<String, Object>> today(
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(workbench.today(firstNonBlank(token, queryToken)));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (Exception e) {
+            return ApiResponse.error(400, String.valueOf(e.getMessage()));
+        }
+    }
+
+    @GetMapping("/emergency")
+    public ApiResponse<Map<String, Object>> emergency(
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(extras.emergencyBoard(firstNonBlank(token, queryToken)));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        }
+    }
+
+    @GetMapping("/my-cases")
+    public ApiResponse<Map<String, Object>> myCases(
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(extras.myCases(firstNonBlank(token, queryToken)));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        }
+    }
+
+    @GetMapping("/notifications")
+    public ApiResponse<Map<String, Object>> notifications(
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(extras.notifications(firstNonBlank(token, queryToken)));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        }
+    }
+
+    @GetMapping("/patients/{operId}/checks")
+    public ApiResponse<Map<String, Object>> listChecks(
+            @PathVariable("operId") String operId,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(extras.listChecks(firstNonBlank(token, queryToken), operId));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        }
+    }
+
+    @PostMapping("/patients/{operId}/checks")
+    public ApiResponse<Map<String, Object>> saveCheck(
+            @PathVariable("operId") String operId,
+            @RequestBody Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            body.put("operId", operId);
+            return ApiResponse.ok(extras.saveCheck(firstNonBlank(token, queryToken), body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (Exception e) {
+            return ApiResponse.error(400, String.valueOf(e.getMessage()));
+        }
+    }
+
+    @GetMapping("/schedule")
+    public ApiResponse<Map<String, Object>> schedule(
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken,
+            @RequestParam(value = "date", required = false) String date) {
+        try {
+            return ApiResponse.ok(service.schedule(firstNonBlank(token, queryToken), date));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (Exception e) {
+            return ApiResponse.error(400, String.valueOf(e.getMessage()));
+        }
+    }
+
+    @GetMapping("/patients")
+    public ApiResponse<Map<String, Object>> patients(
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken,
+            @RequestParam(value = "q", required = false) String q) {
+        try {
+            return ApiResponse.ok(service.patients(firstNonBlank(token, queryToken), q));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        }
+    }
+
+    @GetMapping("/patients/{operId}")
+    public ApiResponse<Map<String, Object>> patientDetail(
+            @PathVariable("operId") String operId,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(service.patientDetail(firstNonBlank(token, queryToken), operId));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @GetMapping("/patients/{operId}/documents/{type}")
+    public ApiResponse<Map<String, Object>> document(
+            @PathVariable("operId") String operId,
+            @PathVariable("type") String type,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(workbench.structuredDocument(
+                    firstNonBlank(token, queryToken), operId, type));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @GetMapping("/stats")
+    public ApiResponse<Map<String, Object>> stats(
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(service.stats(firstNonBlank(token, queryToken)));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        }
+    }
+
+    private String firstNonBlank(String a, String b) {
+        if (a != null && !a.isBlank()) return a;
+        return b;
+    }
+}

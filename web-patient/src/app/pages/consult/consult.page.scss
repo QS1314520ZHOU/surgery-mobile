@@ -1,0 +1,25 @@
+.kv > div,
+.row {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: 8px;
+  font-size: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.kv > div:last-child,
+.row:last-child {
+  border-bottom: none;
+}
+
+.k {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.v {
+  word-break: break-all;
+  line-height: 1.55;
+}

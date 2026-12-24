@@ -1,0 +1,16 @@
+.assistant-content { padding: 16px 14px 28px; }
+.intro { display: flex; align-items: center; gap: 12px; background: var(--primary-soft); border-radius: 18px; padding: 18px; color: var(--primary-deep); }
+.intro span { background: var(--primary); color: white; border-radius: 14px; padding: 5px 12px; font-size: 28px; }
+.intro strong { font-size: 19px; }
+.intro p, .notice { font-size: 13px; color: var(--ink-2); }
+.notice { margin: 14px 2px; }
+.suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+.suggestions button { border: 1px solid var(--line-strong); background: white; color: var(--primary-deep); border-radius: 20px; padding: 8px 12px; cursor: pointer; }
+.messages { display: grid; gap: 10px; margin: 18px 0; }
+.bubble { padding: 13px; background: white; border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble.user { background: var(--primary-soft); margin-left: 24px; }
+.bubble small { display: block; color: var(--primary); margin-bottom: 5px; }
+form { display: flex; gap: 8px; }
+input { min-width: 0; flex: 1; padding: 12px; border: 1px solid var(--line-strong); border-radius: 12px; font-size: 16px; }
+.send { background: var(--primary); color: white; border: 0; padding: 0 16px; border-radius: 12px; }
+.send:disabled { opacity: .5; }

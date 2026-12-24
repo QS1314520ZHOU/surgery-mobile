@@ -1,0 +1,61 @@
+<div class="page">
+  <div class="page-header">
+    <h1>家属等候</h1>
+    <div class="sub">脱敏进度 · 对齐等候大屏</div>
+  </div>
+  <div class="content">
+    @if (loading) {
+      <p class="muted" style="padding: 16px">加载中…</p>
+    }
+    @if (error) {
+      <p class="error" style="padding: 16px">{{ error }}</p>
+    }
+    @if (data; as w) {
+      <div class="wait-hero">
+        <div class="wait-name">{{ w.maskedName }}</div>
+        <div class="wait-phase">{{ w.phaseLabel }}</div>
+        <div class="wait-meta num">
+          @if (w.operRoom) {
+            <span>手术间 {{ w.operRoom }}</span>
+          }
+          @if (w.planTime) {
+            <span> · {{ w.planTime | date: 'MM-dd HH:mm' }}</span>
+          }
+        </div>
+        @if (w.estimatedEndTime) {
+          <div class="wait-eta num">预计结束 {{ w.estimatedEndTime | date: 'MM-dd HH:mm' }}</div>
+        }
+        @if (w.urgent) {
+          <div class="wait-tag">急诊通道</div>
+        }
+      </div>
+
+      <div class="section-title">手术间状态</div>
+      <div class="panel">
+        @for (n of w.nodes; track n.label) {
+          <div class="node" [class.done]="n.done">
+            <span class="dot"></span>
+            <span class="lb">{{ n.label }}</span>
+            <span class="tm num">
+              @if (n.time) {
+                {{ n.time | date: 'HH:mm' }}
+              } @else {
+                —
+              }
+            </span>
+          </div>
+        }
+      </div>
+
+      <p class="foot-note">更新时间 {{ w.updatedAt | date: 'MM-dd HH:mm:ss' }}<br />
+        不展示诊断与隐私信息 · 如需帮助请联系病房护士</p>
+    }
+
+    <nav class="bottom-nav">
+      <a routerLink="/" class="active">手术</a>
+      <a routerLink="/education">宣教</a>
+      <a routerLink="/messages">消息</a>
+      <a routerLink="/settings">我的</a>
+    </nav>
+  </div>
+</div>

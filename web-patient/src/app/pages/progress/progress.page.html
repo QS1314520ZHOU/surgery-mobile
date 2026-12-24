@@ -1,0 +1,112 @@
+<div class="page">
+  <div class="page-header">
+    <h1>手术进度</h1>
+    <div class="sub"><a routerLink="/" class="back">← 返回</a></div>
+  </div>
+  <div class="content">
+    @if (loading) {
+      <p class="muted" style="padding: 16px">加载中…</p>
+    }
+    @if (error) {
+      <p class="error" style="padding: 16px">{{ error }}</p>
+    }
+    @if (data; as d) {
+      <div class="status-hero">
+        <div class="phase">
+          <span class="phase-dot"></span>
+          {{ d.phaseLabel }}
+        </div>
+        @if (d.urgent) {
+          <div style="margin-top: 8px"><span class="badge urgent">急诊</span></div>
+        }
+        <div class="meta num">
+          @if (d.operRoom) {
+            <span>手术间 {{ d.operRoom }}</span>
+          }
+          @if (d.planTime) {
+            <span> · 计划 {{ d.planTime | date: 'MM-dd HH:mm' }}</span>
+          }
+        </div>
+        @if (d.estimatedEndTime) {
+          <div class="eta num">预计结束 {{ d.estimatedEndTime | date: 'MM-dd HH:mm' }}</div>
+        }
+      </div>
+
+      @if (prep; as p) {
+        <div class="section-title">当前说明</div>
+        <div class="panel stage">
+          <div class="stage-title-sm">{{ p.stageTitle }}</div>
+          <p class="stage-body-sm">{{ p.stageBody }}</p>
+        </div>
+      }
+
+      <div class="section-title">进度节点</div>
+      <div class="panel">
+        <div class="timeline">
+          @for (n of d.nodes; track n.id) {
+            <div class="tl-item" [class.done]="n.done">
+              <div class="tl-dot"></div>
+              <div>
+                <div class="tl-label">{{ n.label }}</div>
+                <div class="tl-time num">
+                  @if (n.time) {
+                    {{ n.time | date: 'MM-dd HH:mm' }}
+                  } @else {
+                    待完成
+                  }
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      @if (prep; as p2) {
+        @if (p2.checklist && p2.checklist.length) {
+          <div class="section-title">注意事项</div>
+          <div class="panel">
+            @for (c of p2.checklist; track c.id) {
+              <div class="tip-row" [class.critical]="c.critical">
+                <div class="tip-title">{{ c.title }}</div>
+                <div class="tip-detail">{{ c.detail }}</div>
+              </div>
+            }
+          </div>
+        }
+
+        @if (p2.postOp; as po) {
+          <div class="section-title">术后提示</div>
+          <div class="panel">
+            @if (po.hasAnalgesiaPump) {
+              <div class="tip-row critical">
+                <div class="tip-title">镇痛泵</div>
+                <div class="tip-detail">方案：{{ po.analgesiaMethod || '详见医嘱' }}，不适请呼叫护士</div>
+              </div>
+            }
+            @for (t of po.tips; track t) {
+              <div class="tip-row">
+                <div class="tip-detail">{{ t }}</div>
+              </div>
+            }
+          </div>
+        }
+      }
+
+      <div class="section-title">相关服务</div>
+      <div class="quick-links">
+        <a [routerLink]="['/consult', data.operId]">术前访视</a>
+        <a [routerLink]="['/waiting', data.operId]">家属等候</a>
+        <a routerLink="/survey">术后随访</a>
+      </div>
+
+      <p class="foot-note">进度来自手术麻醉系统<br />如有疑问请咨询病房护士</p>
+    }
+
+    <nav class="bottom-nav">
+      <a routerLink="/" class="active">手术</a>
+      <a routerLink="/education">宣教</a>
+      <a routerLink="/messages">消息</a>
+      <a routerLink="/settings">我的</a>
+    </nav>
+  </div>
+</div>

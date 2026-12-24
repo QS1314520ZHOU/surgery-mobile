@@ -1,0 +1,31 @@
+<div class="page">
+  <div class="page-header">
+    <h1>术前宣教</h1>
+    <div class="sub">按医嘱执行 · 术前必看</div>
+  </div>
+  <div class="content">
+    <div class="section-title">须知</div>
+    @for (item of items; track item.id) {
+      <div class="edu-row">
+        <button class="edu-head" type="button" (click)="toggle(item.id)">
+          <span><span class="mark num">{{ item.id }}</span>{{ item.title }}</span>
+          <span class="mark">{{ openId === item.id ? '−' : '+' }}</span>
+        </button>
+        @if (openId === item.id) {
+          <div class="edu-body">{{ item.body }}</div>
+        }
+      </div>
+    } @empty {
+      <div class="empty">暂无宣教内容</div>
+    }
+
+    <p class="foot-note">内容以病房与麻醉医生交代为准</p>
+
+    <nav class="bottom-nav">
+      <a routerLink="/">手术</a>
+      <a routerLink="/education" routerLinkActive="active">宣教</a>
+      <a routerLink="/messages" routerLinkActive="active">消息</a>
+      <a routerLink="/settings" routerLinkActive="active">我的</a>
+    </nav>
+  </div>
+</div>

@@ -1,0 +1,63 @@
+<div class="page">
+  <div class="page-header">
+    <h1>质控看板</h1>
+    <div class="sub">只读聚合 · 手术麻醉系统</div>
+  </div>
+  <div class="content">
+    @if (error) {
+      <p class="error" style="padding: 12px 14px">{{ error }}</p>
+    }
+    @if (data; as d) {
+      <div class="section-title">总量</div>
+      <div class="metrics">
+        <div class="metric">
+          <div class="n num">{{ d.operationTotal | number }}</div>
+          <div class="l">手术总数</div>
+        </div>
+        <div class="metric">
+          <div class="n num">{{ d.mazuiDanTotal | number }}</div>
+          <div class="l">麻醉单</div>
+        </div>
+        <div class="metric">
+          <div class="n warn num">{{ d.urgentCount | number }}</div>
+          <div class="l">急诊手术</div>
+        </div>
+        <div class="metric">
+          <div class="n ok num">{{ d.todaySchedule }}</div>
+          <div class="l">今日排班</div>
+        </div>
+      </div>
+
+      <div class="section-title">近 14 天手术量</div>
+      <div class="chart">
+        @for (row of d.dailyVolume; track row.date) {
+          <div class="bar-row">
+            <span class="date num">{{ row.date.slice(5) }}</span>
+            <div class="bar-track">
+              <div class="bar" [style.width.%]="(row.count / maxDaily()) * 100"></div>
+            </div>
+            <span class="cnt num">{{ row.count }}</span>
+          </div>
+        } @empty {
+          <p class="muted">无数据</p>
+        }
+      </div>
+
+      <div class="section-title">取消手术原因</div>
+      @for (c of d.cancelReasons; track c.reason) {
+        <div class="reason-row">
+          <span>{{ c.reason || '（未填写原因）' }}</span>
+          <span class="c num">{{ c.count }}</span>
+        </div>
+      } @empty {
+        <div class="empty">暂无质控取消记录</div>
+      }
+    }
+
+    <nav class="bottom-nav">
+      <a routerLink="/">排班</a>
+      <a routerLink="/patients">患者</a>
+      <a routerLink="/stats" routerLinkActive="active">看板</a>
+    </nav>
+  </div>
+</div>

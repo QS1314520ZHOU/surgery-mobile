@@ -1,0 +1,52 @@
+.row {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: 8px;
+  font-size: 14px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.row:last-child {
+  border-bottom: none;
+}
+
+.k {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.menu {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin: 0 12px 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+.menu a,
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 15px 16px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  font-size: 15px;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu a:last-child,
+.menu button:last-child {
+  border-bottom: none;
+}
+
+.menu .danger {
+  color: var(--alert);
+  font-weight: 600;
+}

@@ -1,0 +1,84 @@
+.wait-hero {
+  background: var(--primary-deep);
+  color: #f3f7f5;
+  border-radius: var(--radius);
+  margin: 0 12px 12px;
+  padding: 28px 20px;
+  border: 1px solid var(--primary);
+  text-align: center;
+}
+
+.wait-name {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.wait-phase {
+  font-size: 36px;
+  font-weight: 800;
+  margin-top: 10px;
+  letter-spacing: 0.08em;
+}
+
+.wait-meta {
+  margin-top: 12px;
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+.wait-eta {
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #9fe0cf;
+}
+
+.wait-tag {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.node {
+  display: grid;
+  grid-template-columns: 16px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.node:last-child {
+  border-bottom: none;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+
+.node.done .dot {
+  background: var(--primary);
+}
+
+.node.done .lb {
+  font-weight: 700;
+}
+
+.node:not(.done) .lb {
+  color: var(--ink-3);
+}
+
+.tm {
+  color: var(--ink-2);
+  font-size: 13px;
+}

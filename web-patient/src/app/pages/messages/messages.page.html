@@ -1,0 +1,27 @@
+<div class="page">
+  <div class="page-header">
+    <h1>消息</h1>
+    <div class="sub">手术通知与进度提醒</div>
+  </div>
+  <div class="content">
+    <div class="section-title">最近</div>
+    @for (m of list; track m.id) {
+      <div class="msg-row">
+        <div class="top">
+          <span class="title">{{ m.title }}</span>
+          <span class="time num">{{ m.time | date: 'MM-dd HH:mm' }}</span>
+        </div>
+        <div class="body">{{ m.content }}</div>
+      </div>
+    } @empty {
+      <div class="empty">暂无消息</div>
+    }
+
+    <nav class="bottom-nav">
+      <a routerLink="/">手术</a>
+      <a routerLink="/education" routerLinkActive="active">宣教</a>
+      <a routerLink="/messages" routerLinkActive="active">消息</a>
+      <a routerLink="/settings" routerLinkActive="active">我的</a>
+    </nav>
+  </div>
+</div>

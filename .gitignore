@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Angular
+.angular/
+web-patient/dist/
+web-staff/dist/
+web-patient/.angular/
+web-staff/.angular/
+
+# Java / Maven
+server/target/
+*.class
+*.jar
+*.war
+
+# Logs
+*.log
+logs/
+server/app.log
+server/app.err.log
+web-patient/*.log
+web-patient/*.err.log
+web-staff/*.log
+web-staff/*.err.log
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.settings/
+.classpath
+.project
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local secrets / runtime tokens
+tokens.txt
+.env
+.env.*
+*.local
+
+# Optional local overrides
+server/src/main/resources/application-local.yml
