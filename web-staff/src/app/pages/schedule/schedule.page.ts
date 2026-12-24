@@ -109,11 +109,16 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
    * 按全天排班（不受当前筛选影响）推算，仅提示人工核对，不下临床结论。
    * 返回 operId -> 提示文案。
    */
-  private conflictCache: { list: ScheduleRow[]; notes: Map<string, string> } | null = null;
+  private conflictCache: {
+    list: ScheduleRow[];
+    notes: Map<string, string>;
+    overlaps: Map<string, number>;
+  } | null = null;
 
   private get conflictNotes(): Map<string, string> {
     if (this.conflictCache?.list === this.list) return this.conflictCache.notes;
     const notes = new Map<string, string>();
+    const overlaps = new Map<string, number>();
     const byRoom = new Map<string, ScheduleRow[]>();
     for (const s of this.list) {
       if (this.isCancelled(s) || !s.planTime) continue;
@@ -130,23 +135,59 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
         if (lastUnfinished) {
           const gapMin = Math.round((this.planTimeOf(s) - this.planTimeOf(lastUnfinished)) / 60000);
           if (gapMin < 30) {
+            if (gapMin < 0) overlaps.set(s.operId, -gapMin);
+            else if (gapMin === 0) overlaps.set(s.operId, 0);
             notes.set(
               s.operId,
-              gapMin <= 0
-                ? '与上一台计划时间重叠'
-                : `与上一台计划间隔约 ${gapMin} 分钟`
+              gapMin < 0
+                ? `与上一台计划时间重叠约 ${-gapMin} 分钟`
+                : gapMin === 0
+                  ? '与上一台计划时刻相同（重叠）'
+                  : `与上一台计划间隔约 ${gapMin} 分钟`
             );
           }
         }
         if (!this.isDone(s)) lastUnfinished = s;
       }
     }
-    this.conflictCache = { list: this.list, notes };
+    this.conflictCache = { list: this.list, notes, overlaps };
     return notes;
   }
 
   conflictNote(s: ScheduleRow): string {
     return this.conflictNotes.get(s.operId) || '';
+  }
+
+  /** 计划时刻重叠分钟数（>=0 为重叠，null 为仅间隔过短或无冲突）。 */
+  overlapMinutes(s: ScheduleRow): number | null {
+    void this.conflictNotes; // 确保缓存已计算
+    const v = this.conflictCache?.overlaps.get(s.operId);
+    return v === undefined ? null : v;
+  }
+
+  isOverlap(s: ScheduleRow): boolean {
+    return this.overlapMinutes(s) !== null;
+  }
+
+  overlapLabel(s: ScheduleRow): string {
+    const m = this.overlapMinutes(s);
+    if (m === null) return '';
+    return m === 0 ? '时刻重叠' : `重叠 ${m} 分钟`;
+  }
+
+  /** 今日时间轴当前时间线位置（百分比）；非今日或超出轴范围返回 null。 */
+  get nowLeft(): number | null {
+    if (!this.isToday) return null;
+    const now = new Date();
+    const hour = now.getHours() + now.getMinutes() / 60;
+    const { startHour, endHour } = this.timelineRange;
+    if (hour < startHour || hour > endHour) return null;
+    return this.tickLeft(hour);
+  }
+
+  get nowLabel(): string {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   }
 
   private planTimeOf(s: ScheduleRow): number {

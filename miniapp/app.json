@@ -1,0 +1,48 @@
+{
+  "pages": [
+    "pages/home/index",
+    "pages/surgeries/index",
+    "pages/progress/index",
+    "pages/messages/index",
+    "pages/education/index",
+    "pages/family/index",
+    "pages/bind/index",
+    "pages/profile/index",
+    "pages/consult/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "手术服务",
+    "navigationBarBackgroundColor": "#0F2A44",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#F4F6F8",
+    "backgroundTextStyle": "dark",
+    "enablePullDownRefresh": true
+  },
+  "tabBar": {
+    "color": "#7A8794",
+    "selectedColor": "#1769D6",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/surgeries/index",
+        "text": "手术"
+      },
+      {
+        "pagePath": "pages/messages/index",
+        "text": "消息"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "我的"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

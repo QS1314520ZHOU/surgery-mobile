@@ -4,6 +4,10 @@
     <div class="sub">患者留言脱敏展示 · 回复留痕@if (pendingCount !== null) { · 待回复 {{ pendingCount }} 条 }</div>
   </div>
   <div class="content">
+    @if (hasNewEvents) {
+      <button type="button" class="new-events-banner" (click)="refreshFromBanner()">有新的咨询留言，点击刷新</button>
+    }
+
     <div class="filters" role="group" aria-label="按回复状态筛选">
       @for (f of filters; track f.value) {
         <button type="button" [class.active]="filter === f.value"

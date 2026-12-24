@@ -1,0 +1,43 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="state">加载中…</view>
+  <view wx:elif="{{!bound}}">
+    <view class="hero"><view class="title">手术服务</view>
+      <view class="sub">绑定住院信息后，可查看手术安排、进度与准备事项。</view></view>
+    <button class="btn" bindtap="goBind">去绑定</button>
+  </view>
+  <view wx:elif="{{error}}" class="state">{{error}}
+    <button class="btn ghost" bindtap="load">重试</button></view>
+  <block wx:else>
+    <view wx:if="{{needAck}}" class="card ack-card">
+      <view class="row"><text class="tag amber">需确认收到</text></view>
+      <view class="ack-title">{{needAck.title}}</view>
+      <view class="muted">{{needAck.content}}</view>
+      <button class="btn" loading="{{acking}}" disabled="{{acking}}" bindtap="ackNeed">确认收到</button>
+    </view>
+    <view wx:if="{{surgery}}" class="hero" bindtap="goProgress">
+      <text class="phase">{{surgery.phaseLabel || '手术安排'}}</text>
+      <view class="title">{{surgery.operName || surgery.name || '我的手术'}}</view>
+      <view class="sub">{{planTimeText}}<text wx:if="{{surgery.operRoom}}"> · {{surgery.operRoom}}</text></view>
+      <view wx:if="{{prep}}" class="next">下一步：{{prep.stageTitle}}</view>
+    </view>
+    <view wx:else class="card"><view class="h2">暂无手术安排</view>
+      <view class="muted">排班确定后会在这里显示，请留意消息通知。</view></view>
+    <view class="card">
+      <view class="h2">快捷服务</view>
+      <view class="grid">
+        <view wx:for="{{shortcuts}}" wx:key="key" class="grid-item" data-index="{{index}}" bindtap="goShortcut">
+          <text>{{item.label}}</text>
+          <text wx:if="{{item.key==='messages' && unread>0}}" class="badge">{{unread}}</text>
+        </view>
+      </view>
+    </view>
+    <view wx:if="{{prep && prep.publishedItems && prep.publishedItems.length}}" class="card">
+      <view class="h2">医护发布的准备事项</view>
+      <view wx:for="{{prep.publishedItems}}" wx:key="title" class="prep-item">
+        <view>{{item.title}}</view>
+        <view wx:if="{{item.detail}}" class="muted">{{item.detail}}</view>
+      </view>
+      <view class="muted">发布：{{prep.publishedBy || '医护'}} {{prep.publishedAt || ''}}</view>
+    </view>
+  </block>
+</view>

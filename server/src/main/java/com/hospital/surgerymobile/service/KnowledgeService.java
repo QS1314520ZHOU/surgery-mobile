@@ -1,17 +1,27 @@
 package com.hospital.surgerymobile.service;
 
+import com.hospital.surgerymobile.model.ApiException;
+import org.bson.Document;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
-* 院内知识检索（P09，第三阶段）：代码内种子条目 = 分阶段宣教 + 功能指南。
-* 全部标注来源/版本/待院方审核；只做关键词检索，不接外部模型，
-* 不读取、不发送任何真实病历。正式上线应改为院方审核发布流程导入。
+* 院内知识检索（P09）：代码内种子条目（分阶段宣教 + 功能指南，只读 builtin）
+* 与自有库 knowledge_entries 医护维护条目合并。自定义条目须审核 approved 后
+* 才参与患者检索/app-help；医护检索可含 pending/returned 并标注 reviewStatus。
+* 只做关键词检索，不接外部模型，不读取、不发送任何真实病历。
 */
 @Service
 public class KnowledgeService {
@@ -27,6 +37,17 @@ private static final List<String> MEDICAL_PHRASES = List.of(
 "治疗方案", "怎么治疗", "病情严重", "抗生素", "止痛药", "胰岛素");
 
 private final List<Map<String, Object>> entries = buildEntries();
+private final MongoTemplate app;
+
+@Autowired
+public KnowledgeService(MongoTemplate appTemplate) {
+this.app = appTemplate;
+}
+
+/** 纯单元测试用：无自有库，仅种子条目。 */
+public KnowledgeService() {
+this.app = null;
+}
 
 /** 全量种子条目（含 keywords，供检索；对外返回时按需裁剪）。 */
 public List<Map<String, Object>> entries() {
@@ -48,8 +69,27 @@ m.put("source", e.get("source"));
 m.put("version", e.get("version"));
 m.put("updatedAt", e.get("updatedAt"));
 m.put("reviewed", e.get("reviewed"));
+m.put("reviewStatus", e.get("reviewStatus"));
+m.put("builtin", true);
 out.add(m);
 }
+}
+for (Map<String, Object> e : customEntries()) {
+String stage = String.valueOf(e.get("stage"));
+if (!"approved".equals(e.get("reviewStatus"))) continue;
+if (!List.of("preop", "day", "postop").contains(stage)) continue;
+Map<String, Object> m = new LinkedHashMap<>();
+m.put("id", e.get("id"));
+m.put("title", e.get("title"));
+m.put("body", e.get("body"));
+m.put("stage", stage);
+m.put("source", e.get("source"));
+m.put("version", e.get("version"));
+m.put("updatedAt", e.get("updatedAt"));
+m.put("reviewed", true);
+m.put("reviewStatus", "approved");
+m.put("builtin", false);
+out.add(m);
 }
 return out;
 }
@@ -59,10 +99,19 @@ return out;
 * 返回按 score 降序的命中列表，无结果为空列表。
 */
 public Map<String, Object> search(String q) {
+return search(q, false);
+}
+
+/** 医护检索：含 pending/returned 自定义条目并标注 reviewStatus。 */
+public Map<String, Object> searchForStaff(String q) {
+return search(q, true);
+}
+
+public Map<String, Object> search(String q, boolean includeUnreviewed) {
 String query = q == null? "": q.trim();
 List<Map<String, Object>> hits = new ArrayList<>();
 if (!query.isEmpty()) {
-for (Map<String, Object> e: entries) {
+for (Map<String, Object> e: searchableEntries(includeUnreviewed)) {
 int score = score(e, query);
 if (score <= 0) continue;
 Map<String, Object> m = new LinkedHashMap<>();
@@ -74,6 +123,8 @@ m.put("source", e.get("source"));
 m.put("version", e.get("version"));
 m.put("updatedAt", e.get("updatedAt"));
 m.put("reviewed", e.get("reviewed"));
+m.put("reviewStatus", e.get("reviewStatus"));
+m.put("builtin", e.get("builtin"));
 m.put("score", score);
 hits.add(m);
 }
@@ -107,7 +158,8 @@ List<Map<String, Object>> hits =
 (List<Map<String, Object>>) search(question).get("list");
 if (hits.isEmpty()) return null;
 Map<String, Object> top = hits.get(0);
-Map<String, Object> entry = byId(String.valueOf(top.get("id")));
+List<Map<String, Object>> pool = searchableEntries(false);
+Map<String, Object> entry = byId(pool, String.valueOf(top.get("id")));
 if (entry == null) return null;
 StringBuilder answer = new StringBuilder();
 answer.append("根据「").append(entry.get("title")).append("」：")
@@ -115,13 +167,15 @@ answer.append("根据「").append(entry.get("title")).append("」：")
 List<Map<String, Object>> sources = new ArrayList<>();
 sources.add(sourceOf(entry));
 if (hits.size() > 1) {
-Map<String, Object> second = byId(String.valueOf(hits.get(1).get("id")));
+Map<String, Object> second = byId(pool, String.valueOf(hits.get(1).get("id")));
 if (second!= null) {
 answer.append("\n另可参考「").append(second.get("title")).append("」。");
 sources.add(sourceOf(second));
 }
 }
-answer.append("\n以上为应用资料（待院方审核），不替代医嘱；具体问题请联系医护人员。");
+answer.append("approved".equals(entry.get("reviewStatus"))
+? "\n以上为院内知识库已审核资料，不替代医嘱；具体问题请联系医护人员。"
+: "\n以上为应用资料（待院方审核），不替代医嘱；具体问题请联系医护人员。");
 Map<String, Object> out = new LinkedHashMap<>();
 out.put("mode", "knowledge");
 out.put("answer", answer.toString());
@@ -136,11 +190,13 @@ s.put("title", e.get("title"));
 s.put("version", e.get("version"));
 s.put("updatedAt", e.get("updatedAt"));
 s.put("source", e.get("source"));
+s.put("reviewStatus", e.get("reviewStatus"));
+s.put("builtin", e.get("builtin"));
 return s;
 }
 
-private Map<String, Object> byId(String id) {
-for (Map<String, Object> e: entries) {
+private Map<String, Object> byId(List<Map<String, Object>> pool, String id) {
+for (Map<String, Object> e: pool) {
 if (id.equals(e.get("id"))) return e;
 }
 return null;
@@ -199,6 +255,221 @@ int from = Math.max(0, idx - 30);
 int to = Math.min(body.length(), idx + query.trim().length() + 50);
 return (from > 0? "…": "") + body.substring(from, to)
 + (to < body.length()? "…": "");
+}
+
+
+// ---------- 知识库管理（医护维护 + 审核） ----------
+
+static final List<String> STAGES = List.of("preop", "day", "postop", "guide");
+
+/** 条目列表：种子只读合并展示（builtin:true）；status 过滤自定义条目，
+* all/pending 时含种子（种子 reviewStatus=pending，待院方审核）。 */
+public Map<String, Object> listEntries(String status) {
+String wanted = status == null || status.isBlank()
+? "all" : status.trim().toLowerCase();
+if (!List.of("all", "pending", "approved", "returned").contains(wanted)) {
+throw new IllegalArgumentException("status 仅支持 all/pending/approved/returned");
+}
+List<Map<String, Object>> custom = customEntries();
+List<Map<String, Object>> list = new ArrayList<>();
+long pending = 0, approved = 0, returned = 0;
+for (Map<String, Object> e : custom) {
+String st = String.valueOf(e.get("reviewStatus"));
+if ("pending".equals(st)) pending++;
+else if ("approved".equals(st)) approved++;
+else if ("returned".equals(st)) returned++;
+if ("all".equals(wanted) || wanted.equals(st)) list.add(entryView(e));
+}
+if ("all".equals(wanted) || "pending".equals(wanted)) {
+for (Map<String, Object> e : entries) list.add(entryView(e));
+}
+Map<String, Object> out = new LinkedHashMap<>();
+out.put("list", list);
+out.put("total", list.size());
+out.put("pendingCount", pending);
+out.put("approvedCount", approved);
+out.put("returnedCount", returned);
+out.put("builtinCount", entries.size());
+out.put("note", "种子条目为只读内置资料（待院方审核）；自定义条目审核通过后才参与患者检索");
+return out;
+}
+
+/** 新建自定义条目：reviewStatus=pending，审核前不参与患者检索。 */
+public Map<String, Object> createEntry(String createdBy, String staffId,
+Map<String, Object> body) {
+if (app == null) throw new IllegalStateException("知识库存储未配置");
+if (body == null) throw new IllegalArgumentException("缺少知识条目内容");
+String title = requiredText(body.get("title"), "标题", 200);
+String text = requiredText(body.get("body"), "正文", 5000);
+String stage = validateStage(body.get("stage"));
+String source = optionalText(body.get("source"), "来源", 100);
+if (source == null) source = "院内知识库（医护维护）";
+List<String> keywords = parseKeywords(body.get("keywords"));
+String id = UUID.randomUUID().toString();
+String now = Instant.now().toString();
+Document doc = new Document()
+.append("_id", id).append("id", id)
+.append("title", title).append("body", text).append("stage", stage)
+.append("source", source).append("version", "custom-v1")
+.append("keywords", keywords)
+.append("reviewStatus", "pending")
+.append("createdBy", createdBy).append("createdAt", now)
+.append("reviewedBy", null).append("reviewedAt", null)
+.append("reviewComment", null).append("updatedAt", now);
+app.getCollection("knowledge_entries").insertOne(doc);
+audit("knowledge_entry_create", id, staffId, createdBy, "pending");
+Map<String, Object> out = entryView(docToEntry(doc));
+out.put("ok", true);
+return out;
+}
+
+/** 审核自定义条目：approved 后参与患者检索；returned 退回。种子条目只读。 */
+public Map<String, Object> reviewEntry(String id, String reviewedBy, String staffId,
+Map<String, Object> body) {
+if (app == null) throw new IllegalStateException("知识库存储未配置");
+if (id == null || id.isBlank()) throw new IllegalArgumentException("缺少条目 id");
+String entryId = id.trim();
+for (Map<String, Object> e : entries) {
+if (entryId.equals(e.get("id"))) {
+throw new IllegalArgumentException("内置种子条目只读，不能审核");
+}
+}
+String result = body == null || body.get("result") == null
+? null : String.valueOf(body.get("result")).trim().toLowerCase();
+if (!"approved".equals(result) && !"returned".equals(result)) {
+throw new IllegalArgumentException("result 仅支持 approved/returned");
+}
+String comment = optionalText(body == null ? null : body.get("comment"), "审核意见", 500);
+Document doc = app.findOne(new Query(Criteria.where("id").is(entryId)),
+Document.class, "knowledge_entries");
+if (doc == null) throw new ApiException(404, "知识条目不存在");
+String now = Instant.now().toString();
+app.getCollection("knowledge_entries").updateOne(
+new Document("id", entryId),
+new Document("$set", new Document()
+.append("reviewStatus", result)
+.append("reviewedBy", reviewedBy)
+.append("reviewedAt", now)
+.append("reviewComment", comment)
+.append("updatedAt", now)));
+audit("knowledge_entry_review", entryId, staffId, reviewedBy, result);
+doc.append("reviewStatus", result).append("reviewedBy", reviewedBy)
+.append("reviewedAt", now).append("reviewComment", comment)
+.append("updatedAt", now);
+Map<String, Object> out = entryView(docToEntry(doc));
+out.put("ok", true);
+return out;
+}
+
+static String validateStage(Object raw) {
+String stage = raw == null ? null : String.valueOf(raw).trim().toLowerCase();
+if (stage == null || stage.isEmpty()) return "guide";
+if (!STAGES.contains(stage)) {
+throw new IllegalArgumentException("stage 仅支持 preop/day/postop/guide");
+}
+return stage;
+}
+
+static List<String> parseKeywords(Object raw) {
+List<String> out = new ArrayList<>();
+if (raw == null) return out;
+List<String> parts = new ArrayList<>();
+if (raw instanceof List) {
+for (Object o : (List<?>) raw) if (o != null) parts.add(String.valueOf(o));
+} else {
+for (String p : String.valueOf(raw).split("[,，、;；\\s]+")) parts.add(p);
+}
+for (String p : parts) {
+String kw = p.trim();
+if (kw.isEmpty() || out.contains(kw)) continue;
+if (kw.length() > 50) throw new IllegalArgumentException("单个关键词不能超过 50 字");
+out.add(kw);
+if (out.size() > 20) throw new IllegalArgumentException("keywords 不能超过 20 个");
+}
+return out;
+}
+
+private static String requiredText(Object raw, String label, int max) {
+String v = raw == null ? null : String.valueOf(raw).trim();
+if (v == null || v.isEmpty()) throw new IllegalArgumentException(label + "不能为空");
+if (v.length() > max) throw new IllegalArgumentException(label + "不能超过 " + max + " 字");
+return v;
+}
+
+private static String optionalText(Object raw, String label, int max) {
+if (raw == null) return null;
+String v = String.valueOf(raw).trim();
+if (v.isEmpty()) return null;
+if (v.length() > max) throw new IllegalArgumentException(label + "不能超过 " + max + " 字");
+return v;
+}
+
+/** 可检索池：种子 + 自定义（患者仅 approved，医护含未审核并标注）。 */
+List<Map<String, Object>> searchableEntries(boolean includeUnreviewed) {
+List<Map<String, Object>> pool = new ArrayList<>(entries);
+for (Map<String, Object> e : customEntries()) {
+if (includeUnreviewed || "approved".equals(e.get("reviewStatus"))) pool.add(e);
+}
+return pool;
+}
+
+private List<Map<String, Object>> customEntries() {
+List<Map<String, Object>> out = new ArrayList<>();
+if (app == null) return out;
+List<Document> docs = app.find(new Query()
+.with(Sort.by(Sort.Direction.DESC, "updatedAt")).limit(500),
+Document.class, "knowledge_entries");
+if (docs != null) for (Document d : docs) out.add(docToEntry(d));
+return out;
+}
+
+static Map<String, Object> docToEntry(Document d) {
+Map<String, Object> m = new LinkedHashMap<>();
+m.put("id", d.getString("id") != null ? d.getString("id") : String.valueOf(d.get("_id")));
+m.put("title", d.getString("title"));
+m.put("body", d.getString("body"));
+m.put("stage", d.getString("stage") != null ? d.getString("stage") : "guide");
+m.put("source", d.getString("source"));
+m.put("version", d.getString("version") != null ? d.getString("version") : "custom-v1");
+m.put("updatedAt", d.getString("updatedAt") != null
+? d.getString("updatedAt") : d.getString("createdAt"));
+String status = d.getString("reviewStatus") != null
+? d.getString("reviewStatus") : "pending";
+m.put("reviewStatus", status);
+m.put("reviewed", "approved".equals(status));
+m.put("builtin", false);
+List<String> keywords = new ArrayList<>();
+Object rawKw = d.get("keywords");
+if (rawKw instanceof List) {
+for (Object o : (List<?>) rawKw) if (o != null) keywords.add(String.valueOf(o));
+}
+m.put("keywords", keywords);
+m.put("createdBy", d.getString("createdBy"));
+m.put("createdAt", d.getString("createdAt"));
+m.put("reviewedBy", d.getString("reviewedBy"));
+m.put("reviewedAt", d.getString("reviewedAt"));
+m.put("reviewComment", d.getString("reviewComment"));
+return m;
+}
+
+private Map<String, Object> entryView(Map<String, Object> e) {
+Map<String, Object> m = new LinkedHashMap<>();
+for (String key : List.of("id", "title", "body", "stage", "source", "version",
+"keywords", "reviewStatus", "reviewed", "builtin",
+"createdBy", "createdAt", "reviewedBy", "reviewedAt",
+"reviewComment", "updatedAt")) {
+m.put(key, e.get(key));
+}
+return m;
+}
+
+private void audit(String action, String refId, String staffId,
+String staffName, String status) {
+app.getCollection("audit_logs").insertOne(new Document()
+.append("_id", UUID.randomUUID().toString())
+.append("action", action).append("refId", refId)
+.append("staffId", staffId).append("staffName", staffName)
+.append("status", status).append("createdAt", Instant.now().toString()));
 }
 
 private List<Map<String, Object>> buildEntries() {
@@ -265,6 +536,8 @@ m.put("source", source);
 m.put("version", version);
 m.put("updatedAt", UPDATED_AT);
 m.put("reviewed", false);
+m.put("reviewStatus", "pending");
+m.put("builtin", true);
 m.put("keywords", keywords);
 return m;
 }

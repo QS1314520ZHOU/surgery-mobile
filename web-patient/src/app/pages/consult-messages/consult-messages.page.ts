@@ -1,4 +1,6 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { RealtimeService } from '../../core/realtime.service';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService, ConsultMessage, SurgerySummary } from '../../core/api.service';
@@ -6,8 +8,10 @@ import { BottomNavComponent } from '../../core/bottom-nav.component';
 
 @Component({selector:'app-consult-messages',imports:[DatePipe,FormsModule,BottomNavComponent],
 templateUrl:'./consult-messages.page.html',styleUrl:'./consult-messages.page.scss'})
-export class ConsultMessagesPage implements OnInit {
+export class ConsultMessagesPage implements OnInit, OnDestroy {
   private api=inject(ApiService);
+  private realtime=inject(RealtimeService); private subs=new Subscription();
+  hasNewReply=false;
   readonly maxLength=500;
   surgeries:SurgerySummary[]=[]; operId='';
   content='';
@@ -16,10 +20,20 @@ export class ConsultMessagesPage implements OnInit {
   loading=true; loadError='';
   submitting=false; error=''; submitted=false;
 
-  ngOnInit(){ this.load(); }
+  ngOnInit(){
+    this.load();
+    // 医护回复等实时事件：提示有新回复并自动刷新列表。
+    this.subs.add(this.realtime.events$.subscribe(events=>{
+      if(events.some(e=>/consult|reply|留言/i.test(e.type||''))){
+        this.hasNewReply=true; this.load(true);
+      }
+    }));
+  }
+  ngOnDestroy(){ this.subs.unsubscribe(); }
 
-  load(){
-    this.loading=true; this.loadError='';
+  load(silent=false){
+    if(!silent) this.loading=true;
+    this.loadError='';
     // 关联手术可选：加载失败不阻断留言，仍可不关联手术提交。
     this.api.surgeries().subscribe({
       next:res=>{ if(res.code===0) this.surgeries=res.data||[]; },

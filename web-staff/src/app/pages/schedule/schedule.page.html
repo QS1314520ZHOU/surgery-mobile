@@ -93,7 +93,16 @@
           <button type="button" class="retry-btn" (click)="load()">重试</button>
         </div>
       } @else if (view === 'timeline') {
-        <p class="conflict-note" role="note">横条左边缘为计划时刻（无时长数据，条宽固定，不代表手术时长）；间隔提示按计划时间推算，请人工核对。</p>
+        <p class="conflict-note" role="note">横条左边缘为计划时刻（无时长数据，条宽固定，不代表手术时长）；红色为计划时刻重叠，间隔提示按计划时间推算，请人工核对。</p>
+        @if (rooms.length) {
+          <div class="filters room-filters timeline-focus" role="group" aria-label="聚焦手术间">
+            <button type="button" [class.active]="!room" [attr.aria-pressed]="!room" (click)="setRoom('')">全部手术间</button>
+            @for (r of rooms; track r) {
+              <button type="button" [class.active]="room === r" [attr.aria-pressed]="room === r" (click)="setRoom(r)">聚焦 {{ r }} 间</button>
+            }
+          </div>
+          @if (room) { <p class="conflict-note">已聚焦 {{ room }} 间时间轴，点击「全部手术间」恢复。</p> }
+        }
         @if (grouped.length) {
           <div class="timeline-scroll" tabindex="0" aria-label="手术间时间轴，可横向滚动">
             <div class="timeline-board">
@@ -102,6 +111,9 @@
                 <span class="timeline-track axis-track">
                   @for (h of timelineTicks; track h) {
                     <span class="timeline-tick num" [style.left.%]="tickLeft(h)">{{ h }}:00</span>
+                  }
+                  @if (nowLeft !== null) {
+                    <span class="timeline-now-label num" [style.left.%]="nowLeft">现在 {{ nowLabel }}</span>
                   }
                 </span>
               </div>
@@ -112,14 +124,18 @@
                     @for (h of timelineTicks; track h) {
                       <span class="timeline-gridline" [style.left.%]="tickLeft(h)" aria-hidden="true"></span>
                     }
+                    @if (nowLeft !== null) {
+                      <span class="timeline-nowline" [style.left.%]="nowLeft" aria-hidden="true"></span>
+                    }
                     @for (s of g.rows; track s.operId) {
                       @if (s.planTime) {
                         <a class="timeline-bar" [class.is-urgent]="s.urgent" [class.has-conflict]="!!conflictNote(s)"
+                          [class.is-overlap]="isOverlap(s)"
                           [style.left.%]="barLeft(s)" [routerLink]="['/patients', s.operId]"
                           [attr.aria-label]="(s.planTime | date:'HH:mm') + ' ' + (s.name || '') + ' ' + (s.operName || '手术安排') + (conflictNote(s) ? '，' + conflictNote(s) : '')">
                           <strong class="num">{{ s.planTime | date:'HH:mm' }}</strong>
                           <span>{{ s.name || '—' }} · {{ s.phaseLabel || s.scheduleFlag || '待确认' }}</span>
-                          @if (conflictNote(s)) { <em>间隔提示</em> }
+                          @if (isOverlap(s)) { <em class="overlap-em">{{ overlapLabel(s) }}</em> } @else if (conflictNote(s)) { <em>间隔提示</em> }
                         </a>
                       }
                     }
@@ -197,7 +213,7 @@
           </div>
           <p>{{ s.srcDeptName || '科室待确认' }} @if (s.mazuiMethod) { · {{ s.mazuiMethod }} }</p>
           @if (showConflict && conflictNote(s)) {
-            <p class="conflict-line"><span class="conflict-tag">间隔提示</span> {{ conflictNote(s) }}，请人工核对</p>
+            <p class="conflict-line"><span class="conflict-tag">{{ isOverlap(s) ? overlapLabel(s) : '间隔提示' }}</span> {{ conflictNote(s) }}，请人工核对</p>
           }
         </a>
       </ng-template>

@@ -1,4 +1,6 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { RealtimeService } from '../../core/realtime.service';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -18,11 +20,14 @@ type SortMode = 'newest' | 'oldest';
   templateUrl: './notifications.page.html',
   styleUrl: './notifications.page.scss',
 })
-export class NotificationsPage implements OnInit {
+export class NotificationsPage implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private tokens = inject(TokenService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private realtime = inject(RealtimeService);
+  private subs = new Subscription();
+  hasNewEvents = false;
 
   list: NotificationItem[] = [];
   pendingCount: number | null = null;
@@ -80,11 +85,28 @@ export class NotificationsPage implements OnInit {
     if (qp.get('pin') === '0') this.pinHigh = false;
     this.overdueOnly = qp.get('overdue') === '1';
     this.load();
+    // 实时事件：无正在进行的操作时静默刷新，否则提示点击刷新，避免打断转交输入。
+    this.subs.add(this.realtime.events$.subscribe(() => {
+      if (this.actingId || this.processingId || this.transferOpenId) {
+        this.hasNewEvents = true;
+      } else {
+        this.load(true);
+      }
+    }));
   }
 
-  load(): void {
+  ngOnDestroy(): void {
+    this.subs.unsubscribe();
+  }
+
+  refreshFromBanner(): void {
+    this.hasNewEvents = false;
+    this.load(true);
+  }
+
+  load(silent = false): void {
     const seq = ++this.seq;
-    this.loading = true;
+    if (!silent) this.loading = true;
     this.error = '';
     this.api.notifications().subscribe({
       next: (res) => {

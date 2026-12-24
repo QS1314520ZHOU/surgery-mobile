@@ -1,4 +1,6 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { RealtimeService } from '../../core/realtime.service';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { ApiService, MessageItem } from '../../core/api.service';
@@ -6,13 +8,20 @@ import { BottomNavComponent } from '../../core/bottom-nav.component';
 
 @Component({selector:'app-messages',imports:[DatePipe,BottomNavComponent],
 templateUrl:'./messages.page.html',styleUrl:'./messages.page.scss'})
-export class MessagesPage implements OnInit {
+export class MessagesPage implements OnInit, OnDestroy {
   private api=inject(ApiService); private router=inject(Router);
+  private realtime=inject(RealtimeService); private subs=new Subscription();
   list:MessageItem[]=[]; unreadCount=0; loading=true; error=''; markingId='';
   ackingId=''; ackError='';
-  ngOnInit(){ this.load(); }
-  load(){
-    this.loading=true; this.error='';
+  ngOnInit(){
+    this.load();
+    // 实时事件到达时静默刷新列表（不闪加载态）。
+    this.subs.add(this.realtime.events$.subscribe(()=>this.load(true)));
+  }
+  ngOnDestroy(){ this.subs.unsubscribe(); }
+  load(silent=false){
+    if(!silent) this.loading=true;
+    this.error='';
     this.api.messages().subscribe({
       next:res=>{
         this.loading=false;

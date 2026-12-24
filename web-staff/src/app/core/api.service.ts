@@ -152,6 +152,47 @@ export interface ConsultMessage {
 export interface SummaryDraftSource {
   label: string;
   value?: string;
+  /** 来源定位：如 documents/checks/questionnaire/basic，供详情页滚动定位。 */
+  locator?: string;
+  target?: string;
+}
+
+export interface RealtimeEvent {
+  type?: string;
+  title?: string;
+  content?: string;
+  time?: string;
+  operId?: string;
+  [key: string]: unknown;
+}
+
+export interface StaffEventsData {
+  serverTime?: string;
+  pendingCount?: number;
+  events?: RealtimeEvent[];
+}
+
+export interface KnowledgeEntry {
+  id: string;
+  title: string;
+  body?: string;
+  snippet?: string;
+  stage?: string;
+  source?: string;
+  version?: string;
+  updatedAt?: string;
+  createdAt?: string;
+  createdBy?: string;
+  /** pending 待审核 / reviewed 已审核 / returned 已退回（兼容 approved 等） */
+  status?: string;
+  reviewed?: boolean;
+  /** 系统种子条目只读，不可审核修改 */
+  seed?: boolean;
+  readonly?: boolean;
+  reviewComment?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  [key: string]: unknown;
 }
 
 export interface SummaryDraftGenerated {
@@ -432,6 +473,40 @@ export class ApiService {
     return this.http.post<ApiResponse<{ ok: boolean } & SummaryDraftSaved>>(
       `/api/staff/patients/${encodeURIComponent(operId)}/summary-draft/save`,
       { content }
+    );
+  }
+
+  /** 实时事件增量轮询：since 为上次 serverTime，首次不传只建立基线。 */
+  events(since?: string): Observable<ApiResponse<StaffEventsData>> {
+    return this.http.get<ApiResponse<StaffEventsData>>('/api/staff/events', {
+      params: since ? { since } : {},
+    });
+  }
+
+  knowledgeEntries(status?: string): Observable<ApiResponse<{ list: KnowledgeEntry[] }>> {
+    return this.http.get<ApiResponse<{ list: KnowledgeEntry[] }>>(
+      '/api/staff/knowledge/entries',
+      { params: status && status !== 'all' ? { status } : {} }
+    );
+  }
+
+  createKnowledgeEntry(req: {
+    title: string;
+    body: string;
+    stage?: string;
+    source?: string;
+  }): Observable<ApiResponse<KnowledgeEntry>> {
+    return this.http.post<ApiResponse<KnowledgeEntry>>('/api/staff/knowledge/entries', req);
+  }
+
+  reviewKnowledgeEntry(
+    id: string,
+    result: 'reviewed' | 'returned',
+    comment?: string
+  ): Observable<ApiResponse<{ ok: boolean } & Partial<KnowledgeEntry>>> {
+    return this.http.post<ApiResponse<{ ok: boolean } & Partial<KnowledgeEntry>>>(
+      `/api/staff/knowledge/entries/${encodeURIComponent(id)}/review`,
+      comment ? { result, comment } : { result }
     );
   }
 

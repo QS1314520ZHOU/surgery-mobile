@@ -1,0 +1,5 @@
+.create { margin-top: 24rpx; width: 100%; }
+.share-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx;
+  padding: 20rpx 0; border-bottom: 2rpx solid var(--line); }
+.mini { min-height: 64rpx; line-height: 64rpx; }
+.note { margin-top: 16rpx; }

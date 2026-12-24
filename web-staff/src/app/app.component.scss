@@ -1,0 +1,16 @@
+
+/* 实时事件轻提示条：可点击跳转到待办/留言/交接。 */
+.realtime-toast {
+  position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 50%;
+  transform: translateX(-50%); z-index: 59;
+  display: flex; align-items: center; gap: 8px;
+  width: max-content; max-width: calc(100vw - 28px); min-height: 44px;
+  padding: 10px 14px; border-radius: 999px; cursor: pointer;
+  background: rgba(15, 42, 68, .96); border: 1px solid rgba(255,255,255,.18);
+  color: #fff; font-size: 13px; font-weight: 700; line-height: 1.4; text-align: left;
+  box-shadow: 0 12px 30px rgba(15, 42, 68, .30);
+}
+.realtime-toast-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #0db894; }
+.realtime-toast-text { overflow-wrap: anywhere; }
+.realtime-toast-go { flex: none; color: #7fe3cb; }
+.realtime-toast-close { flex: none; padding: 4px 2px 4px 6px; opacity: .75; }

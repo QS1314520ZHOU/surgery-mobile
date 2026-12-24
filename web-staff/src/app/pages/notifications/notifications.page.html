@@ -4,6 +4,10 @@
     <div class="sub">待办工作台@if (pendingCount !== null) { · 待处理 {{ pendingCount }} 条 }</div>
   </div>
   <div class="content">
+    @if (hasNewEvents) {
+      <button type="button" class="new-events-banner" (click)="refreshFromBanner()">有新的待办动态，点击刷新</button>
+    }
+
     @if (processError) {
       <p class="error" style="margin: 0 16px 10px" role="alert">{{ processError }}</p>
     }

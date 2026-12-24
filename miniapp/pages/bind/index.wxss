@@ -1,0 +1,4 @@
+.sms-row { display: flex; gap: 16rpx; }
+.sms-input { flex: 1; }
+.sms-btn { flex-shrink: 0; }
+.hint { margin-top: 12rpx; }

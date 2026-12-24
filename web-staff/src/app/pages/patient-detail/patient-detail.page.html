@@ -13,7 +13,7 @@
       </div>
     }
     @if (detail; as d) {
-      <div class="detail-head">
+      <div class="detail-head" id="detail-basic">
         <div class="name-row">
           <span class="nm">{{ pv('patient.name') }}</span>
           <span class="sub num">{{ pv('patient.strAge') }}</span>
@@ -44,7 +44,7 @@
         <p class="source-note">数据来源：手术麻醉系统（只读）· 进度由现有状态映射，预计时间可能变化；核查记录保存在应用自有库。</p>
       </div>
 
-      <div class="section-title">术前资料完整性</div>
+      <div class="section-title" id="detail-completeness">术前资料完整性</div>
       <div class="panel loop-panel">
         @if (completenessLoading) {
           <p class="muted" role="status">正在检查资料完整性…</p>
@@ -78,7 +78,7 @@
         }
       </div>
 
-      <div class="section-title">术前问卷审核</div>
+      <div class="section-title" id="detail-questionnaire">术前问卷审核</div>
       <div class="panel loop-panel">
         @if (questionnaireLoading) {
           <p class="muted" role="status">正在加载患者术前问卷…</p>
@@ -114,7 +114,7 @@
         }
       </div>
 
-      <div class="section-title">准备事项发布</div>
+      <div class="section-title" id="detail-prep">准备事项发布</div>
       <div class="panel loop-panel">
         <p class="source-note loop-note">医护发布 → 患者阅读确认 → 此处查看确认状态，形成准备闭环。</p>
         @if (prepLoading) {
@@ -160,7 +160,7 @@
         </div>
       </div>
 
-      <div class="section-title">进度节点</div>
+      <div class="section-title" id="detail-progress">进度节点</div>
       <div class="panel">
         @if (nodes().length) {
           <div class="timeline">
@@ -179,7 +179,7 @@
         }
       </div>
 
-      <div class="section-title">术前核查</div>
+      <div class="section-title" id="detail-checks">术前核查</div>
       @if (checksError) {
         <div class="state-view is-error" role="alert">
           <p>{{ checksError }}</p>
@@ -237,10 +237,15 @@
           placeholder="点击“生成草稿”后在此编辑，或直接填写摘要草稿。"></textarea>
         @if (summarySources.length) {
           <div class="summary-sources">
-            <div class="summary-sources-title">来源字段</div>
+            <div class="summary-sources-title">来源字段（点击定位到对应区域）</div>
             @for (s of summarySources; track s.label) {
-              <div class="doc-line"><span class="k">{{ s.label }}</span><span class="v">{{ s.value || '—' }}</span></div>
+              <button type="button" class="doc-line source-line" (click)="scrollToSource(s)"
+                [attr.aria-label]="'定位来源：' + s.label">
+                <span class="k">{{ s.label }}@if (s.locator || s.target) { <small class="source-locator">{{ s.locator || s.target }}</small> }</span>
+                <span class="v">{{ s.value || '—' }} <span class="source-go">定位 ›</span></span>
+              </button>
             }
+            @if (sourceHint) { <p class="source-note" role="status">{{ sourceHint }}</p> }
           </div>
         }
         <div class="summary-meta">
@@ -293,7 +298,7 @@
 
       </div>
 
-      <div class="section-title">文书 · 只读</div>
+      <div class="section-title" id="detail-documents">文书 · 只读</div>
       <div class="doc-tabs" role="tablist" aria-label="文书分类">
         @for (t of docTypes; track t.key) {
           <button type="button" role="tab" class="doc-tab" [class.active]="docType === t.key"

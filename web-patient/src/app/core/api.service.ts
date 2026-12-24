@@ -127,6 +127,13 @@ export interface ConsultMessage {
 export interface ConsultMessagesData {
   list:ConsultMessage[]; disclaimer?:string;
 }
+export interface RealtimeEvent {
+  type?:string; title?:string; content?:string; time?:string; operId?:string;
+  [key:string]:unknown;
+}
+export interface PatientEventsData {
+  serverTime?:string; events?:RealtimeEvent[]; unreadCount?:number;
+}
 export interface ConsultInfo {
   operId:string; patient?:Record<string,unknown>; operName?:string; diagnosis?:string;
   mazuiMethodHis?:string; operLevel?:string;
@@ -224,6 +231,11 @@ export class ApiService {
   }
   knowledgeSearch(q:string){
     return this.http.get<ApiResponse<{list:KnowledgeItem[]}>>('/api/patient/knowledge/search',{params:{q}});
+  }
+  /** 实时事件增量轮询：since 为上次 serverTime，首次不传只建立基线。 */
+  events(since?:string){
+    return this.http.get<ApiResponse<PatientEventsData>>('/api/patient/events',
+      {params: since ? {since} : {}});
   }
   /** 平台配置（小程序/订阅消息是否开通）；接口未上线时调用方静默兜底。 */
   platformConfig(){

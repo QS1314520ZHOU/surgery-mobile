@@ -1,4 +1,6 @@
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, OnDestroy, inject } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { RealtimeService } from './realtime.service';
 import { Router, RouterLink } from '@angular/router';
 
 /**
@@ -16,13 +18,27 @@ import { Router, RouterLink } from '@angular/router';
           [routerLink]="item.path"
           [class.active]="isActive(item.path)"
           [attr.aria-current]="isActive(item.path) ? 'page' : null"
-        >{{ item.label }}</a>
+        >{{ item.label }}@if (item.path === '/notifications' && pendingCount) {
+            <span class="nav-badge" [attr.aria-label]="'待处理 ' + pendingCount + ' 条'">{{ pendingCount > 99 ? '99+' : pendingCount }}</span>
+          }</a>
       }
     </nav>
   `,
 })
-export class BottomNavComponent {
+export class BottomNavComponent implements OnDestroy {
   private router = inject(Router);
+  private realtime = inject(RealtimeService);
+  pendingCount: number | null = null;
+  private subs = new Subscription();
+
+  constructor() {
+    this.realtime.start();
+    this.subs.add(this.realtime.pendingCount$.subscribe(n => (this.pendingCount = n)));
+  }
+
+  ngOnDestroy(): void {
+    this.subs.unsubscribe();
+  }
 
   /** 详情页等子页面可显式指定归属，如患者详情传 active="/patients"。 */
   @Input() active = '';

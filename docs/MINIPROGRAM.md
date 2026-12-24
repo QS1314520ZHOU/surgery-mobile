@@ -12,7 +12,7 @@
 | 后端业务接口（患者/医护/家属/交接班） | 已有，移动网页与小程序共用同一套 `/api/**` |
 | `GET /api/platform/config` | 已实现：返回 `wechatMiniEnabled`（配置开关且密钥齐全才为 true）、`subscribeTemplates`、`note` |
 | `POST /api/platform/wechat/login` | 占位：未启用/缺密钥/未接入换取 openid 均返回 501 并说明原因；`code` 为空返回 400 |
-| 小程序前端工程 | 未建（需院方主体账号与 AppID 后创建） |
+| 小程序前端工程 | 患者端原生工程已建 `miniapp/`（touristappid 占位，未在开发者工具/真机实测）；医护端未建 |
 | 订阅消息发送 | 未接（需模板审核通过后实现发送与授权记录） |
 | 微信支付/医保等 | 不在本项目范围 |
 
@@ -159,3 +159,48 @@ app:
 - [ ] onShow 刷新、后台停轮询、筛选恢复、大字号、弱网失败重试
 - [ ] 体验版连测试环境全流程联调（绑定→进度→家属查看→随访→访视→交接班确认）
 - [ ] 提审材料：功能截图、测试账号、隐私协议、类目资质
+
+
+## 9. 患者端原生工程（miniapp/，本轮新增）
+
+工程位置：仓库根目录 `miniapp/`，原生结构（app.js/app.json/app.wxss、
+project.config.json、sitemap.json、utils/api.js、utils/format.js、utils/config.js）。
+页面：home / surgeries / progress / messages / education / family（家属脱敏只读，
+分享路径 `pages/family/index?token=`）/ bind / profile / consult；
+tabBar 为首页/手术/消息/我的。对接现有 `/api/patient/*`、`/api/family/{token}`、
+`/api/platform/config`，token 存本地存储并以 `X-Token` 头发送，401 清会话跳绑定页
+（家属公开接口除外）。订阅消息入口在「我的」页，按 platform/config 判断，
+未开通时如实提示「待开通」，不假装可订阅。
+
+### 导入微信开发者工具步骤
+1. 打开微信开发者工具 → 导入项目 → 选择仓库 `miniapp/` 目录。
+2. AppID：`project.config.json` 中为占位 `touristappid`，替换为院方小程序 AppID
+   （无 AppID 时可用测试号/游客模式看界面，但订阅消息、真机分享等能力受限）。
+3. 接口地址：改 `utils/config.js` 的 `baseUrl` 为院方备案 HTTPS 域名（BFF）；
+   本地联调可在开发者工具勾选「不校验合法域名、web-view 域名、TLS 版本以及 HTTPS 证书」，
+   或在控制台执行 `wx.setStorageSync('api_base_url','http://127.0.0.1:8080')` 覆盖。
+4. 编译运行，依次验证绑定 → 首页 → 手术进度 → 消息确认 → 家属分享 → 咨询留言。
+5. 体验版：上传代码 → 微信公众平台设为体验版 → 添加体验成员真机扫码。
+
+### 替换 AppID 与域名白名单
+- AppID 只改 `project.config.json` 的 `appid`；AppSecret 只存服务端环境变量，
+  绝不写进小程序包体或仓库。
+- 微信公众平台 → 开发管理 → 开发设置 → 服务器域名：request 合法域名填 BFF 的
+  HTTPS 域名（须备案、证书完整链）；本期不需要 uploadFile/downloadFile/socket 域名。
+- 院内系统仅内网可达时，经院方 DMZ 反向代理/网关暴露 BFF，不得直连 Mongo/ORDB。
+- 订阅消息模板在公众平台申请审核后，模板 ID 经后端
+  `WECHAT_SUBSCRIBE_TEMPLATES` 环境变量注入，前端从 `/api/platform/config` 读取。
+
+### 真机预览验收清单（尚未实测）
+- [ ] 开发者工具导入无报错，9 个页面均可打开，tabBar 切换与未读角标正常
+- [ ] 绑定/解绑/401 跳绑定，家属页免绑定且不被 401 误伤
+- [ ] 首页状态/下一步、进度时间轴、消息已读与确认回执、宣教分阶段
+- [ ] 家属分享卡片落地、撤销/过期失效、分享标题脱敏
+- [ ] 咨询留言提交与医护回复展示，非急诊提示可见
+- [ ] 订阅消息：未开通提示正确；开通后授权同意/拒绝路径正常
+- [ ] onShow 刷新、下拉刷新、弱网失败重试、安全区与小屏排版
+- [ ] 真机（iOS/Android 各一台）预览全流程，体验版连测试环境不连生产
+
+明确：本工程仅做 JS 语法与 JSON 合法性静态校验，**未在微信开发者工具编译、
+未真机预览、未连后端联调**；微信登录（jscode2session）与订阅消息发送仍待
+院方 AppID/AppSecret/模板就绪后接入。

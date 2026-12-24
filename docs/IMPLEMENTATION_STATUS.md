@@ -126,6 +126,22 @@
 - 咨询留言：回复责任角色与时限、是否纳入病历/随访记录待确认；明确非急诊通道，紧急情况引导线下联系。
 - 摘要审核：审核人是否须与保存人不同（四眼原则）、审核通过后写回位置待确认。
 
+## AI 知识库升级与消息实时联动已实现（后端接口，2026-12-24）
+
+| 需求 | 接口 | 说明 |
+|---|---|---|
+| 知识库管理 | `GET/POST /api/staff/knowledge/entries`、`POST /api/staff/knowledge/entries/{id}/review` | 自有库 `knowledge_entries{title,body,stage,source,version,keywords,reviewStatus:pending/approved/returned,createdBy,createdAt,reviewedBy,reviewedAt,updatedAt}`；新建为 pending，审核 approved/returned 并审计（不记正文）；列表合并种子条目只读展示（`builtin:true`，种子 reviewStatus=pending 待院方审核，status=all/pending 时含种子），含 pending/approved/returned/builtin 计数 |
+| 检索与 app-help 引用 | `GET /api/patient/knowledge/search`、`GET /api/staff/knowledge/search`、`POST /api/app-help` | 患者检索/app-help 仅合并种子+已审核（approved）自定义条目，pending/returned 不参与；医护检索含未审核并标注；命中与 sources 均含 `reviewStatus/builtin`；已审核条目回答注明「院内知识库已审核资料」，种子仍注明待院方审核；宣教列表同步合并已审核的术前/当天/术后自定义条目 |
+| 摘要来源定位 | `POST /api/staff/patients/{operId}/summary-draft` | sources 每项增加 `locator`（basic/documents/anesthesia/documents/checks/survey/progress/schedule）与可跳转锚点提示 `target`（如 `#documents/#checks/#survey`），保留 label/value |
+| 实时事件轮询 | `GET /api/patient/events?since=<epochMillis>`、`GET /api/staff/events?since=` | 轮询方案（WebSocket/SSE 待院内网关确认，事件结构兼容升级）；since 缺失默认近 24h、窗口最长 7 天、上限 50 条倒序；返回 `{serverTime(epochMillis),serverTimeIso,since,events[{type,title,time,operId?,refId}],total,pollNote}`，患者端另含 `unreadCount`、医护端另含 `pendingCount`（与待办中心同口径）。患者事件：留言回复/准备发布/问卷审核/未读消息/确认回执；医护事件：新咨询/交接收到与确认/质控指派整改复核/待办认领转交处理（与本人相关）。基于自有库时间戳聚合，只读 ORDB 校验归属 |
+
+新增自有库集合：`knowledge_entries`。建议查询索引：`knowledge_entries(reviewStatus,updatedAt)`、`consult_messages(visitID,repliedAt)`、`prep_publications(operId,publishedAt)`、`preop_questionnaires(visitID,reviewedAt)`、`staff_task_processes(assignee,updatedAt)`。
+
+### 本轮仍待院方确认
+
+- 知识库审核责任：谁可创建/审核（当前任意已登录医护，RBAC 未落地）、审核是否须双人、种子条目院方审核后如何转正、条目版本与失效机制待确认。
+- 实时联动：轮询间隔与院内网关长连接（WebSocket/SSE）方案、事件保留与已读游标是否落库待确认；当前为无状态时间戳轮询，重复拉取靠前端按 refId+time 去重。
+
 ## 上线阻断项（未解决前不得正式上线）
 
 1. **演示通道仍保留**（本轮按要求不删除）：演示短信验证码、医护演示口令。正式环境必须关闭/清空，并接入 HIS 取号 + 真实短信通道、统一身份认证。
@@ -150,8 +166,8 @@
 ## 自动化测试（后端单元测试）
 
 - 位置：`server/src/test/java/com/hospital/surgerymobile/service/`，JUnit 5 + Mockito（由 `spring-boot-starter-test` 提供），纯单元测试：mock `MongoTemplate` 与协作 Service，不启动 Spring 上下文、不连真实 Mongo。
-- 覆盖（88 个用例）：`KnowledgeServiceTest`（检索排序/无结果/空查询/来源版本/医疗问题判定/引用/宣教条目）、`StaffHandoverServiceTest`（交接班参数校验、确认 404/403/幂等/成功）、`PatientExtrasServiceFamilyTest`（家属授权 active/expired/revoked 状态、脱敏字段白名单、scope 边界、创建校验与归属）、`StaffServiceStatsTest`（质控分母为 0 时 rate=null、每日量补零、旧比率口径、days 校验）、`PatientFlowServiceMessagesTest`（消息确定性 ID、阶段变更换 ID、未排班无排班通知、取消/急诊/术后消息、已读合并与未读计数）、`BusinessLoopServiceTest`（术前问卷校验/归属/审核、康复日记 pain 校验、准备发布校验与 version 递增）、`BusinessLoopTasksTest`（dueAt 规则、认领/转交/处理状态机、完整性 ok/missing/unknown 与分母、消息 ack 幂等与 needAck 合并）、`QualityConsultServiceTest`（质控整改状态机/校验/404、咨询留言校验/归属/脱敏/回复）、`RemainingListTest`（周转间隔均值中位数与样本不足、每日趋势分母为零、交接逐项确认/工号匹配/幂等、批量分配 skipped、摘要审核流）。
+- 覆盖（97 个用例）：`KnowledgeServiceTest`（检索排序/无结果/空查询/来源版本/医疗问题判定/引用/宣教条目）、`StaffHandoverServiceTest`（交接班参数校验、确认 404/403/幂等/成功）、`PatientExtrasServiceFamilyTest`（家属授权 active/expired/revoked 状态、脱敏字段白名单、scope 边界、创建校验与归属）、`StaffServiceStatsTest`（质控分母为 0 时 rate=null、每日量补零、旧比率口径、days 校验）、`PatientFlowServiceMessagesTest`（消息确定性 ID、阶段变更换 ID、未排班无排班通知、取消/急诊/术后消息、已读合并与未读计数）、`BusinessLoopServiceTest`（术前问卷校验/归属/审核、康复日记 pain 校验、准备发布校验与 version 递增）、`BusinessLoopTasksTest`（dueAt 规则、认领/转交/处理状态机、完整性 ok/missing/unknown 与分母、消息 ack 幂等与 needAck 合并）、`QualityConsultServiceTest`（质控整改状态机/校验/404、咨询留言校验/归属/脱敏/回复）、`RemainingListTest`（周转间隔均值中位数与样本不足、每日趋势分母为零、交接逐项确认/工号匹配/幂等、批量分配 skipped、摘要审核流）、`KnowledgeAdminEventsTest`（知识条目创建校验/列表合并种子/审核状态机/患者检索排除 pending 与医护检索标注/已审核引用、事件 since 解析与上限、双端事件聚合）。
 - 正常环境运行：`cd server && mvn test`。
-- 本环境 Maven 中央仓库经代理 SSL 失败，改用等价方式实际运行并通过（88/88）：curl 下载 junit-platform-console-standalone 1.9.3、mockito-core 4.5.1、byte-buddy、objenesis 到本地 jars 目录（已有 spring/mongo/jackson），`javac -encoding UTF-8 --release 15 -cp 'jars/*'` 编译 main+test 后，用 junit-platform-console-standalone 以显式 jar 列表为 classpath 扫描运行（控制台不展开 classpath 通配符，需逐个列出 jar）。
+- 本环境 Maven 中央仓库经代理 SSL 失败，改用等价方式实际运行并通过（97/97）：curl 下载 junit-platform-console-standalone 1.9.3、mockito-core 4.5.1、byte-buddy、objenesis 到本地 jars 目录（已有 spring/mongo/jackson），`javac -encoding UTF-8 --release 15 -cp 'jars/*'` 编译 main+test 后，用 junit-platform-console-standalone 以显式 jar 列表为 classpath 扫描运行（控制台不展开 classpath 通配符，需逐个列出 jar）。
 - 未覆盖：需真实 Mongo 的集成路径（绑定/随访落库、待办处理、访视/摘要保存、质控周期聚合的真实字段口径、交接班并发确认），后续在测试库或 Testcontainers 环境补集成测试，并与主流程联调一并验收。
 - 仍需在测试 Mongo 环境执行 `mvn -DskipTests package` 及主流程联调（绑定→消息已读→准备确认→随访去重→医护待办处理→核查→质控；家属授权创建→家属查看→撤销/过期→随访任务→医护访视分配/记录→质控周期指标→知识检索→摘要草稿生成/保存→交接班创建/确认/待办提醒）后方可验收。

@@ -47,6 +47,7 @@ export class PatientDetailPage implements OnInit {
   // 摘要草稿：生成后可编辑，保存前不视为正式记录
   summaryContent = '';
   summarySources: SummaryDraftSource[] = [];
+  sourceHint = '';
   summaryDisclaimer = '';
   summaryGeneratedAt = '';
   summarySavedBy = '';
@@ -590,5 +591,33 @@ export class PatientDetailPage implements OnInit {
     }
     if (cur == null || cur === '') return '—';
     return String(cur);
+  }
+
+  /** 摘要来源定位：按 locator/target 或标签关键词滚动到详情对应区域。 */
+  scrollToSource(s: SummaryDraftSource): void {
+    const hint = `${s.target || ''} ${s.locator || ''} ${s.label || ''}`.toLowerCase();
+    const map: [RegExp, string, string][] = [
+      [/document|文书|麻醉单|术前单|复苏|镇痛/, 'detail-documents', '文书区域'],
+      [/check|核查/, 'detail-checks', '术前核查区域'],
+      [/questionnaire|问卷|自报/, 'detail-questionnaire', '术前问卷区域'],
+      [/completeness|完整性|缺项/, 'detail-completeness', '资料完整性区域'],
+      [/prep|准备/, 'detail-prep', '准备事项区域'],
+      [/progress|timeline|进度|节点|阶段/, 'detail-progress', '进度节点区域'],
+      [/basic|patient|诊断|手术|科室|asa|禁食|麻醉/, 'detail-basic', '患者基本信息区域'],
+    ];
+    const hit = map.find(([re]) => re.test(hint));
+    if (!hit) {
+      this.sourceHint = `来源「${s.label}」暂无对应定位区域，请在详情中人工核对。`;
+      return;
+    }
+    const el = document.getElementById(hit[1]);
+    if (!el) {
+      this.sourceHint = `未找到${hit[2]}，请刷新后重试。`;
+      return;
+    }
+    this.sourceHint = `已定位到${hit[2]}：${s.label}`;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.classList.add('source-flash');
+    setTimeout(() => el.classList.remove('source-flash'), 1600);
   }
 }

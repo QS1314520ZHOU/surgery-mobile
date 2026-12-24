@@ -6,6 +6,7 @@ import com.hospital.surgerymobile.model.LoginRequest;
 import com.hospital.surgerymobile.service.BusinessLoopService;
 import com.hospital.surgerymobile.service.KnowledgeService;
 import com.hospital.surgerymobile.service.QualityConsultService;
+import com.hospital.surgerymobile.service.RealtimeEventService;
 import com.hospital.surgerymobile.service.StaffExtrasService;
 import com.hospital.surgerymobile.service.StaffHandoverService;
 import com.hospital.surgerymobile.service.StaffService;
@@ -32,11 +33,13 @@ public class StaffController {
     private final StaffHandoverService handovers;
     private final BusinessLoopService loop;
     private final QualityConsultService qualityConsult;
+    private final RealtimeEventService events;
 
     public StaffController(StaffService service, StaffWorkbenchService workbench,
                            StaffExtrasService extras, KnowledgeService knowledge,
                            StaffHandoverService handovers, BusinessLoopService loop,
-                           QualityConsultService qualityConsult) {
+                           QualityConsultService qualityConsult,
+                           RealtimeEventService events) {
         this.service = service;
         this.workbench = workbench;
         this.extras = extras;
@@ -44,6 +47,7 @@ public class StaffController {
         this.handovers = handovers;
         this.loop = loop;
         this.qualityConsult = qualityConsult;
+        this.events = events;
     }
 
     @PostMapping("/login")
@@ -222,7 +226,74 @@ public class StaffController {
             @RequestParam(value = "token", required = false) String queryToken) {
         try {
             service.requireStaff(firstNonBlank(token, queryToken));
-            return ApiResponse.ok(knowledge.search(q));
+            return ApiResponse.ok(knowledge.searchForStaff(q));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        }
+    }
+
+
+    @GetMapping("/knowledge/entries")
+    public ApiResponse<Map<String, Object>> knowledgeEntries(
+            @RequestParam(value = "status", required = false) String status,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            service.requireStaff(firstNonBlank(token, queryToken));
+            return ApiResponse.ok(knowledge.listEntries(status));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/knowledge/entries")
+    public ApiResponse<Map<String, Object>> createKnowledgeEntry(
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            org.bson.Document session =
+                    service.requireStaff(firstNonBlank(token, queryToken));
+            return ApiResponse.ok(knowledge.createEntry(
+                    session.getString("trueName"), session.getString("staffId"), body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/knowledge/entries/{id}/review")
+    public ApiResponse<Map<String, Object>> reviewKnowledgeEntry(
+            @PathVariable("id") String id,
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            org.bson.Document session =
+                    service.requireStaff(firstNonBlank(token, queryToken));
+            return ApiResponse.ok(knowledge.reviewEntry(id,
+                    session.getString("trueName"), session.getString("staffId"), body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (ApiException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    /** 实时事件轮询：since 为 epochMillis，缺失默认近 24 小时。 */
+    @GetMapping("/events")
+    public ApiResponse<Map<String, Object>> events(
+            @RequestParam(value = "since", required = false) Long since,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(events.staffEvents(
+                    firstNonBlank(token, queryToken), since));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         }

@@ -7,4 +7,12 @@
     网络已恢复，可点击页面刷新按钮获取最新信息
   </div>
 }
+@if (toast(); as t) {
+  <button type="button" class="realtime-toast" role="status" aria-live="polite" (click)="openToast()">
+    <span class="realtime-toast-dot" aria-hidden="true"></span>
+    <span class="realtime-toast-text">{{ t.title }}</span>
+    <span class="realtime-toast-go">查看 ›</span>
+    <span class="realtime-toast-close" role="button" aria-label="关闭提示" (click)="dismissToast($event)">✕</span>
+  </button>
+}
 <router-outlet />

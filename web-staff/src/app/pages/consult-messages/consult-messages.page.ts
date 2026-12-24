@@ -1,4 +1,6 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { RealtimeService } from '../../core/realtime.service';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -15,11 +17,14 @@ type ConsultFilter = 'pending' | 'all';
   templateUrl: './consult-messages.page.html',
   styleUrl: './consult-messages.page.scss',
 })
-export class ConsultMessagesPage implements OnInit {
+export class ConsultMessagesPage implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private tokens = inject(TokenService);
+  private realtime = inject(RealtimeService);
+  private subs = new Subscription();
+  hasNewEvents = false;
 
   readonly filters: { value: ConsultFilter; label: string }[] = [
     { value: 'pending', label: '待回复' },
@@ -45,11 +50,25 @@ export class ConsultMessagesPage implements OnInit {
     const s = this.route.snapshot.queryParamMap.get('status');
     if (s === 'pending' || s === 'all') this.filter = s;
     this.load();
+    this.subs.add(this.realtime.events$.subscribe((events) => {
+      if (!events.some((e) => /consult|留言/i.test(e.type || ''))) return;
+      if (this.submittingId) this.hasNewEvents = true;
+      else this.load(true);
+    }));
   }
 
-  load(): void {
+  ngOnDestroy(): void {
+    this.subs.unsubscribe();
+  }
+
+  refreshFromBanner(): void {
+    this.hasNewEvents = false;
+    this.load(true);
+  }
+
+  load(silent = false): void {
     const seq = ++this.seq;
-    this.loading = true;
+    if (!silent) this.loading = true;
     this.error = '';
     this.api.consultMessages(this.filter).subscribe({
       next: (res) => {

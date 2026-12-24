@@ -9,6 +9,11 @@
       <p>留言回复可能需要等待。如出现明显不适、疼痛加重或其他紧急情况，请立即联系病房医护或前往急诊，不要等待留言回复。</p>
     </div>
 
+    @if (hasNewReply) {
+      <button type="button" class="new-reply-banner" (click)="hasNewReply=false; load(true)">
+        医护有新回复，列表已更新 · 点击确认
+      </button>
+    }
     <div class="section-title">给医护留言</div>
     <div class="form-panel">
       @if (surgeries.length) {

@@ -1,0 +1,35 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="state">加载中…</view>
+  <view wx:elif="{{!profile}}">
+    <view class="hero"><view class="title">我的</view><view class="sub">尚未绑定住院信息</view></view>
+    <button class="btn" bindtap="goBind">去绑定</button>
+  </view>
+  <block wx:else>
+    <view class="hero">
+      <view class="title">{{profile.name || '患者'}}</view>
+      <view class="sub">绑定状态：{{profile.bindingStatus === 'bound' ? '已绑定' : (profile.bindingStatus || '已绑定')}}</view>
+      <view class="sub">手术 {{profile.surgeryCount || 0}} 台 · 未读消息 {{profile.unreadCount || 0}}</view>
+    </view>
+    <view class="card">
+      <view class="h2">家属授权</view>
+      <view class="muted">生成分享链接，家属免登录查看脱敏进度（不含诊断与文书），可随时撤销。</view>
+      <button class="btn mint create" loading="{{creating}}" disabled="{{creating}}" bindtap="createShare">创建授权（72小时）</button>
+      <button wx:if="{{sharePath}}" class="btn ghost create" open-type="share">分享给家属</button>
+      <view wx:for="{{shares}}" wx:key="shareToken" class="share-row">
+        <view>
+          <text class="tag {{item.status==='active' ? 'mint' : 'amber'}}">{{item.statusLabel}}</text>
+          <text class="muted"> {{item.scopeLabel}} · 到期 {{item.expiresText}}</text>
+        </view>
+        <button wx:if="{{item.status==='active'}}" class="btn ghost mini" size="mini"
+          data-token="{{item.shareToken}}" bindtap="revoke">撤销</button>
+      </view>
+    </view>
+    <view class="card">
+      <view class="h2">消息提醒</view>
+      <view class="muted">手术变更、进度与随访提醒可在站内消息查看。</view>
+      <button class="btn ghost create" bindtap="subscribe">开启微信订阅提醒</button>
+      <view wx:if="{{subscribeNote}}" class="muted note">{{subscribeNote}}</view>
+    </view>
+    <button class="btn ghost" bindtap="unbind">解除绑定</button>
+  </block>
+</view>

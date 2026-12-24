@@ -733,19 +733,19 @@ public class StaffExtrasService {
                 + (doneChecks.isEmpty() ? "" : "（" + String.join("、", doneChecks) + "）");
         String surveyText = survey == null ? "未回收" : surveyText(survey);
 
-        addSource(sources, "患者", name + (sexAge.isBlank() ? "" : "，" + sexAge));
-        addSource(sources, "科室", dept);
-        addSource(sources, "术前诊断", diagnosis);
-        addSource(sources, "拟施手术", surgery);
-        addSource(sources, "麻醉方式", anesthesia);
-        addSource(sources, "当前阶段", phase);
-        addSource(sources, "计划时间", planTime);
-        addSource(sources, "手术间", room);
-        addSource(sources, "ASA", asa);
-        addSource(sources, "术前禁食", fasting);
-        addSource(sources, "文书", docsText);
-        addSource(sources, "术前核查", checksText);
-        addSource(sources, "患者问卷（自报）", surveyText);
+        addSource(sources, "患者", "basic", "#basic", name + (sexAge.isBlank() ? "" : "，" + sexAge));
+        addSource(sources, "科室", "basic", "#basic", dept);
+        addSource(sources, "术前诊断", "basic", "#basic", diagnosis);
+        addSource(sources, "拟施手术", "basic", "#basic", surgery);
+        addSource(sources, "麻醉方式", "documents/anesthesia", "#documents", anesthesia);
+        addSource(sources, "当前阶段", "progress", "#progress", phase);
+        addSource(sources, "计划时间", "schedule", "#progress", planTime);
+        addSource(sources, "手术间", "schedule", "#progress", room);
+        addSource(sources, "ASA", "documents/anesthesia", "#documents", asa);
+        addSource(sources, "术前禁食", "documents/anesthesia", "#documents", fasting);
+        addSource(sources, "文书", "documents", "#documents", docsText);
+        addSource(sources, "术前核查", "checks", "#checks", checksText);
+        addSource(sources, "患者问卷（自报）", "survey", "#survey", surveyText);
 
         String draft = "【摘要草稿，需医护审核】\n"
                 + "患者：" + name + (sexAge.isBlank() ? "" : "（" + sexAge + "）")
@@ -921,10 +921,14 @@ public class StaffExtrasService {
         return parts.isEmpty() ? "已回收（无填写内容）" : String.join("，", parts);
     }
 
-    private void addSource(List<Map<String, Object>> sources, String label, String value) {
+    /** 来源定位：locator 为数据出处，target 为详情页可跳转锚点提示。 */
+    private void addSource(List<Map<String, Object>> sources, String label,
+                           String locator, String target, String value) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("label", label);
         m.put("value", value);
+        m.put("locator", locator);
+        m.put("target", target);
         sources.add(m);
     }
 

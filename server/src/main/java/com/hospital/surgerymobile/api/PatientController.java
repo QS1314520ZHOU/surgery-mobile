@@ -8,6 +8,7 @@ import com.hospital.surgerymobile.service.PatientExtrasService;
 import com.hospital.surgerymobile.service.PatientFlowService;
 import com.hospital.surgerymobile.service.PatientService;
 import com.hospital.surgerymobile.service.QualityConsultService;
+import com.hospital.surgerymobile.service.RealtimeEventService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -29,17 +30,20 @@ public class PatientController {
     private final KnowledgeService knowledge;
     private final BusinessLoopService loop;
     private final QualityConsultService qualityConsult;
+    private final RealtimeEventService events;
 
     public PatientController(PatientService service, PatientFlowService flow,
                              PatientExtrasService extras, KnowledgeService knowledge,
                              BusinessLoopService loop,
-                             QualityConsultService qualityConsult) {
+                             QualityConsultService qualityConsult,
+                             RealtimeEventService events) {
         this.service = service;
         this.flow = flow;
         this.extras = extras;
         this.knowledge = knowledge;
         this.loop = loop;
         this.qualityConsult = qualityConsult;
+        this.events = events;
     }
 
     @PostMapping("/sms/send")
@@ -380,6 +384,21 @@ public class PatientController {
         try {
             return ApiResponse.ok(qualityConsult.myConsultMessages(
                     firstNonBlank(token, queryToken)));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        }
+    }
+
+
+    /** 实时事件轮询：since 为 epochMillis，缺失默认近 24 小时。 */
+    @GetMapping("/events")
+    public ApiResponse<Map<String, Object>> events(
+            @RequestParam(value = "since", required = false) Long since,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(events.patientEvents(
+                    firstNonBlank(token, queryToken), since));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         }
