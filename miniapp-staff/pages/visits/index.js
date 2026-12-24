@@ -13,6 +13,7 @@ Page({
       const data = await api.visits(this.data.filter);
       const list = ((data && data.list) || []).map(v => Object.assign({}, v, {
         timeText: fmt.fmtTime(v.planTime),
+        sex: fmt.sexLabel(v.sex),
         done: v.visitStatus === 'done',
         surveyText: v.survey ? ['疼痛 ' + fmt.orDash(v.survey.pain), '恶心 ' + fmt.orDash(v.survey.nausea),
           '活动 ' + fmt.orDash(v.survey.activity), '睡眠 ' + fmt.orDash(v.survey.sleep)].join(' · ') : ''

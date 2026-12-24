@@ -1376,20 +1376,20 @@ public class StaffExtrasService {
     }
 
     static String dueRuleFor(String source) {
-        if (source == null) return "应用规则：生成后 24 小时内处理（待院方确认）";
+        if (source == null) return "生成后 24 小时内处理";
         switch (source) {
             case "急诊":
-                return "应用规则：急诊待办生成后 2 小时内处理（待院方确认）";
+                return "急诊待办生成后 2 小时内处理";
             case "术前核查":
-                return "应用规则：手术计划时间前完成核查（待院方确认）";
+                return "手术计划时间前完成核查";
             case "资料完整性":
-                return "应用规则：手术计划时间前补齐资料（待院方确认）";
+                return "手术计划时间前补齐资料";
             case "术后访视":
-                return "应用规则：计划手术时间后 3 天内完成访视（待院方确认）";
+                return "计划手术时间后 3 天内完成访视";
             case "交接班":
-                return "应用规则：交接创建后 12 小时内确认（待院方确认）";
+                return "交接创建后 12 小时内确认";
             default:
-                return "应用规则：生成后 24 小时内处理（待院方确认）";
+                return "生成后 24 小时内处理";
         }
     }
 

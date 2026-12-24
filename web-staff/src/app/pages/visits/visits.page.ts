@@ -77,7 +77,10 @@ export class VisitsPage implements OnInit {
         if (seq !== this.seq) return;
         this.loading = false;
         if (res.code === 0) {
-          this.list = res.data.list || [];
+          this.list = (res.data.list || []).map((v) => ({
+            ...v,
+            sex: this.sexLabel(v.sex),
+          }));
           this.pendingCount =
             res.data.pendingCount ??
             this.list.filter((v) => !this.isDone(v)).length;
@@ -127,6 +130,12 @@ export class VisitsPage implements OnInit {
   isDone(v: VisitItem): boolean {
     const s = (v.visitStatus || 'pending').toLowerCase();
     return ['done', 'completed', '已访视', '已完成'].includes(s);
+  }
+
+  sexLabel(sex?: string): string {
+    if (sex === 'male' || sex === '男' || sex === 'm') return '男';
+    if (sex === 'female' || sex === '女' || sex === 'f') return '女';
+    return sex || '';
   }
 
   visitLabel(v: VisitItem): string {

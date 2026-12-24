@@ -10,7 +10,8 @@ Page({
     try {
       const data = await api.patients(this.data.q.trim());
       const list = ((data && data.list) || []).map(p => Object.assign({}, p, {
-        timeText: fmt.fmtTime(p.planTime)
+        timeText: fmt.fmtTime(p.planTime),
+        sex: fmt.sexLabel(p.sex)
       }));
       this.setData({ loading: false, list, total: data && data.total != null ? data.total : list.length });
     } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }

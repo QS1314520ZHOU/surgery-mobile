@@ -2,8 +2,12 @@
 function pad(n) { return n < 10 ? '0' + n : '' + n; }
 function parse(v) {
   if (!v) return null;
-  const d = new Date(String(v).replace(' ', 'T'));
-  return isNaN(d.getTime()) ? null : d;
+  if (v instanceof Date) return isNaN(v.getTime()) ? null : v;
+  const s = String(v);
+  const d = new Date(s.includes('T') ? s : s.replace(' ', 'T'));
+  if (!isNaN(d.getTime())) return d;
+  const d2 = new Date(s);
+  return isNaN(d2.getTime()) ? null : d2;
 }
 function fmtTime(v) {
   const d = parse(v);
