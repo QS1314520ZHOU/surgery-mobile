@@ -1,0 +1,7 @@
+
+.top { margin-top: 24rpx; }
+.picker { line-height: 44rpx; }
+.submit { width: 100%; margin-top: 20rpx; }
+.share-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx;
+  padding: 20rpx 0; border-bottom: 2rpx solid var(--line); }
+.mini { min-height: 64rpx; line-height: 64rpx; }

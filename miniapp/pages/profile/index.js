@@ -23,6 +23,7 @@ Page({
     } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
   goBind() { wx.navigateTo({ url: '/pages/bind/index' }); },
+  goPage(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); },
   async createShare() {
     if (this.data.creating) return;
     this.setData({ creating: true });
@@ -52,10 +53,16 @@ Page({
   async subscribe() {
     try {
       const cfg = await api.platformConfig();
-      const templates = (cfg && (cfg.subscribeTemplates || cfg.subscribeTemplateIds)) || [];
+      let templates = (cfg && (cfg.subscribeTemplates || cfg.subscribeTemplateIds || cfg.templates)) || [];
+      if (templates && !Array.isArray(templates)) templates = Object.values(templates);
+      templates = templates.filter(Boolean);
       const enabled = cfg && (cfg.wechatMiniEnabled || cfg.subscribeMessageEnabled);
-      if (!enabled || !templates.length) {
+      if (!enabled) {
         this.setData({ subscribeNote: '小程序订阅消息待开通，当前请在站内消息查看提醒。' });
+        return;
+      }
+      if (!templates.length) {
+        this.setData({ subscribeNote: '订阅消息已开通但模板待配置，请联系医院管理员。' });
         return;
       }
       wx.requestSubscribeMessage({ tmplIds: templates.slice(0, 3),

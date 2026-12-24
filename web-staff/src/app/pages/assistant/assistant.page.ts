@@ -84,7 +84,7 @@ export class AssistantPage implements OnInit {
   readonly entryFilters: { value: string; label: string }[] = [
     { value: 'all', label: '全部' },
     { value: 'pending', label: '待审核' },
-    { value: 'reviewed', label: '已审核' },
+    { value: 'approved', label: '已审核' },
     { value: 'returned', label: '已退回' },
   ];
   entryFilter = 'all';
@@ -189,7 +189,7 @@ export class AssistantPage implements OnInit {
     this.reviewingId = e.id;
     this.entriesError = '';
     this.entryFeedback = '';
-    this.api.reviewKnowledgeEntry(e.id, result, comment || undefined).subscribe({
+    this.api.reviewKnowledgeEntry(e.id, result === 'reviewed' ? 'approved' : result, comment || undefined).subscribe({
       next: (res) => {
         this.reviewingId = '';
         if (res.code === 0) {

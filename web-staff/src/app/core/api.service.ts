@@ -501,7 +501,7 @@ export class ApiService {
 
   reviewKnowledgeEntry(
     id: string,
-    result: 'reviewed' | 'returned',
+    result: 'approved' | 'returned',
     comment?: string
   ): Observable<ApiResponse<{ ok: boolean } & Partial<KnowledgeEntry>>> {
     return this.http.post<ApiResponse<{ ok: boolean } & Partial<KnowledgeEntry>>>(

@@ -1,0 +1,53 @@
+
+const api = require('../../utils/api');
+const fmt = require('../../utils/format');
+Page({
+  data: { loading: true, error: '', surgeries: [], surgeryIndex: 0, shares: [],
+    scope: 'progress_waiting', hours: 72, creating: false, sharePath: '',
+    scopeOpts: [{ v: 'progress_waiting', label: '进度+等候提示' }, { v: 'progress', label: '仅进度' }],
+    hourOpts: [{ v: 24, label: '24小时' }, { v: 72, label: '72小时' }, { v: 168, label: '7天' }] },
+  onShow() { this.load(); },
+  onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
+  async load() {
+    this.setData({ loading: true, error: '' });
+    try {
+      const [s, sh] = await Promise.all([api.surgeries(), api.familyShares().catch(() => null)]);
+      const surgeries = (Array.isArray(s) ? s : (s && s.list) || [])
+        .map(x => Object.assign({}, x, { label: (x.operName || x.name || '手术') + ' · ' + fmt.fmtTime(x.planTime) }));
+      const shares = ((sh && sh.list) || []).map(x => Object.assign({}, x, {
+        expiresText: x.expiresAt ? fmt.fmtTime(x.expiresAt) : '',
+        createdText: x.createdAt ? fmt.fmtTime(x.createdAt) : '',
+        statusLabel: { active: '生效中', expired: '已过期', revoked: '已撤销' }[x.status] || x.status,
+        scopeLabel: x.scope === 'progress' ? '仅进度' : '进度+等候提示' }));
+      this.setData({ loading: false, surgeries, shares });
+    } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
+  },
+  pickSurgery(e) { this.setData({ surgeryIndex: Number(e.detail.value) }); },
+  chip(e) { const d = {}; d[e.currentTarget.dataset.field] = e.currentTarget.dataset.value; this.setData(d); },
+  async create() {
+    if (this.data.creating) return;
+    const surgery = this.data.surgeries[this.data.surgeryIndex];
+    if (!surgery) { wx.showToast({ title: '暂无手术可授权', icon: 'none' }); return; }
+    this.setData({ creating: true });
+    try {
+      const r = await api.createFamilyShare({ operId: surgery.operId,
+        scope: this.data.scope, expiresInHours: Number(this.data.hours) });
+      this.setData({ sharePath: '/pages/family/index?token=' + encodeURIComponent(r.shareToken) });
+      wx.showToast({ title: '授权已创建，可分享' });
+      this.load();
+    } catch (e) { wx.showToast({ title: e.message || '创建失败', icon: 'none' }); }
+    this.setData({ creating: false });
+  },
+  async revoke(e) {
+    const token = e.currentTarget.dataset.token;
+    const ok = await new Promise(res => wx.showModal({ title: '撤销授权',
+      content: '撤销后家属将无法再查看，确定吗？', success: r => res(r.confirm) }));
+    if (!ok) return;
+    try { await api.revokeFamilyShare(token); wx.showToast({ title: '已撤销' }); this.load(); }
+    catch (err) { wx.showToast({ title: err.message || '撤销失败', icon: 'none' }); }
+  },
+  onShareAppMessage() {
+    if (this.data.sharePath) return { title: '手术进度查看', path: this.data.sharePath };
+    return { title: '手术服务', path: '/pages/home/index' };
+  }
+});

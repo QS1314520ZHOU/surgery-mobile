@@ -1,0 +1,32 @@
+<view class="page">
+  <view class="notice danger">咨询留言为非急诊通道；紧急情况请引导患者线下联系医护或急诊。</view>
+  <view wx:if="{{pendingCount}}" class="notice">有 {{pendingCount}} 条留言待回复</view>
+  <view class="chips">
+    <view wx:for="{{filters}}" wx:key="key" class="chip {{filter === item.key ? 'on' : ''}}"
+      data-key="{{item.key}}" bindtap="setFilter">{{item.label}}</view>
+  </view>
+  <view wx:if="{{loading}}" class="state">加载中…</view>
+  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:elif="{{!list.length}}" class="state">暂无咨询留言</view>
+  <view wx:for="{{list}}" wx:key="id" class="card">
+    <view class="row">
+      <view style="font-weight:600">{{item.nameText}}</view>
+      <text class="tag {{item.replied ? 'mint' : 'amber'}}">{{item.replied ? '已回复' : '待回复'}}</text>
+    </view>
+    <view style="margin-top:12rpx">{{item.contentText}}</view>
+    <view class="muted small" style="margin-top:10rpx">{{item.timeText}}</view>
+    <view wx:if="{{item.reply}}" class="notice" style="margin:16rpx 0 0;background:#E2F7F0;color:#07856B">
+      回复：{{item.reply}}{{item.repliedBy ? '（' + item.repliedBy + '）' : ''}}</view>
+    <block wx:if="{{!item.replied}}">
+      <view class="field" style="margin-top:18rpx">
+        <textarea class="textarea" placeholder="填写回复（不作诊断/用药等医疗结论）"
+          data-id="{{item.id}}" bindinput="onReply" maxlength="1000" />
+      </view>
+      <view class="btn-row">
+        <button wx:if="{{item.operId}}" class="btn sm ghost" data-oper-id="{{item.operId}}" bindtap="openPatient">患者详情</button>
+        <button class="btn sm mint" loading="{{item.busy}}" data-index="{{index}}" bindtap="reply">发送回复</button>
+      </view>
+    </block>
+  </view>
+  <view wx:if="{{disclaimer}}" class="muted small">{{disclaimer}}</view>
+</view>

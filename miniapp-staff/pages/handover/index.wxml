@@ -1,0 +1,65 @@
+<view class="page">
+  <view wx:if="{{pendingInCount}}" class="notice">有 {{pendingInCount}} 单交接等待你确认接收</view>
+  <view class="row" style="margin-bottom:24rpx">
+    <view class="chips" style="margin:0">
+      <view wx:for="{{boxes}}" wx:key="key" class="chip {{box === item.key ? 'on' : ''}}"
+        data-key="{{item.key}}" bindtap="setBox">{{item.label}}</view>
+    </view>
+    <button class="btn sm" bindtap="toggleForm">{{showForm ? '收起' : '新建交接'}}</button>
+  </view>
+
+  <view wx:if="{{showForm}}" class="card">
+    <view class="h2">新建交接</view>
+    <view class="field"><label>接收人姓名（必填）</label>
+      <input class="input" placeholder="接收人姓名" value="{{form.toStaff}}" data-field="toStaff" bindinput="onForm" /></view>
+    <view class="field"><label>接收人工号（可选，建议填写）</label>
+      <input class="input" placeholder="接收人工号" value="{{form.toStaffId}}" data-field="toStaffId" bindinput="onForm" /></view>
+    <view class="field"><label>班次日期</label>
+      <picker mode="date" value="{{form.shiftDate}}" bindchange="onShiftDate">
+        <view class="input">{{form.shiftDate}}</view></picker></view>
+    <view wx:for="{{items}}" wx:key="index" style="margin-bottom:20rpx">
+      <view class="row"><text style="font-weight:600">事项 {{index + 1}}</text>
+        <view>
+          <text class="tag {{item.priority === 'high' ? 'danger' : 'grey'}}" data-index="{{index}}" bindtap="togglePriority">
+            {{item.priority === 'high' ? '高优先级' : '普通'}}</text>
+          <text wx:if="{{items.length > 1}}" class="muted small" data-index="{{index}}" bindtap="removeItem">删除</text>
+        </view></view>
+      <input class="input" style="margin-top:12rpx" placeholder="事项标题（必填）" value="{{item.title}}"
+        data-index="{{index}}" data-field="title" bindinput="onItem" />
+      <input class="input" style="margin-top:12rpx" placeholder="事项说明（可选）" value="{{item.detail}}"
+        data-index="{{index}}" data-field="detail" bindinput="onItem" />
+    </view>
+    <view class="field"><label>整单备注（可选）</label>
+      <input class="input" placeholder="备注" value="{{form.note}}" data-field="note" bindinput="onForm" /></view>
+    <view class="btn-row">
+      <button class="btn sm ghost" bindtap="addItem">添加事项</button>
+      <button class="btn sm mint" loading="{{creating}}" bindtap="create">发出交接</button>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="state">加载中…</view>
+  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:elif="{{!list.length}}" class="state">暂无交接记录</view>
+  <view wx:for="{{list}}" wx:for-item="h" wx:for-index="hindex" wx:key="id" class="card">
+    <view class="row">
+      <view style="font-weight:600">{{h.fromStaff || '—'}} → {{h.toStaff || '—'}}{{h.toStaffId ? '（' + h.toStaffId + '）' : ''}}</view>
+      <text class="tag {{h.done ? 'mint' : 'amber'}}">{{h.done ? '已确认' : '待确认 ' + h.confirmedCount + '/' + h.items.length}}</text>
+    </view>
+    <view class="muted small" style="margin-top:10rpx">班次 {{h.shiftDate || '未记录'}} · {{h.timeText}}{{h.confirmedBy ? ' · 确认：' + h.confirmedBy : ''}}</view>
+    <view wx:if="{{h.note}}" class="muted small">备注：{{h.note}}</view>
+    <view wx:for="{{h.items}}" wx:key="index" class="check-row"
+      data-hindex="{{hindex}}" data-index="{{index}}" bindtap="confirmItem">
+      <view class="check-box {{item.confirmed ? 'on' : ''}}">{{item.confirmed ? '✓' : ''}}</view>
+      <view style="flex:1">
+        <view>{{item.title}}<text wx:if="{{item.priority === 'high'}}" class="tag danger">高优先级</text></view>
+        <view wx:if="{{item.detail}}" class="muted small">{{item.detail}}</view>
+        <view wx:if="{{item.confirmedBy}}" class="muted small">{{item.confirmedBy}} 已确认</view>
+      </view>
+      <text wx:if="{{item.busy}}" class="muted small">确认中…</text>
+    </view>
+    <view wx:if="{{!h.done}}" class="btn-row">
+      <button class="btn sm mint" loading="{{h.busy}}" data-index="{{hindex}}" bindtap="confirmAll">整单确认接收</button>
+    </view>
+    <view class="muted small" style="margin-top:12rpx">逐项点击确认，仅接收人（姓名或工号匹配）可确认；全部确认后整单自动完成。</view>
+  </view>
+</view>

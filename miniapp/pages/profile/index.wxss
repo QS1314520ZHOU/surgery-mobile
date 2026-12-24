@@ -3,3 +3,5 @@
   padding: 20rpx 0; border-bottom: 2rpx solid var(--line); }
 .mini { min-height: 64rpx; line-height: 64rpx; }
 .note { margin-top: 16rpx; }
+
+.svc { padding: 24rpx 4rpx; border-bottom: 2rpx solid var(--line); font-weight: 600; }

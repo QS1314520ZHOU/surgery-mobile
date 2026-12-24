@@ -1,0 +1,37 @@
+
+<view class="page">
+  <view wx:if="{{loading}}" class="state">加载中…</view>
+  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
+  <block wx:else>
+    <view class="card">
+      <view class="h2">新建家属授权</view>
+      <view class="muted">家属免登录查看脱敏进度，不含诊断、住院号与文书；到期自动失效，可随时撤销。</view>
+      <view class="field top"><label>对应手术</label>
+        <picker wx:if="{{surgeries.length}}" range="{{surgeries}}" range-key="label"
+          value="{{surgeryIndex}}" bindchange="pickSurgery">
+          <view class="input picker">{{surgeries[surgeryIndex].label}}</view></picker>
+        <view wx:else class="muted">暂无手术安排</view></view>
+      <view class="field"><label>授权范围</label><view class="chips">
+        <text wx:for="{{scopeOpts}}" wx:key="v" class="chip {{scope===item.v ? 'on' : ''}}"
+          data-field="scope" data-value="{{item.v}}" bindtap="chip">{{item.label}}</text></view></view>
+      <view class="field"><label>有效期</label><view class="chips">
+        <text wx:for="{{hourOpts}}" wx:key="v" class="chip {{hours===item.v ? 'on' : ''}}"
+          data-field="hours" data-value="{{item.v}}" bindtap="chip">{{item.label}}</text></view></view>
+      <button class="btn mint submit" loading="{{creating}}" disabled="{{creating}}" bindtap="create">创建授权</button>
+      <button wx:if="{{sharePath}}" class="btn ghost submit" open-type="share">分享给家属</button>
+    </view>
+    <view class="card">
+      <view class="h2">授权记录</view>
+      <view wx:if="{{!shares.length}}" class="muted">暂无授权记录</view>
+      <view wx:for="{{shares}}" wx:key="shareToken" class="share-row">
+        <view>
+          <text class="tag {{item.status==='active' ? 'mint' : 'amber'}}">{{item.statusLabel}}</text>
+          <text class="muted"> {{item.scopeLabel}}</text>
+          <view class="muted">创建 {{item.createdText}} · 到期 {{item.expiresText}}</view>
+        </view>
+        <button wx:if="{{item.status==='active'}}" class="btn ghost mini" size="mini"
+          data-token="{{item.shareToken}}" bindtap="revoke">撤销</button>
+      </view>
+    </view>
+  </block>
+</view>

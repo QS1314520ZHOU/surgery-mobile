@@ -1,0 +1,6 @@
+
+.task { padding: 20rpx 24rpx; border: 2rpx solid var(--line); border-radius: 24rpx; margin-bottom: 16rpx; }
+.task.active { border-color: var(--blue); background: #EAF2FD; }
+.area { min-height: 110rpx; }
+.submit { width: 100%; }
+.hist { padding: 16rpx 0; border-bottom: 2rpx solid var(--line); }

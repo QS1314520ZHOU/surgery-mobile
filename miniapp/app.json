@@ -8,7 +8,13 @@
     "pages/family/index",
     "pages/bind/index",
     "pages/profile/index",
-    "pages/consult/index"
+    "pages/consult/index",
+    "pages/prep/index",
+    "pages/questionnaire/index",
+    "pages/followup/index",
+    "pages/diary/index",
+    "pages/assistant/index",
+    "pages/family-manage/index"
   ],
   "window": {
     "navigationBarTitleText": "手术服务",

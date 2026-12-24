@@ -4,10 +4,14 @@ const fmt = require('../../utils/format');
 Page({
   data: { loading: true, error: '', bound: false, surgery: null, prep: null,
     unread: 0, needAck: null, planTimeText: '', shortcuts: [
+      { key: 'prep', label: '术前准备', url: '/pages/prep/index' },
+      { key: 'questionnaire', label: '术前问卷', url: '/pages/questionnaire/index' },
       { key: 'education', label: '健康宣教', url: '/pages/education/index' },
+      { key: 'assistant', label: '智能问答', url: '/pages/assistant/index' },
+      { key: 'followup', label: '术后随访', url: '/pages/followup/index' },
+      { key: 'diary', label: '康复日记', url: '/pages/diary/index' },
       { key: 'consult', label: '咨询留言', url: '/pages/consult/index' },
-      { key: 'messages', label: '消息通知', url: '/pages/messages/index', tab: true },
-      { key: 'profile', label: '家属授权', url: '/pages/profile/index', tab: true }
+      { key: 'family', label: '家属授权', url: '/pages/family-manage/index' }
     ] },
   onShow() { this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },

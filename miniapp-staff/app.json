@@ -1,0 +1,55 @@
+{
+  "pages": [
+    "pages/dashboard/index",
+    "pages/schedule/index",
+    "pages/patients/index",
+    "pages/tasks/index",
+    "pages/profile/index",
+    "pages/login/index",
+    "pages/patient-detail/index",
+    "pages/visits/index",
+    "pages/handover/index",
+    "pages/consult/index",
+    "pages/quality/index",
+    "pages/assistant/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "手术麻醉医护端",
+    "navigationBarBackgroundColor": "#0F2A44",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#F4F6F8",
+    "backgroundTextStyle": "dark",
+    "enablePullDownRefresh": true
+  },
+  "tabBar": {
+    "color": "#7A8794",
+    "selectedColor": "#1769D6",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/dashboard/index",
+        "text": "工作台"
+      },
+      {
+        "pagePath": "pages/schedule/index",
+        "text": "排班"
+      },
+      {
+        "pagePath": "pages/patients/index",
+        "text": "患者"
+      },
+      {
+        "pagePath": "pages/tasks/index",
+        "text": "消息"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "我的"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

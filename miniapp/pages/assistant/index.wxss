@@ -1,0 +1,14 @@
+
+.note { margin-bottom: 20rpx; }
+.msg-row { display: flex; margin-bottom: 18rpx; }
+.msg-row.user { justify-content: flex-end; }
+.bubble { max-width: 82%; background: #fff; border-radius: 28rpx; padding: 24rpx 28rpx;
+  box-shadow: 0 8rpx 32rpx rgba(15,42,68,.07); }
+.bubble.user { background: var(--blue); color: #fff; }
+.sources { margin-top: 18rpx; border-top: 2rpx solid var(--line); padding-top: 14rpx; }
+.src-title { font-size: 26rpx; color: var(--muted); margin-bottom: 8rpx; }
+.src { font-size: 27rpx; margin-bottom: 8rpx; }
+.quick { margin: 24rpx 0; }
+.askbar { display: flex; gap: 16rpx; align-items: center; }
+.ask-input { flex: 1; }
+.ask-btn { min-height: 88rpx; line-height: 88rpx; }

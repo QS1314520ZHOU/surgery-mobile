@@ -53,3 +53,8 @@ page {
 .node.done::before { background: var(--mint); border-color: var(--mint); }
 .node .label { font-weight: 600; }
 .node.pending .label { color: var(--muted); font-weight: 400; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 16rpx; }
+.chip { padding: 14rpx 28rpx; border: 2rpx solid var(--line); border-radius: 999rpx;
+  background: #fff; font-size: 28rpx; }
+.chip.on { background: var(--blue); border-color: var(--blue); color: #fff; }

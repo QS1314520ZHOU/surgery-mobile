@@ -3,7 +3,24 @@ const fmt = require('../../utils/format');
 Page({
   data: { loading: true, error: '', list: [], content: '', sending: false,
     disclaimer: '这里不是急诊通道：如有紧急情况请立即联系病房医护或急诊，不要等待留言回复。' },
-  onShow() { this.load(); },
+  onShow() { this.load(); this.startPoll(); },
+  onHide() { this.stopPoll(); },
+  onUnload() { this.stopPoll(); },
+  startPoll() {
+    this.stopPoll();
+    this._timer = setInterval(async () => {
+      try {
+        const r = await api.events(this._since);
+        if (r && r.serverTime) this._since = r.serverTime;
+        const evts = (r && r.events) || [];
+        if (evts.some(e => e.type === 'consult_reply' || e.type === 'consult')) {
+          wx.showToast({ title: '医护有新回复', icon: 'none' });
+          this.load();
+        }
+      } catch (e) { /* 静默，下个周期重试 */ }
+    }, 30000);
+  },
+  stopPoll() { if (this._timer) { clearInterval(this._timer); this._timer = null; } },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
     this.setData({ loading: true, error: '' });

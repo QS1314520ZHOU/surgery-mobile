@@ -1,0 +1,33 @@
+
+<view class="page">
+  <view wx:if="{{loading}}" class="state">加载中…</view>
+  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:elif="{{!surgeries.length}}" class="state">暂无手术记录，术后可在这里记录恢复情况</view>
+  <block wx:else>
+    <view class="card">
+      <view class="h2">记录今天的恢复</view>
+      <view class="field"><label>对应手术</label>
+        <picker range="{{surgeries}}" range-key="label" value="{{surgeryIndex}}" bindchange="pickSurgery">
+          <view class="input picker">{{surgeries[surgeryIndex].label}}</view></picker></view>
+      <view class="field"><label>疼痛程度（0 不痛 – 10 最痛）：{{pain}}</label>
+        <slider min="0" max="10" step="1" value="{{pain}}" show-value bindchange="painChange" activeColor="#1769D6" /></view>
+      <view class="field"><label>活动情况</label><view class="chips">
+        <text wx:for="{{activityOpts}}" wx:key="*this" class="chip {{activity===item ? 'on' : ''}}"
+          data-value="{{item}}" bindtap="chip">{{item}}</text></view></view>
+      <view class="field"><label>备注（选填）</label>
+        <textarea class="input area" value="{{note}}" bindinput="input" maxlength="500"
+          placeholder="饮食、睡眠、伤口等情况" /></view>
+      <button class="btn submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submit">保存日记</button>
+      <view class="muted note">日记为患者自报记录，帮助了解恢复趋势；如疼痛明显加重或不适，请直接联系医护。</view>
+    </view>
+    <view class="card">
+      <view class="h2">历史记录</view>
+      <view wx:if="{{!list.length}}" class="muted">暂无日记记录</view>
+      <view wx:for="{{list}}" wx:key="id" class="hist">
+        <view class="row"><text>疼痛 {{item.pain}} · {{item.activity || '—'}}</text>
+          <text class="muted">{{item.timeText}}</text></view>
+        <view wx:if="{{item.note}}">{{item.note}}</view>
+      </view>
+    </view>
+  </block>
+</view>

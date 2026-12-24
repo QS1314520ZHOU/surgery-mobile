@@ -87,6 +87,17 @@ module.exports = {
   // 咨询留言
   consultMessages: () => get('/api/patient/consult-messages'),
   submitConsultMessage: (content, operId) => post('/api/patient/consult-messages', operId ? { content, operId } : { content }),
+  // 术前问卷 / 随访 / 康复日记 / 知识问答
+  preopQuestionnaire: (operId) => get('/api/patient/preop-questionnaire', operId ? { operId } : {}),
+  submitPreopQuestionnaire: (operId, answers) => post('/api/patient/preop-questionnaire', { operId, answers }),
+  surveyTasks: () => get('/api/patient/surveys/tasks'),
+  surveys: () => get('/api/patient/surveys'),
+  submitSurvey: (payload) => post('/api/patient/surveys', payload),
+  rehabDiary: () => get('/api/patient/rehab-diary'),
+  submitRehabDiary: (entry) => post('/api/patient/rehab-diary', entry),
+  appHelp: (question) => post('/api/app-help', { question, role: 'patient' }),
+  knowledgeSearch: (q) => get('/api/patient/knowledge/search', { q }),
+  events: (since) => get('/api/patient/events', since ? { since } : {}),
   // 平台配置（订阅消息是否开通）
   platformConfig: () => get('/api/platform/config', {}, { auth: false, silent401: true })
 };

@@ -1,0 +1,79 @@
+<view class="page">
+  <view class="chips">
+    <view wx:for="{{daysList}}" wx:key="key" class="chip {{days === item.key ? 'on' : ''}}"
+      data-key="{{item.key}}" bindtap="setDays">{{item.label}}</view>
+  </view>
+  <view wx:if="{{loading}}" class="state">加载中…</view>
+  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="loadStats">重试</button></view>
+  <block wx:else>
+    <view class="card">
+      <view class="h2">质控指标</view>
+      <view wx:if="{{metaText}}" class="muted small" style="margin-bottom:14rpx">{{metaText}}</view>
+      <view wx:if="{{!metrics.length}}" class="muted">该周期暂无指标数据</view>
+      <view wx:for="{{metrics}}" wx:key="key" class="kv">
+        <text class="k">{{item.label}}</text>
+        <text class="v"><text style="font-weight:700">{{item.rateText}}</text>
+          <text wx:if="{{item.fracText}}" class="muted small">（{{item.fracText}}）</text></text>
+      </view>
+      <view class="muted small" style="margin-top:14rpx">分母为 0 时不显示比率；口径以院方质控部门确认为准。</view>
+    </view>
+    <view wx:if="{{cancelReasons.length}}" class="card">
+      <view class="h2">取消原因分布</view>
+      <view wx:for="{{cancelReasons}}" wx:key="reason" class="kv">
+        <text class="k">{{item.reason}}</text>
+        <text class="v">{{item.count}} 台 · {{item.rateText}}</text></view>
+      <view wx:if="{{stats.cancelReasonNote}}" class="muted small" style="margin-top:12rpx">{{stats.cancelReasonNote}}</view>
+    </view>
+    <view wx:if="{{deptVolume.length}}" class="card">
+      <view class="h2">科室手术量</view>
+      <view wx:for="{{deptVolume}}" wx:key="dept" class="kv">
+        <text class="k">{{item.dept}}</text><text class="v">{{item.count}} 台</text></view>
+    </view>
+  </block>
+
+  <view class="row" style="margin:8rpx 0 20rpx">
+    <view class="h2" style="margin:0">整改闭环<text wx:if="{{openCount}}" class="tag danger">未关闭 {{openCount}}</text></view>
+    <button class="btn sm" bindtap="toggleForm">{{showForm ? '收起' : '登记问题'}}</button>
+  </view>
+  <view wx:if="{{showForm}}" class="card">
+    <view class="field"><label>问题标题（必填）</label>
+      <input class="input" placeholder="问题标题" value="{{form.title}}" data-field="title" bindinput="onForm" /></view>
+    <view class="field"><label>责任人（必填）</label>
+      <input class="input" placeholder="责任人姓名" value="{{form.assignee}}" data-field="assignee" bindinput="onForm" /></view>
+    <view class="field"><label>关联指标（可选）</label>
+      <input class="input" placeholder="如 cancelRate" value="{{form.metricKey}}" data-field="metricKey" bindinput="onForm" /></view>
+    <view class="field"><label>问题详情（可选）</label>
+      <textarea class="textarea" placeholder="问题详情" value="{{form.detail}}" data-field="detail" bindinput="onForm" /></view>
+    <view class="field"><label>整改期限（可选）</label>
+      <picker mode="date" value="{{form.dueDate}}" bindchange="onDueDate">
+        <view class="input">{{form.dueDate || '选择日期'}}</view></picker></view>
+    <button class="btn mint" loading="{{creating}}" bindtap="createIssue">登记整改</button>
+  </view>
+  <view wx:if="{{issuesError}}" class="state">{{issuesError}}<button class="btn ghost" bindtap="loadIssues">重试</button></view>
+  <view wx:elif="{{!issues.length}}" class="state">暂无整改问题</view>
+  <view wx:for="{{issues}}" wx:key="id" class="card">
+    <view class="row">
+      <view style="font-weight:600;flex:1">{{item.title}}</view>
+      <text class="tag {{item.tagClass}}">{{item.statusLabel}}</text>
+    </view>
+    <view class="muted small" style="margin-top:10rpx">
+      责任人：{{item.assignee || '未记录'}}{{item.dueDate ? ' · 期限 ' + item.dueDate : ''}}{{item.createdBy ? ' · 登记：' + item.createdBy : ''}}</view>
+    <view wx:if="{{item.detail}}" class="muted" style="margin-top:10rpx">{{item.detail}}</view>
+    <view wx:if="{{item.rectifyNote}}" class="muted small">整改：{{item.rectifyNote}}{{item.rectifiedBy ? '（' + item.rectifiedBy + '）' : ''}}</view>
+    <view wx:if="{{item.reviewComment}}" class="muted small">复核：{{item.reviewComment}}{{item.reviewedBy ? '（' + item.reviewedBy + '）' : ''}}</view>
+    <block wx:if="{{item.status !== 'closed'}}">
+      <view class="field" style="margin-top:18rpx">
+        <input class="input" placeholder="{{item.status === 'rectified' ? '复核意见（必填）' : '整改说明（必填）'}}"
+          data-id="{{item.id}}" bindinput="onNote" />
+      </view>
+      <view class="btn-row">
+        <button wx:if="{{item.status !== 'rectified'}}" class="btn sm mint" loading="{{item.busy}}"
+          data-index="{{index}}" data-action="rectify" bindtap="actIssue">提交整改</button>
+        <block wx:else>
+          <button class="btn sm mint" loading="{{item.busy}}" data-index="{{index}}" data-action="closed" bindtap="actIssue">复核关闭</button>
+          <button class="btn sm ghost" loading="{{item.busy}}" data-index="{{index}}" data-action="reopen" bindtap="actIssue">退回重整</button>
+        </block>
+      </view>
+    </block>
+  </view>
+</view>

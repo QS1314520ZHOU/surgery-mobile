@@ -1,0 +1,24 @@
+<view class="page">
+  <view class="card">
+    <view class="row">
+      <input class="input" style="flex:1" placeholder="姓名 / 住院号 / 手术名称" value="{{q}}"
+        bindinput="onInput" confirm-type="search" bindconfirm="load" />
+      <button class="btn sm" bindtap="load">查询</button>
+    </view>
+    <view class="muted small" style="margin-top:14rpx">共 {{total}} 条</view>
+  </view>
+  <view wx:if="{{loading}}" class="state">加载中…</view>
+  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:elif="{{!list.length}}" class="state">未找到符合条件的患者</view>
+  <view wx:for="{{list}}" wx:key="operId" class="card {{item.urgent ? 'urgent' : ''}}"
+    data-oper-id="{{item.operId}}" bindtap="openPatient">
+    <view class="row">
+      <view style="font-weight:600">{{item.name || '患者'}}<text class="muted small"> {{item.sex || ''}} {{item.strAge || ''}}</text>
+        <text wx:if="{{item.urgent}}" class="tag danger">急诊</text></view>
+      <text class="tag mint">{{item.phaseLabel || item.scheduleFlag || '待接台'}}</text>
+    </view>
+    <view class="muted" style="margin-top:10rpx">{{item.operName || '手术名称未记录'}}</view>
+    <view class="muted small">{{item.operRoom || '手术间待定'}} · 计划 {{item.timeText}}{{item.srcDeptName ? ' · ' + item.srcDeptName : ''}}</view>
+    <view wx:if="{{item.shuQianZhenDuan}}" class="muted small">诊断：{{item.shuQianZhenDuan}}</view>
+  </view>
+</view>

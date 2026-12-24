@@ -1,0 +1,6 @@
+
+.fasting { border-left: 10rpx solid #E8A13A; }
+.prep-item { padding: 14rpx 0; border-bottom: 2rpx solid var(--line); }
+.prep-item .tag { margin-left: 12rpx; }
+.submit { width: 100%; margin-top: 16rpx; }
+.note { margin-top: 16rpx; }

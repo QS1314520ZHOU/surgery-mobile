@@ -1,0 +1,38 @@
+<view class="page">
+  <view class="hero">
+    <view class="phase">{{today.date || '今日'}}</view>
+    <view class="title">{{user.trueName || user.loginName || '医护工作台'}}</view>
+    <view class="sub">{{user.officeName || user.role || '手术麻醉协同'}}</view>
+  </view>
+  <view wx:if="{{loading}}" class="state">加载中…</view>
+  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
+  <block wx:else>
+    <view class="grid" style="margin-bottom:24rpx">
+      <view class="stat"><view class="num">{{today.total || 0}}</view><view class="lab">今日手术</view></view>
+      <view class="stat"><view class="num">{{today.inProgress || 0}}</view><view class="lab">进行中</view></view>
+      <view class="stat"><view class="num">{{today.done || 0}}</view><view class="lab">已完成</view></view>
+      <view class="stat"><view class="num {{today.urgent ? 'danger' : ''}}">{{today.urgent || 0}}</view><view class="lab">急诊</view></view>
+      <view class="stat"><view class="num">{{today.pending || 0}}</view><view class="lab">待接台</view></view>
+      <view class="stat" bindtap="goTab" data-url="/pages/tasks/index">
+        <view class="num {{pendingCount ? 'danger' : ''}}">{{pendingCount == null ? '—' : pendingCount}}</view>
+        <view class="lab">待办事项</view>
+      </view>
+    </view>
+    <view wx:if="{{next}}" class="card {{next.urgent ? 'urgent' : ''}}" bindtap="openNext">
+      <view class="row"><view class="h2" style="margin:0">下一台</view>
+        <view><text wx:if="{{next.urgent}}" class="tag danger">急诊</text><text class="tag mint">{{next.phaseLabel || '待接台'}}</text></view></view>
+      <view style="margin-top:16rpx;font-weight:600">{{next.name || '患者'}} · {{next.operName || '手术名称未记录'}}</view>
+      <view class="muted">{{next.operRoom || '手术间待定'}} · 计划 {{next.timeText}}（可能调整）</view>
+    </view>
+    <view class="card">
+      <view class="h2">快捷入口</view>
+      <view class="btn-row">
+        <button class="btn sm ghost" bindtap="go" data-url="/pages/visits/index">术后访视</button>
+        <button class="btn sm ghost" bindtap="go" data-url="/pages/handover/index">交接班</button>
+        <button class="btn sm ghost" bindtap="go" data-url="/pages/consult/index">咨询回复</button>
+        <button class="btn sm ghost" bindtap="go" data-url="/pages/quality/index">质控统计</button>
+        <button class="btn sm ghost" bindtap="go" data-url="/pages/assistant/index">知识检索</button>
+      </view>
+    </view>
+  </block>
+</view>

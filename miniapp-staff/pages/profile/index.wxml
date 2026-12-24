@@ -1,0 +1,21 @@
+<view class="page">
+  <view class="hero">
+    <view class="phase">医护端</view>
+    <view class="title">{{user.trueName || user.loginName || '医护'}}</view>
+    <view class="sub">{{user.officeName || ''}}{{user.role ? ' · ' + user.role : ''}}{{user.loginName ? ' · 工号 ' + user.loginName : ''}}</view>
+  </view>
+  <view class="card">
+    <view class="h2">常用功能</view>
+    <view class="btn-row">
+      <button class="btn sm ghost" bindtap="go" data-url="/pages/visits/index">术后访视</button>
+      <button class="btn sm ghost" bindtap="go" data-url="/pages/handover/index">交接班</button>
+      <button class="btn sm ghost" bindtap="go" data-url="/pages/consult/index">咨询回复</button>
+      <button class="btn sm ghost" bindtap="go" data-url="/pages/quality/index">质控统计</button>
+      <button class="btn sm ghost" bindtap="go" data-url="/pages/assistant/index">知识检索</button>
+    </view>
+  </view>
+  <view class="card">
+    <view class="muted small">AI 仅辅助检索与整理，医疗判断由医护负责。患者数据仅限院内工作使用，请勿外传。</view>
+  </view>
+  <button class="btn danger-ghost" bindtap="logout">退出登录</button>
+</view>

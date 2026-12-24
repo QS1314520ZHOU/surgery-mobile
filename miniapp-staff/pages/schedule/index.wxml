@@ -1,0 +1,33 @@
+<view class="page">
+  <view class="card row">
+    <view><view style="font-weight:600">排班日期</view><view class="muted small">共 {{total}} 台 · 按手术间分组</view></view>
+    <picker mode="date" value="{{date}}" bindchange="onDateChange">
+      <view class="tag" style="font-size:30rpx;padding:14rpx 30rpx">{{date}}</view>
+    </picker>
+  </view>
+  <view wx:if="{{loading}}" class="state">加载中…</view>
+  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:elif="{{!rooms.length}}" class="state">该日暂无排班</view>
+  <block wx:else>
+    <view class="chips">
+      <view class="chip {{roomFilter === '全部' ? 'on' : ''}}" data-room="全部" bindtap="setRoom">全部</view>
+      <view wx:for="{{rooms}}" wx:key="room" class="chip {{roomFilter === item.room ? 'on' : ''}}"
+        data-room="{{item.room}}" bindtap="setRoom">{{item.room}}</view>
+    </view>
+    <view wx:for="{{shownRooms}}" wx:for-item="group" wx:key="room" class="card">
+      <view class="h2">{{group.room}}<text class="muted small"> · {{group.rows.length}} 台</text></view>
+      <view class="timeline">
+        <view wx:for="{{group.rows}}" wx:key="operId" class="node {{item.phaseLabel ? 'done' : 'pending'}}"
+          data-oper-id="{{item.operId}}" bindtap="openPatient">
+          <view class="row">
+            <view class="label">{{item.clockText}} {{item.name || '患者'}}
+              <text wx:if="{{item.urgent}}" class="tag danger">急诊</text></view>
+            <text class="tag mint">{{item.phaseLabel || item.scheduleFlag || '待接台'}}</text>
+          </view>
+          <view class="muted small">{{item.operName || '手术名称未记录'}}{{item.srcDeptName ? ' · ' + item.srcDeptName : ''}}{{item.mazuiMethod ? ' · ' + item.mazuiMethod : ''}}</view>
+          <view wx:if="{{item.conflict}}" class="{{item.overlap ? 'notice danger' : 'notice'}}" style="margin:12rpx 0 0">{{item.conflict}}（计划推算，需人工核对）</view>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

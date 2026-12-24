@@ -25,6 +25,16 @@
       </view>
     </view>
     <view class="card">
+      <view class="h2">我的服务</view>
+      <view class="svc" data-url="/pages/prep/index" bindtap="goPage">术前准备确认</view>
+      <view class="svc" data-url="/pages/questionnaire/index" bindtap="goPage">术前问卷</view>
+      <view class="svc" data-url="/pages/followup/index" bindtap="goPage">术后随访</view>
+      <view class="svc" data-url="/pages/diary/index" bindtap="goPage">康复日记</view>
+      <view class="svc" data-url="/pages/assistant/index" bindtap="goPage">智能问答</view>
+      <view class="svc" data-url="/pages/consult/index" bindtap="goPage">咨询留言</view>
+      <view class="svc" data-url="/pages/family-manage/index" bindtap="goPage">家属授权管理</view>
+    </view>
+    <view class="card">
       <view class="h2">消息提醒</view>
       <view class="muted">手术变更、进度与随访提醒可在站内消息查看。</view>
       <button class="btn ghost create" bindtap="subscribe">开启微信订阅提醒</button>

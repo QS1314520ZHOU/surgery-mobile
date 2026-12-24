@@ -12,6 +12,8 @@ Page({
         typeLabel: fmt.messageTypeLabel(m.type), timeText: fmt.fmtTime(m.time),
         ackedText: m.ackedAt ? fmt.fmtTime(m.ackedAt) : ''
       }));
+      list.sort((a, b) => ((b.needAck && !b.ackedAt) ? 1 : 0) - ((a.needAck && !a.ackedAt) ? 1 : 0)
+        || (a.read ? 1 : 0) - (b.read ? 1 : 0));
       const unread = (data && data.unreadCount != null) ? data.unreadCount : list.filter(m => !m.read).length;
       this.setData({ loading: false, list, unread });
       if (unread > 0) wx.setTabBarBadge({ index: 2, text: String(Math.min(unread, 99)) });

@@ -1,0 +1,29 @@
+
+const api = require('../../utils/api');
+const fmt = require('../../utils/format');
+Page({
+  data: { question: '', sending: false, messages: [
+    { role: 'assistant', text: '您好，我可以帮您查询术前准备、宣教资料和功能使用说明。涉及诊断、用药和麻醉方案的问题，请直接咨询医护。' }],
+    quick: ['术前禁食多久？', '手术当天要带什么？', '术后疼痛怎么办？', '家属怎么查看进度？'] },
+  input(e) { this.setData({ question: e.detail.value }); },
+  askQuick(e) { this.setData({ question: e.currentTarget.dataset.q }); this.send(); },
+  async send() {
+    const q = (this.data.question || '').trim();
+    if (!q || this.data.sending) return;
+    const messages = this.data.messages.concat([{ role: 'user', text: q }]);
+    this.setData({ messages, question: '', sending: true });
+    try {
+      const r = await api.appHelp(q);
+      const sources = ((r && r.sources) || []).filter(s => s && s.title).map(s => Object.assign({}, s, {
+        reviewLabel: s.reviewStatus === 'approved' ? '院内已审核'
+          : (s.reviewed ? '已审核' : '待院方审核'),
+        updatedText: s.updatedAt ? fmt.fmtDate(s.updatedAt) : '' }));
+      messages.push({ role: 'assistant', text: (r && r.answer) || '暂未找到相关资料，请咨询医护。',
+        mode: (r && r.mode) || '', sources });
+    } catch (e) {
+      messages.push({ role: 'assistant', text: e.message || '服务暂不可用，请稍后重试或咨询医护。', mode: 'error' });
+    }
+    this.setData({ messages, sending: false });
+    wx.pageScrollTo({ scrollTop: 100000, duration: 200 });
+  }
+});

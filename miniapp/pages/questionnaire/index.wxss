@@ -1,0 +1,9 @@
+
+.note { margin-bottom: 20rpx; }
+.status-card .comment { margin-top: 16rpx; background: var(--amber-bg); color: var(--amber);
+  border-radius: 20rpx; padding: 20rpx 24rpx; }
+.status-card .muted { margin-top: 14rpx; }
+.area { min-height: 110rpx; }
+.picker { line-height: 44rpx; }
+.form-error { color: var(--danger); margin-bottom: 20rpx; }
+.submit { width: 100%; }
