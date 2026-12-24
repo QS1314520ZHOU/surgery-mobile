@@ -20,15 +20,29 @@ surgery:
   # 本地演示：短信验证码固定返回（无短信通道）
   mock-sms-code: "123456"
 
-# 微信小程序适配骨架（第四阶段）：默认关闭；密钥仅经环境变量注入，禁止写入仓库。
-# 启用前需院方提供小程序 AppID/AppSecret 与订阅消息模板，见 docs/MINIPROGRAM.md。
-app:
+# 微信小程序（患者端/医护端两套，独立 AppID）：默认关闭；
+# AppSecret 仅经环境变量注入，禁止写入仓库/小程序包体。联调见 docs/MINIPROGRAM.md。
+platform:
   wechat:
-    mini-enabled: ${WECHAT_MINI_ENABLED:false}
-    app-id: ${WECHAT_MINI_APP_ID:}
-    app-secret: ${WECHAT_MINI_APP_SECRET:}
-    # 订阅消息模板 ID，逗号分隔，如 templateA,templateB
-    subscribe-templates: ${WECHAT_SUBSCRIBE_TEMPLATES:}
+    patient:
+      # 旧 WECHAT_MINI_* 作为患者端回退兼容（新部署请用 WECHAT_PATIENT_*）
+      enabled: ${WECHAT_PATIENT_ENABLED:${WECHAT_MINI_ENABLED:false}}
+      app-id: ${WECHAT_PATIENT_APP_ID:${WECHAT_MINI_APP_ID:}}
+      app-secret: ${WECHAT_PATIENT_APP_SECRET:${WECHAT_MINI_APP_SECRET:}}
+      # 订阅消息模板 ID 列表，逗号分隔（前端 requestSubscribeMessage 用）
+      subscribe-templates: ${WECHAT_PATIENT_SUBSCRIBE_TEMPLATES:${WECHAT_SUBSCRIBE_TEMPLATES:}}
+      # 分场景模板 ID（字段映射见 WechatTemplates，需按院方模板核对）
+      template-consult-reply: ${WECHAT_PATIENT_TEMPLATE_CONSULT_REPLY:}
+      template-schedule-change: ${WECHAT_PATIENT_TEMPLATE_SCHEDULE_CHANGE:}
+      template-followup: ${WECHAT_PATIENT_TEMPLATE_FOLLOWUP:}
+    staff:
+      enabled: ${WECHAT_STAFF_ENABLED:false}
+      app-id: ${WECHAT_STAFF_APP_ID:}
+      app-secret: ${WECHAT_STAFF_APP_SECRET:}
+      subscribe-templates: ${WECHAT_STAFF_SUBSCRIBE_TEMPLATES:}
+      template-consult-reply: ${WECHAT_STAFF_TEMPLATE_CONSULT_REPLY:}
+      template-schedule-change: ${WECHAT_STAFF_TEMPLATE_SCHEDULE_CHANGE:}
+      template-followup: ${WECHAT_STAFF_TEMPLATE_FOLLOWUP:}
 
 logging:
   level:

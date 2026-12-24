@@ -97,6 +97,39 @@ public class PatientService {
         return out;
     }
 
+    /**
+     * 微信已绑定患者免密登录：按 visitID 复用 bindings 会话机制发新 token。
+     * ORDB 只读校验手术记录仍存在；不存在则拒绝（绑定可能已失效）。
+     */
+    public Map<String, Object> issueSessionForVisit(String visitID) {
+        if (visitID == null || visitID.trim().isEmpty()) {
+            throw new IllegalArgumentException("微信绑定缺少住院号，请重新绑定");
+        }
+        String vid = visitID.trim();
+        Document match = ordb.findOne(
+                new Query(Criteria.where("visitID").is(vid)),
+                Document.class, "operation");
+        if (match == null) {
+            throw new IllegalArgumentException("未找到匹配的住院手术记录，请重新绑定");
+        }
+        Document patient = match.get("patient", Document.class);
+        String token = UUID.randomUUID().toString().replace("-", "");
+        Document binding = new Document()
+                .append("token", token)
+                .append("visitID", vid)
+                .append("patientID", match.getString("patientID"))
+                .append("name", patient == null ? null : patient.getString("name"))
+                .append("createdAt", Instant.now().toString())
+                .append("lastAccessAt", Instant.now().toString())
+                .append("via", "wechat");
+        app.getCollection("bindings").deleteMany(new Document("visitID", vid));
+        app.getCollection("bindings").insertOne(binding);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("token", token);
+        out.put("profile", profile(match));
+        return out;
+    }
+
     public Document requireBinding(String token) {
         if (token == null || token.trim().isEmpty()) {
             throw new SecurityException("未登录");

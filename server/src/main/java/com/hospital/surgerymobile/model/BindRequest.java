@@ -6,6 +6,8 @@ public class BindRequest {
     private String name;
     private String idCardLast4;
     private String smsCode;
+    /** 微信登录未绑定时下发的一次性票据（可选，绑定成功后写 wechat_bindings）。 */
+    private String bindTicket;
 
     public String getVisitID() { return visitID; }
     public void setVisitID(String visitID) { this.visitID = visitID; }
@@ -15,4 +17,6 @@ public class BindRequest {
     public void setIdCardLast4(String idCardLast4) { this.idCardLast4 = idCardLast4; }
     public String getSmsCode() { return smsCode; }
     public void setSmsCode(String smsCode) { this.smsCode = smsCode; }
+    public String getBindTicket() { return bindTicket; }
+    public void setBindTicket(String bindTicket) { this.bindTicket = bindTicket; }
 }

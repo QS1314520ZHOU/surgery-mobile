@@ -103,6 +103,38 @@ public class StaffService {
         return out;
     }
 
+    /**
+     * 微信已绑定医护免密登录：按 staffId（loginName）复用 staff_sessions 发新 token。
+     * 未接统一认证前，绑定关系由首次口令登录 + bindTicket 建立，见 docs/MINIPROGRAM.md。
+     */
+    public Map<String, Object> issueSessionForStaff(String staffId) {
+        if (staffId == null || staffId.trim().isEmpty()) {
+            throw new IllegalArgumentException("微信绑定缺少医护账号，请重新登录绑定");
+        }
+        Document account = ordb.findOne(
+                new Query(Criteria.where("loginName").is(staffId.trim())),
+                Document.class, "account");
+        if (account == null || !Boolean.TRUE.equals(account.getBoolean("canLogin"))) {
+            throw new IllegalArgumentException("账号不存在或不可登录，请重新登录绑定");
+        }
+        String token = UUID.randomUUID().toString().replace("-", "");
+        Document session = new Document()
+                .append("token", token)
+                .append("staffId", account.getString("loginName"))
+                .append("trueName", account.getString("trueName"))
+                .append("role", account.getString("role"))
+                .append("officeName", account.getString("officeName"))
+                .append("createdAt", Instant.now().toString())
+                .append("via", "wechat");
+        app.getCollection("staff_sessions")
+                .deleteMany(new Document("staffId", account.getString("loginName")));
+        app.getCollection("staff_sessions").insertOne(session);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("token", token);
+        out.put("user", user(account));
+        return out;
+    }
+
     public Document requireStaff(String token) {
         if (token == null || token.trim().isEmpty()) throw new SecurityException("未登录");
         Document s = app.findOne(

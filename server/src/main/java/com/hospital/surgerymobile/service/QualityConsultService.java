@@ -6,6 +6,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -32,12 +33,21 @@ public class QualityConsultService {
     private final MongoTemplate app;
     private final PatientService patientService;
     private final StaffService staffService;
+    private final WechatService wechat;
 
+    @Autowired
     public QualityConsultService(MongoTemplate appTemplate, PatientService patientService,
-                                 StaffService staffService) {
+                                 StaffService staffService, WechatService wechat) {
         this.app = appTemplate;
         this.patientService = patientService;
         this.staffService = staffService;
+        this.wechat = wechat;
+    }
+
+    /** 单测/旧构造兼容：不触发微信订阅消息。 */
+    public QualityConsultService(MongoTemplate appTemplate, PatientService patientService,
+                                 StaffService staffService) {
+        this(appTemplate, patientService, staffService, null);
     }
 
     // ---------- 质控整改 ----------
@@ -306,6 +316,14 @@ public class QualityConsultService {
                         .append("status", "replied")));
         audit("consult_message_reply", doc.getString("id"),
                 doc.getString("visitID"), session, "replied");
+        // 订阅消息提醒：配置齐全才发，失败只记 wechat_send_logs，不影响回复主流程。
+        if (wechat != null) {
+            try {
+                wechat.notifyConsultReply(doc.getString("visitID"));
+            } catch (Exception ignored) {
+                // 发送异常已在 WechatService 内记录/返回，此处兜底不打断回复。
+            }
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
         out.put("id", doc.getString("id"));

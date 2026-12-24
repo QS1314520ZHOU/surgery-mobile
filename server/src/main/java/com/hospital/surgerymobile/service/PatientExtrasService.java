@@ -5,6 +5,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
@@ -27,15 +28,25 @@ public class PatientExtrasService {
     private final PatientService patientService;
     private final ProgressService progress;
     private final PatientFlowService flow;
+    private final WechatService wechat;
 
+    @Autowired
     public PatientExtrasService(MongoTemplate ordbTemplate, MongoTemplate appTemplate,
                                 PatientService patientService, ProgressService progress,
-                                PatientFlowService flow) {
+                                PatientFlowService flow, WechatService wechat) {
         this.ordb = ordbTemplate;
         this.app = appTemplate;
         this.patientService = patientService;
         this.progress = progress;
         this.flow = flow;
+        this.wechat = wechat;
+    }
+
+    /** 单测/旧构造兼容。 */
+    public PatientExtrasService(MongoTemplate ordbTemplate, MongoTemplate appTemplate,
+                                PatientService patientService, ProgressService progress,
+                                PatientFlowService flow) {
+        this(ordbTemplate, appTemplate, patientService, progress, flow, null);
     }
 
     /** 术前访视摘要：麻醉单关键项 + 术前检验。 */
@@ -511,6 +522,8 @@ public class PatientExtrasService {
                 .append("visitID", b.getString("visitID"))
                 .append("createdAt", Instant.now().toString()));
         app.getCollection("bindings").deleteMany(new Document("token", token));
+        // 解绑同步失效微信绑定，避免解绑后仍可微信免密登录。
+        if (wechat != null) wechat.unbindPatient(b.getString("visitID"));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
         return out;

@@ -1,8 +1,8 @@
 # 微信小程序适配准备（第四阶段）
 
-更新：2026-12-24。本文是**适配准备与验收清单**，不是已打通声明：
-当前后端仅提供配置骨架（`GET /api/platform/config`、`POST /api/platform/wechat/login` 占位），
-未配置院方小程序 AppID/AppSecret 前，登录接口返回业务码 501，不调用微信接口、不伪造 openid。
+更新：2026-12-24。微信登录与订阅消息发送**后端已实现**（配置驱动），
+但尚未用真实 AppID/AppSecret/模板联调：未配置前登录接口返回业务码 501，
+不调用微信接口、不伪造 openid、不伪造发送成功。填入院方参数后按 §8 联调。
 既有建设背景见 `docs/手术麻醉双端小程序计划.md`。
 
 ## 1. 现状与边界
@@ -10,22 +10,28 @@
 | 事项 | 状态 |
 |---|---|
 | 后端业务接口（患者/医护/家属/交接班） | 已有，移动网页与小程序共用同一套 `/api/**` |
-| `GET /api/platform/config` | 已实现：返回 `wechatMiniEnabled`（配置开关且密钥齐全才为 true）、`subscribeTemplates`、`note` |
-| `POST /api/platform/wechat/login` | 占位：未启用/缺密钥/未接入换取 openid 均返回 501 并说明原因；`code` 为空返回 400 |
+| `GET /api/platform/config?app=patient\|staff` | 已实现：按端返回 `wechatMiniEnabled/enabled`（开关且密钥齐全才为 true）、`configured`、`subscribeTemplates`、`note`，不返回 AppSecret/AppID |
+| `POST /api/platform/wechat/login {code,app}` | 已实现：`jscode2session` 换 openid 查 `wechat_bindings`，已绑定返回现有会话 token，未绑定返回 `needBind+bindTicket`（10 分钟一次性）；未启用/缺密钥返回 501，微信 errcode 返回 502 |
 | 小程序前端工程 | 患者端原生工程已建 `miniapp/`、医护端原生工程已建 `miniapp-staff/`（均为 touristappid 占位，未在开发者工具/真机实测） |
-| 订阅消息发送 | 未接（需模板审核通过后实现发送与授权记录） |
+| 订阅消息发送 | 后端已实现（access_token 缓存、发送、失败记 `wechat_send_logs`）；留言回复已接入触发，排班变更/随访为服务方法待模板字段确认后接触发；真实送达待模板与真机联调 |
 | 微信支付/医保等 | 不在本项目范围 |
 
-配置项（`server/src/main/resources/application.yml`，密钥仅环境变量注入，禁止写仓库）：
+配置项（`server/src/main/resources/application.yml` 的 `platform.wechat.patient/staff`，
+密钥仅环境变量注入，禁止写仓库；旧 `WECHAT_MINI_*` 作为患者端回退兼容）：
 
-```yaml
-app:
-  wechat:
-    mini-enabled: ${WECHAT_MINI_ENABLED:false}
-    app-id: ${WECHAT_MINI_APP_ID:}
-    app-secret: ${WECHAT_MINI_APP_SECRET:}
-    subscribe-templates: ${WECHAT_SUBSCRIBE_TEMPLATES:}  # 模板 ID 逗号分隔
-```
+| 环境变量 | 说明 |
+|---|---|
+| `WECHAT_PATIENT_ENABLED` / `WECHAT_STAFF_ENABLED` | 双端开关（默认 false） |
+| `WECHAT_PATIENT_APP_ID` / `WECHAT_STAFF_APP_ID` | 双端 AppID |
+| `WECHAT_PATIENT_APP_SECRET` / `WECHAT_STAFF_APP_SECRET` | 双端 AppSecret（仅服务端） |
+| `WECHAT_PATIENT_SUBSCRIBE_TEMPLATES` / `WECHAT_STAFF_SUBSCRIBE_TEMPLATES` | 模板 ID 列表逗号分隔（前端授权用） |
+| `WECHAT_PATIENT_TEMPLATE_CONSULT_REPLY` | 留言回复模板 ID |
+| `WECHAT_PATIENT_TEMPLATE_SCHEDULE_CHANGE` | 排班变更模板 ID |
+| `WECHAT_PATIENT_TEMPLATE_FOLLOWUP` | 随访提醒模板 ID |
+| （医护端同名 `WECHAT_STAFF_TEMPLATE_*`） | 预留 |
+
+模板字段名映射集中在后端 `WechatTemplates`（thing1/time2 等为占位口径），
+**必须按院方实际选用模板的字段逐项核对后调整**，否则微信返回 errcode 47003。
 
 ## 2. 页面映射表
 
@@ -67,17 +73,20 @@ app:
 | `/assistant` | `pages/assistant/index` | 否 | 知识检索引用、新建条目、审核 |
 | 我的 | `pages/profile/index` | 是（我的） | 账号信息/快捷入口/退出登录 |
 
-## 3. 登录流程（待接入）
+## 3. 登录流程（后端已实现，待真实参数联调）
 
 ### 患者端
 
-1. 小程序启动 `wx.login()` 取一次性 `code`，POST `/api/platform/wechat/login {code}`。
-2. 后端以 AppID/AppSecret 调微信 `jscode2session` 换 `openid`（+ `session_key`，仅服务端保存，绝不下发前端）。
-3. 后端查自有库 `wechat_bindings`（待建：`openid, visitID, boundAt`）：
-   - 已绑定 → 签发与现有患者 token 等价的会话（建议同时落地 token 过期策略，见实施状态阻断项）；
-   - 未绑定 → 返回「待绑定」状态，前端进绑定页走现有住院号 + 短信校验，成功后写 `wechat_bindings`。
-4. 解绑时同步删除/失效 `wechat_bindings` 并写审计。
-5. `code` 一次性、短时效；后端不得记录 `code`/`session_key` 明文日志。
+1. 小程序启动 `wx.login()` 取一次性 `code`，POST `/api/platform/wechat/login {code, app:'patient'}`。
+2. 后端以该端 AppID/AppSecret 调微信 `jscode2session` 换 `openid`；`session_key` 不下发、不落库、不写日志。
+3. 后端查自有库 `wechat_bindings`（`app, openid, visitID/staffId, status, boundAt`）：
+   - 已绑定 → 复用现有会话机制发 token（患者 `bindings` / 医护 `staff_sessions`），返回 `{needBind:false, token, profile|user}`；
+   - 未绑定 → 返回 `{needBind:true, bindTicket, expiresInSeconds:600}`，前端进绑定页走现有住院号 + 短信校验，
+     `POST /api/patient/bind` 带 `bindTicket`，成功后后端校验一次性票据（服务端只存哈希）并写 `wechat_bindings`，
+     响应带 `wechatBound`。医护端同理：`POST /api/staff/login` 带 `bindTicket` 绑定 `staffId`
+     （未接统一认证前的过渡方案，见下）。
+4. 患者解绑同步删除 `wechat_bindings` 并写审计；同一 openid/主体重新绑定会失效旧绑定防串号。
+5. `code` 一次性、短时效；后端不记录 `code`/`session_key`/AppSecret/access_token 明文日志。
 
 ### 医护端
 
@@ -104,7 +113,7 @@ app:
 | 随访提醒 | 随访任务到期前 | 截止时间、填写入口 | 随访页提交/任务生成时 | 任务到期扫描 |
 | 医护待办（可选） | 交接班待确认/急诊 | 类型、数量、时间 | 医护端工作台 | 与 notifications 汇总同源，避免重复推送 |
 
-要求：模板 ID 经 `WECHAT_SUBSCRIBE_TEMPLATES` 注入；发送失败记录原因不重试轰炸；
+要求：模板 ID 经 `WECHAT_PATIENT_*`/`WECHAT_STAFF_*` 环境变量注入；发送失败记 `wechat_send_logs`（openid 脱敏、不记 token/secret/data 值），access_token 失效只重试一次不轰炸；
 消息内容最小化，不含诊断、住院号；跳转路径落到对应小程序页面并带最小参数。
 
 ## 5. 生命周期与自动刷新适配
@@ -151,7 +160,8 @@ app:
 
 ### 开发验收（账号就绪后）
 
-- [ ] `WECHAT_MINI_ENABLED=true` + 密钥注入后实现 `jscode2session` 换 openid 与 `wechat_bindings`
+- [x] 后端 `jscode2session` 换 openid、`wechat_bindings`/bindTicket、订阅发送与 `wechat_send_logs` 已实现（单测 mock HTTP 覆盖）
+- [ ] 注入 `WECHAT_PATIENT_ENABLED=true`/`WECHAT_STAFF_ENABLED=true` + 双端密钥与模板 ID 后真机联调登录/绑定/发送
 - [ ] 未绑定/已绑定/解绑/换设备四条路径走通，401 拦截不误伤家属页
 - [ ] 双端页面映射全覆盖，tabBar 角标与未读/待办数一致
 - [ ] 家属分享卡片落地、撤销/过期失效、标题脱敏验证
@@ -189,7 +199,7 @@ tabBar 为首页/手术/消息/我的。对接现有 `/api/patient/*`、`/api/fa
   HTTPS 域名（须备案、证书完整链）；本期不需要 uploadFile/downloadFile/socket 域名。
 - 院内系统仅内网可达时，经院方 DMZ 反向代理/网关暴露 BFF，不得直连 Mongo/ORDB。
 - 订阅消息模板在公众平台申请审核后，模板 ID 经后端
-  `WECHAT_SUBSCRIBE_TEMPLATES` 环境变量注入，前端从 `/api/platform/config` 读取。
+  `WECHAT_PATIENT_SUBSCRIBE_TEMPLATES` 等环境变量注入，前端从 `/api/platform/config?app=patient` 读取。
 
 ### 真机预览验收清单（尚未实测）
 - [ ] 开发者工具导入无报错，15 个页面均可打开，tabBar 切换与未读角标正常

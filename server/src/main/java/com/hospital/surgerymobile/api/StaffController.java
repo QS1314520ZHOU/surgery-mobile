@@ -11,6 +11,7 @@ import com.hospital.surgerymobile.service.StaffExtrasService;
 import com.hospital.surgerymobile.service.StaffHandoverService;
 import com.hospital.surgerymobile.service.StaffService;
 import com.hospital.surgerymobile.service.StaffWorkbenchService;
+import com.hospital.surgerymobile.service.WechatService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -34,12 +35,14 @@ public class StaffController {
     private final BusinessLoopService loop;
     private final QualityConsultService qualityConsult;
     private final RealtimeEventService events;
+    private final WechatService wechat;
 
     public StaffController(StaffService service, StaffWorkbenchService workbench,
                            StaffExtrasService extras, KnowledgeService knowledge,
                            StaffHandoverService handovers, BusinessLoopService loop,
                            QualityConsultService qualityConsult,
-                           RealtimeEventService events) {
+                           RealtimeEventService events,
+                           WechatService wechat) {
         this.service = service;
         this.workbench = workbench;
         this.extras = extras;
@@ -48,12 +51,30 @@ public class StaffController {
         this.loop = loop;
         this.qualityConsult = qualityConsult;
         this.events = events;
+        this.wechat = wechat;
     }
 
     @PostMapping("/login")
     public ApiResponse<Map<String, Object>> login(@RequestBody LoginRequest req) {
         try {
-            return ApiResponse.ok(service.login(req));
+            Map<String, Object> out = service.login(req);
+            // 微信未绑定登录下发的 bindTicket：口令登录成功后绑定 staffId
+            // （未接统一认证前的过渡方案，见 docs/MINIPROGRAM.md）。
+            if (req.getBindTicket() != null && !req.getBindTicket().isBlank()) {
+                try {
+                    Object user = out.get("user");
+                    String staffId = user instanceof Map
+                            ? String.valueOf(((Map<?, ?>) user).get("loginName"))
+                            : null;
+                    wechat.completeBind(req.getBindTicket(),
+                            WechatService.APP_STAFF, staffId);
+                    out.put("wechatBound", true);
+                } catch (IllegalArgumentException e) {
+                    out.put("wechatBound", false);
+                    out.put("wechatBindError", e.getMessage());
+                }
+            }
+            return ApiResponse.ok(out);
         } catch (IllegalArgumentException | SecurityException e) {
             return ApiResponse.error(400, e.getMessage());
         }

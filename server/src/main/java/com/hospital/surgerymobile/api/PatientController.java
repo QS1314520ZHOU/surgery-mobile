@@ -9,6 +9,7 @@ import com.hospital.surgerymobile.service.PatientFlowService;
 import com.hospital.surgerymobile.service.PatientService;
 import com.hospital.surgerymobile.service.QualityConsultService;
 import com.hospital.surgerymobile.service.RealtimeEventService;
+import com.hospital.surgerymobile.service.WechatService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,12 +32,14 @@ public class PatientController {
     private final BusinessLoopService loop;
     private final QualityConsultService qualityConsult;
     private final RealtimeEventService events;
+    private final WechatService wechat;
 
     public PatientController(PatientService service, PatientFlowService flow,
                              PatientExtrasService extras, KnowledgeService knowledge,
                              BusinessLoopService loop,
                              QualityConsultService qualityConsult,
-                             RealtimeEventService events) {
+                             RealtimeEventService events,
+                             WechatService wechat) {
         this.service = service;
         this.flow = flow;
         this.extras = extras;
@@ -44,6 +47,7 @@ public class PatientController {
         this.loop = loop;
         this.qualityConsult = qualityConsult;
         this.events = events;
+        this.wechat = wechat;
     }
 
     @PostMapping("/sms/send")
@@ -54,7 +58,19 @@ public class PatientController {
     @PostMapping("/bind")
     public ApiResponse<Map<String, Object>> bind(@RequestBody BindRequest req) {
         try {
-            return ApiResponse.ok(service.bind(req));
+            Map<String, Object> out = service.bind(req);
+            // 微信未绑定登录下发的 bindTicket：绑定成功后写 wechat_bindings。
+            if (req.getBindTicket() != null && !req.getBindTicket().isBlank()) {
+                try {
+                    wechat.completeBind(req.getBindTicket(),
+                            WechatService.APP_PATIENT, req.getVisitID());
+                    out.put("wechatBound", true);
+                } catch (IllegalArgumentException e) {
+                    out.put("wechatBound", false);
+                    out.put("wechatBindError", e.getMessage());
+                }
+            }
+            return ApiResponse.ok(out);
         } catch (IllegalArgumentException | SecurityException e) {
             return ApiResponse.error(400, e.getMessage());
         }
