@@ -1,5 +1,5 @@
 
-<view class="page">
+<view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state">加载中…</view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!surgeries.length}}" class="state">暂无手术记录，术后可在这里记录恢复情况</view>
@@ -21,7 +21,12 @@
       <view class="muted note">日记为患者自报记录，帮助了解恢复趋势；如疼痛明显加重或不适，请直接联系医护。</view>
     </view>
     <view class="card">
-      <view class="h2">历史记录</view>
+      <view class="h2">术后镇痛服务说明</view>
+      <view class="muted">术后镇痛由麻醉医护根据您的情况评估安排；本页日记为患者自报记录，与医院镇痛记录分开保存，不替代医护评估。疼痛明显或镇痛泵报警时请直接联系病房医护，也可留言咨询（非紧急通道）。</view>
+      <button class="btn ghost submit" bindtap="goConsult">咨询留言</button>
+    </view>
+    <view class="card">
+      <view class="h2">历史记录（患者自报）</view>
       <view wx:if="{{!list.length}}" class="muted">暂无日记记录</view>
       <view wx:for="{{list}}" wx:key="id" class="hist">
         <view class="row"><text>疼痛 {{item.pain}} · {{item.activity || '—'}}</text>

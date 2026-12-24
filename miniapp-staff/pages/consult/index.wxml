@@ -15,6 +15,8 @@
     </view>
     <view style="margin-top:12rpx">{{item.contentText}}</view>
     <view class="muted small" style="margin-top:10rpx">{{item.timeText}}</view>
+    <view wx:if="{{item.transferText}}" class="notice" style="margin:12rpx 0 0">转人工处理：{{item.transferText}}</view>
+    <view wx:elif="{{!item.replied}}" class="muted small">超出咨询范围的问题请线下转人工处理（系统暂无转人工状态字段）</view>
     <view wx:if="{{item.reply}}" class="notice" style="margin:16rpx 0 0;background:#E2F7F0;color:#07856B">
       回复：{{item.reply}}{{item.repliedBy ? '（' + item.repliedBy + '）' : ''}}</view>
     <block wx:if="{{!item.replied}}">

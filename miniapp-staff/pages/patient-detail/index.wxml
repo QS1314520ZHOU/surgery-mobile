@@ -51,9 +51,11 @@
           data-type="{{item.key}}" bindtap="loadDoc">{{item.label}}</view>
       </view>
       <view wx:if="{{docLoading}}" class="muted">文书加载中…</view>
-      <view wx:elif="{{docError}}" class="muted">{{docError}}</view>
+      <view wx:elif="{{docError}}" class="muted">文书加载失败：{{docError}}<button class="btn sm ghost" data-type="{{docType}}" bindtap="loadDoc">重试</button></view>
       <block wx:elif="{{doc}}">
-        <view wx:if="{{!doc.found}}" class="notice">{{doc.title || '该文书'}}尚未生成或未记录</view>
+        <view class="muted small" style="margin-bottom:12rpx">{{docMeta}}</view>
+        <view wx:if="{{!doc.found}}" class="notice">{{doc.title || '该文书'}}不存在：尚未生成或未记录</view>
+        <view wx:elif="{{docEmpty}}" class="notice">{{doc.title || '该文书'}}已存在，但字段为空</view>
         <block wx:else>
           <view wx:for="{{doc.sections}}" wx:for-item="sec" wx:key="title">
             <view style="font-weight:600;margin:18rpx 0 6rpx">{{sec.title}}</view>

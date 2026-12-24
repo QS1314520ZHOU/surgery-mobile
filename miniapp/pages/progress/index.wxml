@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state">加载中…</view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!progress}}" class="state">暂无手术进度</view>
@@ -13,10 +13,10 @@
       <view class="timeline">
         <view wx:for="{{progress.nodes}}" wx:key="id" class="node {{item.done ? 'done' : 'pending'}}">
           <view class="label">{{item.label}}<text class="muted"> {{item.done ? '' : '· 待完成'}}</text></view>
-          <view wx:if="{{item.timeText}}" class="muted">{{item.timeText}}</view>
+          <view class="muted">{{item.timeText}}<text wx:if="{{item.sourceText}}"> · {{item.sourceText}}</text></view>
         </view>
       </view>
-      <view wx:if="{{updatedText}}" class="muted foot">更新于 {{updatedText}}</view>
+      <view wx:if="{{updatedText}}" class="muted foot">最近刷新 {{updatedText}}（页面停留期间每分钟自动刷新）</view>
     </view>
   </block>
 </view>

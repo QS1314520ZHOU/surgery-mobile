@@ -1,7 +1,12 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 Page({
-  data: { loading: true, error: '', date: fmt.todayStr(), rooms: [], roomFilter: '全部', shownRooms: [], total: 0 },
+  data: { loading: true, error: '', date: fmt.todayStr(), rooms: [], roomFilter: '全部', shownRooms: [], total: 0, deptFilter: '全部科室', depts: ['全部科室'], statusFilter: '', keyword: '', missingRows: [] },
+  onLoad(o) {
+    const saved = wx.getStorageSync('schedule_filters') || {};
+    this.setData({ roomFilter: saved.roomFilter || '全部', deptFilter: saved.deptFilter || '全部科室',
+      statusFilter: (o && o.status) || saved.statusFilter || '', keyword: saved.keyword || '' });
+  },
   onShow() { if (api.ensureLogin()) this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   onDateChange(e) { this.setData({ date: e.detail.value }); this.load(); },
@@ -35,15 +40,31 @@ Page({
         });
         return { room, rows };
       });
-      this.setData({ loading: false, rooms, total: data && data.total != null ? data.total : list.length });
+      const depts = ['全部科室'].concat(Array.from(new Set(list.map(x => x.srcDeptName).filter(Boolean))));
+      this.setData({ loading: false, rooms, depts, total: data && data.total != null ? data.total : list.length });
       this.applyRoom();
     } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
   applyRoom() {
-    const f = this.data.roomFilter;
-    this.setData({ shownRooms: f === '全部' ? this.data.rooms : this.data.rooms.filter(r => r.room === f) });
+    const { roomFilter, deptFilter, statusFilter, keyword } = this.data;
+    wx.setStorageSync('schedule_filters', { roomFilter, deptFilter, statusFilter, keyword });
+    const kw = keyword.trim();
+    const match = r => (deptFilter === '全部科室' || r.srcDeptName === deptFilter)
+      && (!statusFilter || (r.phaseLabel || r.scheduleFlag || '').includes(statusFilter)
+        || (statusFilter === '急诊' && r.urgent) || (statusFilter === '待接' && !r.phaseLabel))
+      && (!kw || [r.name, r.operName, r.srcDeptName, r.operRoom].join(' ').includes(kw));
+    const shownRooms = this.data.rooms
+      .filter(g => roomFilter === '全部' || g.room === roomFilter)
+      .map(g => ({ room: g.room, rows: g.rows.filter(r => match(r) && fmt.parse(r.planTime)) }))
+      .filter(g => g.rows.length);
+    const missingRows = this.data.rooms.reduce((acc, g) =>
+      acc.concat(g.rows.filter(r => match(r) && !fmt.parse(r.planTime))), []);
+    this.setData({ shownRooms, missingRows });
   },
   setRoom(e) { this.setData({ roomFilter: e.currentTarget.dataset.room }); this.applyRoom(); },
+  setDept(e) { this.setData({ deptFilter: e.currentTarget.dataset.dept }); this.applyRoom(); },
+  setStatus(e) { this.setData({ statusFilter: e.currentTarget.dataset.status }); this.applyRoom(); },
+  onKeyword(e) { this.setData({ keyword: e.detail.value }); this.applyRoom(); },
   openPatient(e) {
     const operId = e.currentTarget.dataset.operId;
     if (operId) wx.navigateTo({ url: '/pages/patient-detail/index?operId=' + encodeURIComponent(operId) });

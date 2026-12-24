@@ -10,6 +10,7 @@ import com.hospital.surgerymobile.service.RealtimeEventService;
 import com.hospital.surgerymobile.service.StaffExtrasService;
 import com.hospital.surgerymobile.service.StaffHandoverService;
 import com.hospital.surgerymobile.service.StaffService;
+import com.hospital.surgerymobile.service.StaffAssistService;
 import com.hospital.surgerymobile.service.StaffWorkbenchService;
 import com.hospital.surgerymobile.service.PlatformNotifyService;
 import com.hospital.surgerymobile.service.WechatService;
@@ -38,6 +39,7 @@ public class StaffController {
     private final RealtimeEventService events;
     private final WechatService wechat;
     private final PlatformNotifyService platforms;
+    private final StaffAssistService assist;
 
     public StaffController(StaffService service, StaffWorkbenchService workbench,
                            StaffExtrasService extras, KnowledgeService knowledge,
@@ -45,7 +47,8 @@ public class StaffController {
                            QualityConsultService qualityConsult,
                            RealtimeEventService events,
                            WechatService wechat,
-                           PlatformNotifyService platforms) {
+                           PlatformNotifyService platforms,
+                           StaffAssistService assist) {
         this.service = service;
         this.workbench = workbench;
         this.extras = extras;
@@ -56,6 +59,7 @@ public class StaffController {
         this.events = events;
         this.wechat = wechat;
         this.platforms = platforms;
+        this.assist = assist;
     }
 
     @PostMapping("/login")
@@ -248,6 +252,33 @@ public class StaffController {
             @RequestParam(value = "token", required = false) String queryToken) {
         try {
             return ApiResponse.ok(service.stats(firstNonBlank(token, queryToken), days));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @GetMapping("/work-summary")
+    public ApiResponse<Map<String, Object>> workSummary(
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(assist.workSummary(firstNonBlank(token, queryToken)));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        }
+    }
+
+    @PostMapping("/stats/query")
+    public ApiResponse<Map<String, Object>> statsQuery(
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            Object q = body == null ? null : body.get("question");
+            return ApiResponse.ok(assist.statsQuery(firstNonBlank(token, queryToken),
+                    q == null ? null : String.valueOf(q)));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {

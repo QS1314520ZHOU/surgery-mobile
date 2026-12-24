@@ -1,8 +1,10 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const prefs = require('../../utils/prefs');
 
 Page({
-  data: { loading: true, error: '', bound: false, surgery: null, prep: null,
+  data: { loading: true, error: '', bound: false, surgery: null, surgeries: [], prep: null,
+    pendingFollowup: 0, staleText: '', fontClass: '',
     unread: 0, needAck: null, planTimeText: '', shortcuts: [
       { key: 'prep', label: '术前准备', url: '/pages/prep/index' },
       { key: 'questionnaire', label: '术前问卷', url: '/pages/questionnaire/index' },
@@ -13,15 +15,18 @@ Page({
       { key: 'consult', label: '咨询留言', url: '/pages/consult/index' },
       { key: 'family', label: '家属授权', url: '/pages/family-manage/index' }
     ] },
-  onShow() { this.load(); },
+  onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
     if (!api.getToken()) { this.setData({ loading: false, bound: false }); return; }
     this.setData({ loading: true, error: '', bound: true });
     try {
       const list = await api.surgeries();
-      const surgeries = Array.isArray(list) ? list : (list && list.list) || [];
-      const surgery = surgeries.find(s => s.phase !== 'done') || surgeries[0] || null;
+      const surgeries = (Array.isArray(list) ? list : (list && list.list) || [])
+        .map(s => Object.assign({}, s, { planText: fmt.fmtTime(s.planTime) }));
+      let savedId = ''; try { savedId = wx.getStorageSync('home_oper_id') || ''; } catch (e) {}
+      const surgery = surgeries.find(s => s.operId === savedId)
+        || surgeries.find(s => s.phase !== 'done') || surgeries[0] || null;
       let prep = null;
       if (surgery) { try { prep = await api.prep(surgery.operId); } catch (e) {} }
       let unread = 0, needAck = null;
@@ -33,12 +38,25 @@ Page({
         if (unread > 0) wx.setTabBarBadge({ index: 2, text: String(Math.min(unread, 99)) });
         else wx.removeTabBarBadge({ index: 2 });
       } catch (e) {}
-      this.setData({ loading: false, surgery, prep, unread, needAck,
+      let pendingFollowup = 0;
+      try { const t = await api.surveyTasks();
+        pendingFollowup = ((t && t.tasks) || []).filter(x => x.status !== 'submitted').length; } catch (e) {}
+      this.setData({ loading: false, surgery, surgeries, prep, unread, needAck, pendingFollowup,
+        staleText: '', lastUpdated: fmt.fmtTime(Date.now()),
         planTimeText: surgery ? fmt.fmtTime(surgery.planTime) : '' });
     } catch (e) {
-      this.setData({ loading: false, error: e.message || '加载失败' });
+      // 失败保留已有数据并标注更新时间
+      if (this.data.surgery) this.setData({ loading: false,
+        staleText: '刷新失败，以下为 ' + (this.data.lastUpdated || '此前') + ' 的数据' });
+      else this.setData({ loading: false, error: e.message || '加载失败' });
     }
   },
+  switchSurgery(e) {
+    const id = e.currentTarget.dataset.id;
+    try { wx.setStorageSync('home_oper_id', id); } catch (err) {}
+    this.load();
+  },
+  goFollowup() { wx.navigateTo({ url: '/pages/followup/index' }); },
   goProgress() {
     const s = this.data.surgery;
     if (s) wx.navigateTo({ url: '/pages/progress/index?operId=' + encodeURIComponent(s.operId) });

@@ -1,13 +1,14 @@
 
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const prefs = require('../../utils/prefs');
 Page({
   data: { loading: true, error: '', tasks: [], history: [], dueRule: '',
     formOperId: '', painScore: 2, nausea: '无', mobility: '可自主活动', sleep: '尚可',
     comment: '', submitting: false,
     nauseaOpts: ['无', '轻微', '明显'], mobilityOpts: ['可自主活动', '需搀扶', '卧床为主'],
     sleepOpts: ['好', '尚可', '差'] },
-  onShow() { this.load(); },
+  onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
     this.setData({ loading: true, error: '' });

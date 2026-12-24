@@ -450,6 +450,7 @@ public class StaffService {
                 });
         out.put("deptVolume", deptVolume);
         out.put("roomUtilization", roomUtilization(periodOps));
+        out.put("workload", workload(periodOps, deptCounts));
         out.put("trend", dailyTrend(periodOps,
                 distinctOperIdSet("mazuiDan", operIds, true), fromDate, days));
 
@@ -676,6 +677,70 @@ public class StaffService {
         out.sort((a, b) -> Long.compare(
                 ((Number) b.get("count")).longValue(),
                 ((Number) a.get("count")).longValue()));
+        return out;
+    }
+
+
+    /**
+     * S11 工作量与效率：按科室（全量）/手术间台次；人员维度无可靠归属数据不推算；
+     * 占用时长仅取 status.inRoomTime/outRoomTime 成对且合理的样本，
+     * 样本不足 2 时不展示均值/中位数。利用率需院方开放时段，不推算。
+     */
+    static Map<String, Object> workload(List<Document> periodOps,
+                                        Map<String, Long> deptCounts) {
+        List<Map<String, Object>> byDept = new ArrayList<>();
+        deptCounts.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue(Comparator.reverseOrder()))
+                .forEach(e -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("dept", e.getKey());
+                    m.put("count", e.getValue());
+                    byDept.add(m);
+                });
+        List<Map<String, Object>> byRoom = new ArrayList<>();
+        for (Map<String, Object> r : roomUtilization(periodOps)) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("room", r.get("room"));
+            m.put("count", r.get("count"));
+            byRoom.add(m);
+        }
+        List<Double> occupancy = new ArrayList<>();
+        long excluded = 0;
+        for (Document op : periodOps) {
+            Document schedule = op.get("schedule", Document.class);
+            if (schedule != null && "已取消".equals(schedule.getString("flag"))) continue;
+            Document status = op.get("status", Document.class);
+            Instant in = status == null ? null
+                    : ProgressService.toInstantValue(status.get("inRoomTime"));
+            Instant outT = status == null ? null
+                    : ProgressService.toInstantValue(status.get("outRoomTime"));
+            if (in != null && outT != null && outT.isAfter(in)) {
+                double minutes = (outT.toEpochMilli() - in.toEpochMilli()) / 60000.0;
+                if (minutes > 0 && minutes <= 24 * 60) {
+                    occupancy.add(minutes);
+                    continue;
+                }
+            }
+            excluded++;
+        }
+        Map<String, Object> occ = new LinkedHashMap<>();
+        occ.put("available", occupancy.size() >= 2);
+        occ.put("samples", occupancy.size());
+        occ.put("excluded", excluded);
+        occ.put("avgMinutes", occupancy.size() < 2 ? null : round1(mean(occupancy)));
+        occ.put("medianMinutes", occupancy.size() < 2 ? null : round1(median(occupancy)));
+        occ.put("definition", "占用时长仅统计进出室时间成对记录且时长在 24 小时内的台次；"
+                + "已取消不计，缺失/异常时间计入 excluded；样本不足 2 不展示");
+        Map<String, Object> person = new LinkedHashMap<>();
+        person.put("available", false);
+        person.put("note", "人员工作量无可靠归属字段（主刀/麻醉人员口径待院方确认），不推算");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("byDept", byDept);
+        out.put("byRoom", byRoom);
+        out.put("byPerson", person);
+        out.put("occupancy", occ);
+        out.put("utilizationNote", "手术间利用率需院方提供开放时段，资料不足不展示推算值；"
+                + "周转间隔见 roomUtilization（计划口径）");
         return out;
     }
 

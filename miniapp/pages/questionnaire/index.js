@@ -1,6 +1,7 @@
 
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const prefs = require('../../utils/prefs');
 const FIELDS = [
   { key: 'allergy', label: '过敏史', ph: '药物/食物过敏，没有请填“无”' },
   { key: 'medication', label: '长期用药', ph: '正在服用的药物，没有请填“无”' },
@@ -13,7 +14,7 @@ Page({
   data: { loading: true, error: '', surgeries: [], surgeryIndex: 0, operId: '',
     fields: FIELDS, answers: {}, existing: null, reviewLabel: '', canEdit: true,
     submitting: false, formError: '' },
-  onShow() { this.load(); },
+  onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
     this.setData({ loading: true, error: '' });

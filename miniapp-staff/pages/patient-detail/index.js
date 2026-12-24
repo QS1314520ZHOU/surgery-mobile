@@ -95,7 +95,11 @@ Page({
     this.setData({ docType: type, docLoading: true, docError: '', doc: null });
     try {
       const doc = await api.document(this.data.operId, type);
-      this.setData({ docLoading: false, doc: doc || {} });
+      const d = doc || {};
+      const rows = (d.sections || []).reduce((n, sec) => n + ((sec.rows || []).filter(r => r.value).length), 0);
+      this.setData({ docLoading: false, doc: d, docEmpty: !!d.found && rows === 0,
+        docMeta: '来源：' + (d.source || '原手术麻醉系统文书（只读）') + ' · 更新时间：' +
+          (d.updatedAt ? fmt.fmtTime(d.updatedAt) : '接口未提供') });
     } catch (err) { this.setData({ docLoading: false, docError: err.message || '文书加载失败' }); }
   },
   async loadQuestionnaire() {
@@ -127,7 +131,9 @@ Page({
     try {
       const p = await api.prepPublish(this.data.operId);
       this.setData({ prep: p || {}, prepError: '',
-        prepAckText: p && p.patientAckAt ? '患者已确认 ' + fmt.fmtTime(p.patientAckAt) : '患者尚未确认' });
+        prepAckText: (p && p.version ? '当前版本 v' + p.version + ' · ' : '') +
+          (p && p.patientAckAt ? '患者已确认 ' + fmt.fmtTime(p.patientAckAt) + '（未读 0）'
+            : '患者尚未确认（未读 1）') + '；旧版本接口未提供，暂无法查看历史版本' });
     } catch (e) { this.setData({ prepError: e.message || '准备发布加载失败' }); }
   },
   onPrepItem(e) {

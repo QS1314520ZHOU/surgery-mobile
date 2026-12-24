@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state">加载中…</view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!profile}}">
@@ -35,6 +35,14 @@
       <view class="svc" data-url="/pages/assistant/index" bindtap="goPage">智能问答</view>
       <view class="svc" data-url="/pages/consult/index" bindtap="goPage">咨询留言</view>
       <view class="svc" data-url="/pages/family-manage/index" bindtap="goPage">家属授权管理</view>
+    </view>
+    <view class="card">
+      <view class="h2">字号设置</view>
+      <view class="chips">
+        <text wx:for="{{fontOpts}}" wx:key="k" class="chip {{fontScale===item.k ? 'on' : ''}}"
+          data-k="{{item.k}}" bindtap="setFont">{{item.label}}</text>
+      </view>
+      <view class="muted note">字号偏好保存在本机，下次打开自动生效。</view>
     </view>
     <view class="card">
       <view class="h2">消息提醒</view>

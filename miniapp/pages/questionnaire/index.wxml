@@ -1,5 +1,5 @@
 
-<view class="page">
+<view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state">加载中…</view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!surgeries.length}}" class="state">暂无手术安排，排班确定后可填写术前问卷</view>

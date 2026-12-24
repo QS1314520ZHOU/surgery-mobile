@@ -1,7 +1,11 @@
-<view class="page">
+<view class="page {{fontClass}}">
+  <view class="tabs">
+    <text wx:for="{{filters}}" wx:key="k" class="tab {{filter===item.k ? 'active' : ''}}"
+      data-k="{{item.k}}" bindtap="setFilter">{{item.label}}</text>
+  </view>
   <view wx:if="{{loading}}" class="state">加载中…</view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
-  <view wx:elif="{{!list.length}}" class="state">暂无消息</view>
+  <view wx:elif="{{!list.length}}" class="state">该分类暂无消息</view>
   <block wx:else>
     <view wx:for="{{list}}" wx:key="id" class="card msg {{item.read ? 'read' : 'unread'}}"
         data-index="{{index}}" bindtap="tapMessage">

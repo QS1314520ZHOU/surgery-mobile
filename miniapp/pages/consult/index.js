@@ -1,9 +1,11 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const prefs = require('../../utils/prefs');
 Page({
-  data: { loading: true, error: '', list: [], content: '', sending: false,
+  data: { loading: true, error: '', list: [], content: '', sending: false, fontClass: '',
+    surgeries: [], surgeryIndex: 0, operId: '',
     disclaimer: '这里不是急诊通道：如有紧急情况请立即联系病房医护或急诊，不要等待留言回复。' },
-  onShow() { this.load(); this.startPoll(); },
+  onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); this.startPoll(); },
   onHide() { this.stopPoll(); },
   onUnload() { this.stopPoll(); },
   startPoll() {
@@ -28,6 +30,13 @@ Page({
     this.setData({ loading: true, error: '' });
     try {
       const data = await api.consultMessages();
+      try { const sl = await api.surgeries();
+        const surgeries = (Array.isArray(sl) ? sl : (sl && sl.list) || [])
+          .map(x => Object.assign({}, x, { label: (x.operName || x.name || '手术') + ' · ' + fmt.fmtTime(x.planTime) }));
+        if (surgeries.length) this.setData({ surgeries,
+          operId: this.data.operId || surgeries[0].operId }); } catch (e) {}
+      if (!this.data.content) { try { const draft = wx.getStorageSync('consult_draft');
+        if (draft) this.setData({ content: draft }); } catch (e) {} }
       const list = ((data && data.list) || []).map(m => Object.assign({}, m, {
         timeText: fmt.fmtTime(m.createdAt || m.submittedAt),
         repliedText: m.repliedAt ? fmt.fmtTime(m.repliedAt) : '',
@@ -37,15 +46,18 @@ Page({
         disclaimer: (data && data.disclaimer) || this.data.disclaimer });
     } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
-  input(e) { this.setData({ content: e.detail.value }); },
+  input(e) { this.setData({ content: e.detail.value });
+    try { wx.setStorageSync('consult_draft', e.detail.value); } catch (err) {} },
+  pickSurgery(e) { const idx = Number(e.detail.value);
+    this.setData({ surgeryIndex: idx, operId: this.data.surgeries[idx].operId }); },
   async submit() {
     const content = (this.data.content || '').trim();
     if (!content) { wx.showToast({ title: '请填写留言内容', icon: 'none' }); return; }
     if (this.data.sending) return;
     this.setData({ sending: true });
     try {
-      await api.submitConsultMessage(content);
-      this.setData({ content: '' });
+      await api.submitConsultMessage(content, this.data.operId || undefined);
+      this.setData({ content: '' }); try { wx.removeStorageSync('consult_draft'); } catch (e) {}
       wx.showToast({ title: '留言已提交' });
       this.load();
     } catch (e) { wx.showToast({ title: e.message || '提交失败', icon: 'none' }); }

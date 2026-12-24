@@ -59,6 +59,8 @@
       <text wx:if="{{item.builtin}}" class="tag grey">系统种子 · 只读</text>
       <text>来源：{{item.source || '院内知识库'}}{{item.createdBy ? ' · 创建：' + item.createdBy : ''}}{{item.reviewedBy ? ' · 审核：' + item.reviewedBy : ''}}</text>
     </view>
+    <view wx:if="{{item.reviewCommentText}}" class="notice" style="margin:14rpx 0 0">审核意见：{{item.reviewCommentText}}{{item.reviewedBy ? '（' + item.reviewedBy + '）' : ''}}</view>
+    <view wx:if="{{item.updatedText}}" class="muted small" style="margin-top:8rpx">更新时间：{{item.updatedText}}{{item.version ? ' · 版本 ' + item.version : ''}}</view>
     <block wx:if="{{!item.builtin && item.statusText === '待审核'}}">
       <view class="field" style="margin-top:18rpx">
         <input class="input" placeholder="审核意见（退回时必填）" data-id="{{item.id}}" bindinput="onComment" />

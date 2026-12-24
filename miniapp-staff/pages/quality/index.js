@@ -24,7 +24,8 @@ Page({
       this.setData({ loading: false, stats: s || {}, metrics, cancelReasons,
         deptVolume: (s && s.deptVolume) || [], roomUtilization: (s && s.roomUtilization) || [],
         metaText: [meta.period, meta.source, meta.generatedAt ? '生成 ' + fmt.fmtTime(meta.generatedAt) : '']
-          .filter(Boolean).join(' · ') });
+          .filter(Boolean).join(' · '),
+        definitionText: meta.definition || (s && s.definition) || '' });
     } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
   async loadIssues() {

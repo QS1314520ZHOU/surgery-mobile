@@ -8,11 +8,17 @@
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
   <block wx:else>
     <view class="grid" style="margin-bottom:24rpx">
-      <view class="stat"><view class="num">{{today.total || 0}}</view><view class="lab">今日手术</view></view>
-      <view class="stat"><view class="num">{{today.inProgress || 0}}</view><view class="lab">进行中</view></view>
-      <view class="stat"><view class="num">{{today.done || 0}}</view><view class="lab">已完成</view></view>
-      <view class="stat"><view class="num {{today.urgent ? 'danger' : ''}}">{{today.urgent || 0}}</view><view class="lab">急诊</view></view>
-      <view class="stat"><view class="num">{{today.pending || 0}}</view><view class="lab">待接台</view></view>
+      <view class="stat" bindtap="goSchedule" data-status=""><view class="num">{{today.total || 0}}</view><view class="lab">今日手术</view></view>
+      <view class="stat" bindtap="goSchedule" data-status="进行中"><view class="num">{{today.inProgress || 0}}</view><view class="lab">进行中</view></view>
+      <view class="stat" bindtap="goSchedule" data-status="已完成"><view class="num">{{today.done || 0}}</view><view class="lab">已完成</view></view>
+      <view class="stat" bindtap="goSchedule" data-status="急诊"><view class="num {{today.urgent ? 'danger' : ''}}">{{today.urgent || 0}}</view><view class="lab">急诊</view></view>
+      <view class="stat" bindtap="goSchedule" data-status="待接"><view class="num">{{today.pending || 0}}</view><view class="lab">待接台</view></view>
+      <view class="stat" bindtap="go" data-url="/pages/visits/index?filter=pending">
+        <view class="num {{visitPending ? 'danger' : ''}}">{{visitPending == null ? '—' : visitPending}}</view><view class="lab">待访视</view></view>
+      <view class="stat" bindtap="go" data-url="/pages/consult/index?filter=pending">
+        <view class="num {{consultPending ? 'danger' : ''}}">{{consultPending == null ? '—' : consultPending}}</view><view class="lab">待回复</view></view>
+      <view class="stat" bindtap="go" data-url="/pages/handover/index?box=in&unconfirmed=1">
+        <view class="num {{handoverPending ? 'danger' : ''}}">{{handoverPending == null ? '—' : handoverPending}}</view><view class="lab">待交接确认</view></view>
       <view class="stat" bindtap="goTab" data-url="/pages/tasks/index">
         <view class="num {{pendingCount ? 'danger' : ''}}">{{pendingCount == null ? '—' : pendingCount}}</view>
         <view class="lab">待办事项</view>

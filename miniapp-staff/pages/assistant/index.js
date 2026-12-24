@@ -34,7 +34,9 @@ Page({
       const entries = ((data && data.list) || []).map(en => Object.assign({}, en, {
         stageText: fmt.stageLabel(en.stage),
         statusText: fmt.reviewStatusLabel(en.reviewStatus || en.status) || '待审核',
-        builtin: !!(en.builtin || en.seed || en.readonly)
+        builtin: !!(en.builtin || en.seed || en.readonly),
+        reviewCommentText: en.reviewComment || en.comment || '',
+        updatedText: en.updatedAt ? fmt.fmtTime(en.updatedAt) : (en.createdAt ? fmt.fmtTime(en.createdAt) : '')
       }));
       this.setData({ entriesLoading: false, entries });
     } catch (e) { this.setData({ entriesLoading: false, entriesError: e.message || '知识条目加载失败' }); }

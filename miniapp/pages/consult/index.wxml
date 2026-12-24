@@ -1,7 +1,10 @@
-<view class="page">
+<view class="page {{fontClass}}">
   <view class="warn">{{disclaimer}}</view>
   <view class="card">
     <view class="h2">给医护留言</view>
+    <view wx:if="{{surgeries.length}}" class="field"><label>相关手术</label>
+      <picker range="{{surgeries}}" range-key="label" value="{{surgeryIndex}}" bindchange="pickSurgery">
+        <view class="input picker">{{surgeries[surgeryIndex].label}}</view></picker></view>
     <textarea class="input area" value="{{content}}" bindinput="input" maxlength="500"
       placeholder="请描述您的问题（500字以内）" />
     <button class="btn submit" loading="{{sending}}" disabled="{{sending}}" bindtap="submit">提交留言</button>

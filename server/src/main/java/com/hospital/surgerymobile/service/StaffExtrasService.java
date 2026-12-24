@@ -1264,6 +1264,25 @@ public class StaffExtrasService {
         m.put("label", label);
         m.put("status", status);
         m.put("detail", detail);
+        // A05：区分未知（无法判定）与不适用，并给出原始记录定位
+        m.put("applicability", "unknown".equals(status) ? "unknown"
+                : "not_applicable".equals(status) ? "not_applicable" : "applicable");
+        String[] loc = switch (key) {
+            case "schedule" -> new String[]{"schedule", "#schedule", "operation.schedule"};
+            case "diagnosis" -> new String[]{"basic", "#basic", "operation.appliedInfo"};
+            case "anesthesia", "asa", "fasting" ->
+                    new String[]{"documents/anesthesia", "#documents", "mazuiDan"};
+            case "documents" -> new String[]{"documents", "#documents",
+                    "mazuiDan/shuQianDan/fuSuDan/shuHouZhenTongPeiFang"};
+            case "checks" -> new String[]{"checks", "#checks", "preop_checks（本系统）"};
+            case "prepAck" -> new String[]{"prep", "#prep", "prep_acknowledgements（本系统）"};
+            case "questionnaire" -> new String[]{"survey", "#survey",
+                    "preop_questionnaires（患者自报）"};
+            default -> new String[]{"basic", "#basic", "operation"};
+        };
+        m.put("locator", loc[0]);
+        m.put("target", loc[1]);
+        m.put("source", loc[2]);
         return m;
     }
 
@@ -1275,11 +1294,17 @@ public class StaffExtrasService {
                                                List<Map<String, Object>> items) {
         int okCount = 0;
         List<String> missing = new ArrayList<>();
+        List<String> missingItems = new ArrayList<>();
+        List<String> unknownItems = new ArrayList<>();
+        List<String> notApplicableItems = new ArrayList<>();
         for (Map<String, Object> item : items) {
-            if ("ok".equals(item.get("status"))) {
-                okCount++;
-            } else {
-                missing.add(String.valueOf(item.get("label")));
+            String label = String.valueOf(item.get("label"));
+            switch (String.valueOf(item.get("status"))) {
+                case "ok" -> okCount++;
+                case "missing" -> { missing.add(label); missingItems.add(label); }
+                case "unknown" -> { missing.add(label); unknownItems.add(label); }
+                case "not_applicable" -> notApplicableItems.add(label);
+                default -> missing.add(label);
             }
         }
         Map<String, Object> out = new LinkedHashMap<>();
@@ -1288,6 +1313,9 @@ public class StaffExtrasService {
         out.put("okCount", okCount);
         out.put("total", items.size());
         out.put("missing", missing);
+        out.put("missingItems", missingItems);
+        out.put("unknownItems", unknownItems);
+        out.put("notApplicableItems", notApplicableItems);
         out.put("note", "完整性按现有记录判定，缺失不推断临床结论");
         return out;
     }

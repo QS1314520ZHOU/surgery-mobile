@@ -243,3 +243,19 @@
 | 企业微信/钉钉免登推送 | ❌ 前端跳转未做 | ❌ | ✅ | 待平台联调 |
 
 未验证：微信开发者工具编译、真机预览、订阅送达、企微/钉钉真实参数联调。
+
+## A01-A05 / C01-C03 / S11 后端核对（2026-12-24）
+
+| 编号 | 状态 | 说明 |
+|---|---|---|
+| A01 知识问答 | 已实现 | 知识检索+引用来源/审核状态，医疗问题拦截；可选本地 Ollama，未审核不冒充院方结论 |
+| A02 摘要草稿 | 已实现 | 模板草稿+来源定位+保存/审核/退回，缺失写未记录 |
+| A03 工作事项汇总 | 本次补齐 | `GET /api/staff/work-summary`：基于待办（含咨询/访视/交接汇总）模板生成当日摘要，含来源条数、时间范围、入口标识、超时/高优先级计数，注明非模型 |
+| A04 自然语言统计 | 本次补齐 | `POST /api/staff/stats/query {question}`：固定指标/周期（7/14/30）/科室映射复用质控统计，返回口径与条件；无法识别返回可选指标；不生成/执行任意数据库查询 |
+| A05 资料缺项 | 本次补强 | 完整性 items 增加 `applicability`（applicable/unknown/not_applicable）、`locator/target/source` 原始记录定位；汇总增加 `missingItems/unknownItems/notApplicableItems`（`missing` 兼容保留） |
+| S11 工作量效率 | 本次补强 | stats 增加 `workload{byDept（全量）,byRoom,byPerson,occupancy,utilizationNote}`；人员无可靠归属不推算；占用时长仅进出室成对样本并注明样本量/排除，样本不足不展示；利用率待院方开放时段 |
+| C01 消息联动 | 已实现 | RealtimeEventService 轮询、稳定事件标识、去重与游标 |
+| C02 微信登录订阅 | 后端已实现 | 登录换 openid/绑定、订阅发送与日志；真实 AppID/模板待平台联调 |
+| C03 企微/钉钉 | 后端已实现 | 免登换 userid/绑定/推送；前端免登跳转属前端范围，真实参数待联调 |
+
+后端测试 134/134 通过（新增 StaffAssistServiceTest 7 个）。

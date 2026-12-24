@@ -1,5 +1,5 @@
-<view class="page">
-  <view wx:if="{{loading}}" class="state">加载中…</view>
+<view class="page {{fontClass}}">
+  <view wx:if="{{loading && !surgery}}" class="state">加载中…</view>
   <view wx:elif="{{!bound}}">
     <view class="hero"><view class="title">手术服务</view>
       <view class="sub">绑定住院信息后，可查看手术安排、进度与准备事项。</view></view>
@@ -13,6 +13,16 @@
       <view class="ack-title">{{needAck.title}}</view>
       <view class="muted">{{needAck.content}}</view>
       <button class="btn" loading="{{acking}}" disabled="{{acking}}" bindtap="ackNeed">确认收到</button>
+    </view>
+    <view wx:if="{{staleText}}" class="stale">{{staleText}}<text bindtap="load"> · 点击重试</text></view>
+    <view wx:if="{{pendingFollowup>0}}" class="card ack-card" bindtap="goFollowup">
+      <view class="row"><text class="tag amber">待随访</text><text class="muted">去填写 ›</text></view>
+      <view class="ack-title">您有 {{pendingFollowup}} 份术后随访问卷待填写</view>
+    </view>
+    <view wx:if="{{surgeries.length>1}}" class="switch-row">
+      <text wx:for="{{surgeries}}" wx:key="operId"
+        class="chip {{surgery && item.operId===surgery.operId ? 'on' : ''}}"
+        data-id="{{item.operId}}" bindtap="switchSurgery">{{item.operName || item.name || '手术'}} {{item.planText}}</text>
     </view>
     <view wx:if="{{surgery}}" class="hero" bindtap="goProgress">
       <text class="phase">{{surgery.phaseLabel || '手术安排'}}</text>

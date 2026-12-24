@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page {{fontClass}}">
   <view class="tabs">
     <text wx:for="{{stages}}" wx:key="k" class="tab {{stage===item.k ? 'active' : ''}}"
       data-k="{{item.k}}" bindtap="setStage">{{item.label}}</text>
@@ -14,6 +14,7 @@
         <view class="muted">{{item.source || '应用宣教资料'}}<text wx:if="{{item.updatedText}}"> · {{item.updatedText}}</text><text wx:if="{{!item.reviewed}}"> · 待院方审核</text></view>
       </view>
       <view wx:if="{{openId===item.id}}" class="body">{{item.body}}</view>
+      <view class="muted" data-id="{{item.id}}" catchtap="readAloud">朗读（暂不支持，点此看文字版）</view>
     </view>
   </block>
 </view>

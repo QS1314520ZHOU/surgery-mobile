@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state">加载中…</view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!list.length}}" class="state">暂无手术记录</view>
@@ -6,7 +6,7 @@
     <view wx:for="{{list}}" wx:key="operId" class="card" data-id="{{item.operId}}" bindtap="goProgress">
       <view class="row"><text class="name">{{item.operName || item.name || '手术'}}</text>
         <text class="tag {{item.urgent ? 'danger' : 'mint'}}">{{item.urgent ? '急诊' : (item.phaseLabel || '已排班')}}</text></view>
-      <view class="muted">{{item.planTimeText}}<text wx:if="{{item.operRoom}}"> · {{item.operRoom}}</text><text wx:if="{{item.srcDeptName}}"> · {{item.srcDeptName}}</text></view>
+      <view class="muted">计划 {{item.planTimeText}}<text wx:if="{{item.actualStartTimeText}}"> · 实际开始 {{item.actualStartTimeText}}</text><text wx:if="{{item.operRoom}}"> · {{item.operRoom}}</text><text wx:if="{{item.srcDeptName}}"> · {{item.srcDeptName}}</text></view>
     </view>
   </block>
 </view>

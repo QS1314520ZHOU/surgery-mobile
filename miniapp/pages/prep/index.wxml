@@ -1,5 +1,5 @@
 
-<view class="page">
+<view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state">加载中…</view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!prep}}" class="state">暂无手术安排，排班确定后显示准备事项</view>
@@ -32,11 +32,15 @@
       <view wx:if="{{prep.source}}" class="muted">来源：{{prep.source}}</view>
     </view>
     <view class="card">
-      <view wx:if="{{ackText}}" class="muted">您已于 {{ackText}} 确认阅读</view>
+      <view wx:if="{{versionChanged}}" class="stale">准备事项已更新版本，请重新阅读后再次确认。</view>
+      <view wx:if="{{ackText}}" class="muted">您已于 {{ackText}} 确认阅读<text wx:if="{{prep.contentVersion}}">（版本 {{prep.contentVersion}}）</text></view>
       <view wx:if="{{verifiedText}}" class="muted">医护已于 {{verifiedText}} 完成核查</view>
-      <button wx:if="{{!ackText}}" class="btn submit" loading="{{acking}}" disabled="{{acking}}"
+      <button wx:if="{{!ackText || versionChanged}}" class="btn submit" loading="{{acking}}" disabled="{{acking}}"
         bindtap="ack">我已阅读并确认</button>
       <view class="muted note">阅读确认与医护核查分别记录；语音朗读小程序暂不支持，可在 H5 患者端使用。</view>
+      <view class="h2">我的备忘（仅自己可见）</view>
+      <textarea class="input area" value="{{memo}}" bindinput="memoInput" maxlength="300"
+        placeholder="个人备忘保存在本机，与正式阅读回执分开，不发送给医护" />
     </view>
   </block>
 </view>

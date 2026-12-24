@@ -5,6 +5,7 @@
       <view wx:for="{{boxes}}" wx:key="key" class="chip {{box === item.key ? 'on' : ''}}"
         data-key="{{item.key}}" bindtap="setBox">{{item.label}}</view>
     </view>
+    <view class="chip {{onlyUnconfirmed ? 'on' : ''}}" bindtap="toggleUnconfirmed">仅未确认</view>
     <button class="btn sm" bindtap="toggleForm">{{showForm ? '收起' : '新建交接'}}</button>
   </view>
 
@@ -40,7 +41,7 @@
   <view wx:if="{{loading}}" class="state">加载中…</view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!list.length}}" class="state">暂无交接记录</view>
-  <view wx:for="{{list}}" wx:for-item="h" wx:for-index="hindex" wx:key="id" class="card">
+  <view wx:for="{{shownList}}" wx:for-item="h" wx:for-index="hindex" wx:key="id" class="card">
     <view class="row">
       <view style="font-weight:600">{{h.fromStaff || '—'}} → {{h.toStaff || '—'}}{{h.toStaffId ? '（' + h.toStaffId + '）' : ''}}</view>
       <text class="tag {{h.done ? 'mint' : 'amber'}}">{{h.done ? '已确认' : '待确认 ' + h.confirmedCount + '/' + h.items.length}}</text>
@@ -48,7 +49,7 @@
     <view class="muted small" style="margin-top:10rpx">班次 {{h.shiftDate || '未记录'}} · {{h.timeText}}{{h.confirmedBy ? ' · 确认：' + h.confirmedBy : ''}}</view>
     <view wx:if="{{h.note}}" class="muted small">备注：{{h.note}}</view>
     <view wx:for="{{h.items}}" wx:key="index" class="check-row"
-      data-hindex="{{hindex}}" data-index="{{index}}" bindtap="confirmItem">
+      data-id="{{h.id}}" data-hindex="{{hindex}}" data-index="{{index}}" bindtap="confirmItem">
       <view class="check-box {{item.confirmed ? 'on' : ''}}">{{item.confirmed ? '✓' : ''}}</view>
       <view style="flex:1">
         <view>{{item.title}}<text wx:if="{{item.priority === 'high'}}" class="tag danger">高优先级</text></view>
@@ -58,7 +59,7 @@
       <text wx:if="{{item.busy}}" class="muted small">确认中…</text>
     </view>
     <view wx:if="{{!h.done}}" class="btn-row">
-      <button class="btn sm mint" loading="{{h.busy}}" data-index="{{hindex}}" bindtap="confirmAll">整单确认接收</button>
+      <button class="btn sm mint" loading="{{h.busy}}" data-id="{{h.id}}" data-index="{{hindex}}" bindtap="confirmAll">整单确认接收</button>
     </view>
     <view class="muted small" style="margin-top:12rpx">逐项点击确认，仅接收人（姓名或工号匹配）可确认；全部确认后整单自动完成。</view>
   </view>

@@ -1,11 +1,12 @@
 
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const prefs = require('../../utils/prefs');
 Page({
   data: { loading: true, error: '', surgeries: [], surgeryIndex: 0, operId: '',
     pain: 2, activity: '可自主活动', note: '', submitting: false, list: [],
     activityOpts: ['可自主活动', '需搀扶', '卧床为主'] },
-  onShow() { this.load(); },
+  onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
     this.setData({ loading: true, error: '' });
@@ -19,6 +20,7 @@ Page({
         list: entries.map(x => Object.assign({}, x, { timeText: fmt.fmtTime(x.createdAt || x.submittedAt) })) });
     } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
+  goConsult() { wx.navigateTo({ url: '/pages/consult/index' }); },
   pickSurgery(e) {
     const idx = Number(e.detail.value);
     this.setData({ surgeryIndex: idx, operId: this.data.surgeries[idx].operId });

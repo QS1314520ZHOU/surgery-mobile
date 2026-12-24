@@ -9,6 +9,17 @@
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!rooms.length}}" class="state">该日暂无排班</view>
   <block wx:else>
+    <view class="card"><input class="input" placeholder="关键词：患者 / 手术 / 科室 / 手术间" value="{{keyword}}" bindinput="onKeyword" /></view>
+    <view class="chips">
+      <view wx:for="{{depts}}" wx:key="*this" class="chip {{deptFilter === item ? 'on' : ''}}" data-dept="{{item}}" bindtap="setDept">{{item}}</view>
+    </view>
+    <view class="chips">
+      <view class="chip {{!statusFilter ? 'on' : ''}}" data-status="" bindtap="setStatus">全部状态</view>
+      <view class="chip {{statusFilter === '待接' ? 'on' : ''}}" data-status="待接" bindtap="setStatus">待接台</view>
+      <view class="chip {{statusFilter === '进行中' ? 'on' : ''}}" data-status="进行中" bindtap="setStatus">进行中</view>
+      <view class="chip {{statusFilter === '已完成' ? 'on' : ''}}" data-status="已完成" bindtap="setStatus">已完成</view>
+      <view class="chip {{statusFilter === '急诊' ? 'on' : ''}}" data-status="急诊" bindtap="setStatus">急诊</view>
+    </view>
     <view class="chips">
       <view class="chip {{roomFilter === '全部' ? 'on' : ''}}" data-room="全部" bindtap="setRoom">全部</view>
       <view wx:for="{{rooms}}" wx:key="room" class="chip {{roomFilter === item.room ? 'on' : ''}}"
@@ -29,5 +40,12 @@
         </view>
       </view>
     </view>
+    <view wx:if="{{missingRows.length}}" class="card">
+      <view class="h2">计划时间未记录（{{missingRows.length}} 台）</view>
+      <view wx:for="{{missingRows}}" wx:key="operId" class="kv" data-oper-id="{{item.operId}}" bindtap="openPatient">
+        <text class="k">{{item.name || '患者'}} · {{item.operName || '手术未记录'}}</text>
+        <text class="v">{{item.operRoom || '手术间待定'}} · 时间未记录</text></view>
+    </view>
+    <view wx:if="{{!shownRooms.length && !missingRows.length}}" class="state">该筛选下暂无排班</view>
   </block>
 </view>

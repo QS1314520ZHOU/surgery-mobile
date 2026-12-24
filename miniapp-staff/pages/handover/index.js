@@ -3,8 +3,9 @@ const fmt = require('../../utils/format');
 const BOXES = [{ key: 'in', label: '收到的' }, { key: 'out', label: '我发出的' }, { key: 'all', label: '全部' }];
 Page({
   data: { loading: true, error: '', list: [], boxes: BOXES, box: 'in', pendingInCount: 0,
-    showForm: false, form: { toStaff: '', toStaffId: '', shiftDate: fmt.todayStr(), note: '' },
+    onlyUnconfirmed: false, shownList: [], showForm: false, form: { toStaff: '', toStaffId: '', shiftDate: fmt.todayStr(), note: '' },
     items: [{ title: '', detail: '', priority: 'normal' }], creating: false },
+  onLoad(o) { if (o) this.setData({ box: o.box || this.data.box, onlyUnconfirmed: o.unconfirmed === '1' }); },
   onShow() { if (api.ensureLogin()) this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   setBox(e) { this.setData({ box: e.currentTarget.dataset.key }); this.load(); },
@@ -19,8 +20,14 @@ Page({
           confirmedCount: items.filter(i => i.confirmed).length,
           done: h.status === 'confirmed' });
       });
-      this.setData({ loading: false, list, pendingInCount: (data && data.pendingInCount) || 0 });
+      this.setData({ loading: false, list, pendingInCount: (data && data.pendingInCount) || 0,
+        shownList: this.data.onlyUnconfirmed ? list.filter(h => !h.done) : list });
     } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
+  },
+  toggleUnconfirmed() {
+    const onlyUnconfirmed = !this.data.onlyUnconfirmed;
+    this.setData({ onlyUnconfirmed,
+      shownList: onlyUnconfirmed ? this.data.list.filter(h => !h.done) : this.data.list });
   },
   toggleForm() { this.setData({ showForm: !this.data.showForm }); },
   onForm(e) { this.setData({ ['form.' + e.currentTarget.dataset.field]: e.detail.value }); },
@@ -61,7 +68,7 @@ Page({
     this.setData({ creating: false });
   },
   async confirmItem(e) {
-    const h = this.data.list[e.currentTarget.dataset.hindex];
+    const h = this.data.list.find(x => x.id === e.currentTarget.dataset.id) || this.data.list[e.currentTarget.dataset.hindex];
     const idx = e.currentTarget.dataset.index;
     const it = h && h.items[idx];
     if (!it || it.confirmed || it.busy) return;
@@ -71,7 +78,7 @@ Page({
     this.load();
   },
   async confirmAll(e) {
-    const h = this.data.list[e.currentTarget.dataset.index];
+    const h = this.data.list.find(x => x.id === e.currentTarget.dataset.id) || this.data.list[e.currentTarget.dataset.index];
     if (!h || h.busy) return;
     h.busy = true; this.setData({ list: this.data.list });
     try { await api.confirmHandover(h.id); wx.showToast({ title: '整单已确认接收' }); }

@@ -1,8 +1,11 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const prefs = require('../../utils/prefs');
 Page({
-  data: { loading: true, error: '', list: [], unread: 0 },
-  onShow() { this.load(); },
+  data: { loading: true, error: '', list: [], allList: [], unread: 0, fontClass: '',
+    filter: 'all', filters: [{ k: 'all', label: '全部' }, { k: 'change', label: '排班变更' },
+      { k: 'progress', label: '进度' }, { k: 'needAck', label: '需确认' }, { k: 'unread', label: '未读' }] },
+  onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
     this.setData({ loading: true, error: '' });
@@ -15,15 +18,35 @@ Page({
       list.sort((a, b) => ((b.needAck && !b.ackedAt) ? 1 : 0) - ((a.needAck && !a.ackedAt) ? 1 : 0)
         || (a.read ? 1 : 0) - (b.read ? 1 : 0));
       const unread = (data && data.unreadCount != null) ? data.unreadCount : list.filter(m => !m.read).length;
-      this.setData({ loading: false, list, unread });
+      this.setData({ loading: false, allList: list, unread }); this.applyFilter();
       if (unread > 0) wx.setTabBarBadge({ index: 2, text: String(Math.min(unread, 99)) });
       else wx.removeTabBarBadge({ index: 2 });
     } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
+  },
+  setFilter(e) { this.setData({ filter: e.currentTarget.dataset.k }); this.applyFilter(); },
+  applyFilter() {
+    const f = this.data.filter;
+    const list = (this.data.allList || []).filter(m => f === 'all' ? true
+      : f === 'change' ? (m.type === 'schedule_change' || m.type === 'change' || m.type === 'schedule')
+      : f === 'progress' ? m.type === 'progress'
+      : f === 'needAck' ? (m.needAck && !m.ackedAt)
+      : !m.read);
+    this.setData({ list });
   },
   async tapMessage(e) {
     const m = this.data.list[e.currentTarget.dataset.index];
     if (!m) return;
     if (!m.read) { try { await api.markMessageRead(m.id); } catch (err) {} this.load(); }
+    if (m.type === 'schedule_change' || m.type === 'change') {
+      // 变更详情：先展示变更内容，再进进度页
+      wx.showModal({ title: m.title || '排班变更', content: m.content || '安排有变更，请查看手术进度确认。',
+        confirmText: '查看进度', cancelText: '知道了',
+        success: r => { if (r.confirm && m.operId) wx.navigateTo({
+          url: '/pages/progress/index?operId=' + encodeURIComponent(m.operId) }); } });
+      return;
+    }
+    if (m.type === 'consult_reply' || m.type === 'consult') {
+      wx.navigateTo({ url: '/pages/consult/index' }); return; }
     if (m.operId) wx.navigateTo({ url: '/pages/progress/index?operId=' + encodeURIComponent(m.operId) });
   },
   async ack(e) {

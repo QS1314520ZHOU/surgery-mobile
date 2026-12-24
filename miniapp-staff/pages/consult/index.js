@@ -4,6 +4,7 @@ const FILTERS = [{ key: 'all', label: '全部' }, { key: 'pending', label: '待�
 Page({
   data: { loading: true, error: '', list: [], filters: FILTERS, filter: 'all',
     pendingCount: 0, disclaimer: '', replies: {} },
+  onLoad(o) { if (o && o.filter) this.setData({ filter: o.filter }); },
   onShow() { if (api.ensureLogin()) this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   setFilter(e) { this.setData({ filter: e.currentTarget.dataset.key }); this.load(); },
@@ -14,7 +15,8 @@ Page({
       const list = ((data && data.list) || []).map(m => Object.assign({}, m, {
         timeText: fmt.fmtTime(m.createdAt), replied: m.status === 'replied' || !!m.reply,
         nameText: m.patientNameMasked || m.patientName || '患者',
-        contentText: m.content || m.message || m.question || ''
+        contentText: m.content || m.message || m.question || '',
+        transferText: m.transferStatus || m.escalationStatus || (m.needHuman ? '已标记转人工处理' : '')
       }));
       this.setData({ loading: false, list,
         pendingCount: data && data.pendingCount != null ? data.pendingCount
