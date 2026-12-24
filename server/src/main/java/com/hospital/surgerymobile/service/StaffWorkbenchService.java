@@ -74,6 +74,7 @@ public class StaffWorkbenchService {
             String phase = String.valueOf(row.get("phaseLabel"));
             if (!"已完成".equals(phase)) {
                 Map<String, Object> n = new LinkedHashMap<>();
+                n.put("operId", row.get("operId"));
                 n.put("name", row.get("name"));
                 n.put("operName", row.get("operName"));
                 n.put("operRoom", row.get("operRoom"));

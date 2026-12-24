@@ -4,125 +4,136 @@
     <div class="sub"><a routerLink="/patients" class="back">← 返回列表</a></div>
   </div>
   <div class="content">
-    @if (error) {
-      <p class="error" style="padding: 12px 14px">{{ error }}</p>
+    @if (loading) {
+      <div class="state-view" role="status">正在加载患者详情…</div>
+    } @else if (error && !detail) {
+      <div class="state-view is-error" role="alert">
+        <p>{{ error }}</p>
+        <button type="button" class="retry-btn" (click)="load()">重试</button>
+      </div>
     }
     @if (detail; as d) {
       <div class="detail-head">
         <div class="name-row">
           <span class="nm">{{ pv('patient.name') }}</span>
           <span class="sub num">{{ pv('patient.strAge') }}</span>
-          @if (pv('applied.type') === 'urgent') {
-            <span class="badge urgent">急诊</span>
-          }
+          @if (pv('applied.type') === 'urgent') { <span class="badge urgent">急诊</span> }
         </div>
         <div class="sub num" style="margin-top: 4px">住院号 {{ pv('patient.visitID') }}</div>
-
         <div class="kv">
-          <div>
-            <span class="k">拟施手术</span>
-            <span class="v">{{ pv('applied.nishiOper') }}</span>
-          </div>
-          <div>
-            <span class="k">术前诊断</span>
-            <span class="v">{{ pv('applied.shuQianZhenDuan') }}</span>
-          </div>
-          <div>
-            <span class="k">麻醉方式</span>
-            <span class="v">{{ pv('schedule.mazuiMethod') !== '—' ? pv('schedule.mazuiMethod') : pv('applied.mazuiMethodHis') }}</span>
-          </div>
-          <div>
-            <span class="k">手术间</span>
-            <span class="v num">{{ pv('schedule.operRoom') }} · 台次 {{ pv('schedule.operIndex') }}</span>
-          </div>
-          <div>
-            <span class="k">状态</span>
-            <span class="v">{{ d.timeline?.phaseLabel || '—' }}</span>
-          </div>
+          <div><span class="k">拟施手术</span><span class="v">{{ pvAny(['applied.nishiOper', 'schedule.operName', 'applied.operName']) }}</span></div>
+          <div><span class="k">术前诊断</span><span class="v">{{ pv('applied.shuQianZhenDuan') }}</span></div>
+          <div><span class="k">计划时间</span><span class="v num">
+            @if (pvAny(['schedule.planTime', 'applied.planTime', 'applied.operTime']) !== '—') {
+              {{ pvAny(['schedule.planTime', 'applied.planTime', 'applied.operTime']) | date: 'MM-dd HH:mm' }}
+            } @else { 待确认 }
+          </span></div>
+          <div><span class="k">科室</span><span class="v">{{ pvAny(['schedule.srcDeptName', 'applied.srcDeptName', 'patient.deptName', 'applied.deptName']) }}</span></div>
+          <div><span class="k">麻醉方式</span><span class="v">{{ pvAny(['schedule.mazuiMethod', 'applied.mazuiMethodHis']) }}</span></div>
+          <div><span class="k">手术间</span><span class="v num">{{ pv('schedule.operRoom') }} · 台次 {{ pv('schedule.operIndex') }}</span></div>
+          <div><span class="k">状态</span><span class="v">{{ d.timeline?.phaseLabel || '—' }}</span></div>
+          @if (d.timeline?.estimatedEndTime) {
+            <div><span class="k">预计结束</span><span class="v num">{{ d.timeline?.estimatedEndTime | date: 'MM-dd HH:mm' }}（可能变化）</span></div>
+          }
           @if (d.mazuiSummary) {
-            <div>
-              <span class="k">ASA</span>
-              <span class="v">{{ pv('mazuiSummary.asa') }}</span>
-            </div>
-            <div>
-              <span class="k">术前禁食</span>
-              <span class="v">{{ pv('mazuiSummary.shuQianJinShi') }}</span>
-            </div>
-            <div>
-              <span class="k">体位</span>
-              <span class="v">{{ pv('mazuiSummary.bodyPosition') }}</span>
-            </div>
+            <div><span class="k">ASA</span><span class="v">{{ pv('mazuiSummary.asa') }}</span></div>
+            <div><span class="k">术前禁食</span><span class="v">{{ pv('mazuiSummary.shuQianJinShi') }}</span></div>
+            <div><span class="k">体位</span><span class="v">{{ pv('mazuiSummary.bodyPosition') }}</span></div>
           }
         </div>
+        <p class="source-note">数据来源：手术麻醉系统（只读）· 进度由现有状态映射，预计时间可能变化；核查记录保存在应用自有库。</p>
       </div>
 
       <div class="section-title">进度节点</div>
       <div class="panel">
-        <div class="timeline">
-          @for (n of nodes(); track n.id) {
-            <div class="tl-item" [class.done]="n.done">
-              <div class="tl-dot"></div>
-              <div>
-                <div class="tl-label">{{ n.label }}</div>
-                <div class="tl-time num">
-                  @if (n.time) {
-                    {{ n.time | date: 'MM-dd HH:mm' }}
-                  } @else {
-                    待完成
-                  }
+        @if (nodes().length) {
+          <div class="timeline">
+            @for (n of nodes(); track n.id) {
+              <div class="tl-item" [class.done]="n.done">
+                <div class="tl-dot"></div>
+                <div>
+                  <div class="tl-label">{{ n.label }}</div>
+                  <div class="tl-time num">@if (n.time) { {{ n.time | date: 'MM-dd HH:mm' }} } @else { 待完成 }</div>
                 </div>
               </div>
-            </div>
-          }
-        </div>
-      </div>
-
-      <div class="section-title">术前核查</div>
-      <div class="panel check-panel">
-        @for (item of checkItems; track item) {
-          <label class="check-line">
-            <input type="checkbox" [checked]="isChecked(item)" (change)="toggleCheck(item)" />
-            <span>{{ item }}</span>
-          </label>
+            }
+          </div>
+        } @else {
+          <p class="muted" style="padding: 12px 0">暂无进度节点数据。</p>
         }
       </div>
 
+      <div class="section-title">术前核查</div>
+      @if (checksError) {
+        <div class="state-view is-error" role="alert">
+          <p>{{ checksError }}</p>
+          <button type="button" class="retry-btn" (click)="loadChecks()">重试</button>
+        </div>
+      }
+      @if (checkError) {
+        <p class="error check-error" role="alert">{{ checkError }}</p>
+      }
+      <div class="panel check-panel">
+        @if (checksLoading) {
+          <p class="muted" style="padding: 14px 16px" role="status">正在加载核查记录…</p>
+        }
+        @for (item of checkItems; track item) {
+          <label class="check-line" [class.is-saving]="isSaving(item)">
+            <input type="checkbox" [checked]="isChecked(item)" [disabled]="isSaving(item) || checksLoading"
+              (change)="toggleCheck(item)" [attr.aria-label]="item" />
+            <span class="check-body">
+              <span class="check-name">{{ item }}@if (isSaving(item)) { <small class="saving">保存中…</small> }</span>
+              @if (checkFor(item); as c) {
+                @if (c.staffName || c.updatedAt || c.stage || c.role) {
+                  <small class="check-meta">
+                    @if (c.stage) { {{ c.stage }} }
+                    @if (c.role) { · {{ c.role }} }
+                    @if (c.staffName) { · {{ c.staffName }} }
+                    @if (c.updatedAt) { · <span class="num">{{ c.updatedAt | date: 'MM-dd HH:mm' }}</span> }
+                  </small>
+                }
+              }
+            </span>
+          </label>
+        }
+      </div>
+      <p class="source-note" style="margin: 0 20px 4px">正式多方核查与签名流程以院方确认的流程为准。</p>
+
       <div class="section-title">文书 · 只读</div>
-      <div class="doc-tabs">
+      <div class="doc-tabs" role="tablist" aria-label="文书分类">
         @for (t of docTypes; track t.key) {
-          <button type="button" class="doc-tab" [class.active]="docType === t.key" (click)="loadDoc(t.key)">
+          <button type="button" role="tab" class="doc-tab" [class.active]="docType === t.key"
+            [attr.aria-selected]="docType === t.key" [disabled]="docLoading" (click)="loadDoc(t.key)">
             {{ t.label }}
           </button>
         }
       </div>
 
       @if (docLoading) {
-        <p class="muted" style="padding: 12px 14px">加载文书…</p>
-      }
-      @if (doc; as sd) {
-        <div class="doc-title-bar">{{ sd.title }}</div>
-        @for (sec of sd.sections; track sec.title) {
-          @if (sec.rows.length) {
-            <div class="doc-sec-title">{{ sec.title }}</div>
-            @for (row of sec.rows; track row.label) {
-              <div class="doc-line">
-                <span class="k">{{ row.label }}</span>
-                <span class="v">{{ row.value }}</span>
-              </div>
+        <div class="state-view" role="status">正在加载文书…</div>
+      } @else if (docError) {
+        <div class="state-view is-error" role="alert">
+          <p>{{ docError }}</p>
+          <button type="button" class="retry-btn" (click)="retryDoc()">重试</button>
+        </div>
+      } @else if (doc) { @if (doc; as sd) {
+        @if (!sd.found) {
+          <div class="state-view"><p>该文书尚未生成 / 暂无记录。</p></div>
+        } @else {
+          <div class="doc-title-bar">{{ sd.title }}</div>
+          @for (sec of sd.sections; track sec.title) {
+            @if (sec.rows.length) {
+              <div class="doc-sec-title">{{ sec.title }}</div>
+              @for (row of sec.rows; track row.label) {
+                <div class="doc-line"><span class="k">{{ row.label }}</span><span class="v">{{ row.value }}</span></div>
+              }
             }
+          } @empty {
+            <div class="state-view"><p>文书无展示字段。</p></div>
           }
-        } @empty {
-          <div class="empty">文书无展示字段</div>
         }
-      }
+      } }
     }
-
-    <nav class="bottom-nav">
-      <a routerLink="/">排班</a>
-      <a routerLink="/patients" class="active">患者</a>
-      <a routerLink="/emergency">急诊</a>
-      <a routerLink="/my-cases">我的</a>
-      <a routerLink="/notifications">消息</a>
-    </nav>
   </div>
+  <app-bottom-nav active="/patients" />
 </div>

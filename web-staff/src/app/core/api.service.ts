@@ -47,6 +47,16 @@ export interface PatientDetail {
   mazuiSummary?: Record<string, unknown>;
 }
 
+export type RateValue =
+  | number
+  | {
+      rate?: number;
+      numerator?: number;
+      denominator?: number;
+      count?: number;
+      total?: number;
+    };
+
 export interface StatsData {
   operationTotal: number;
   mazuiDanTotal: number;
@@ -54,6 +64,39 @@ export interface StatsData {
   todaySchedule: number;
   cancelReasons: { reason: string; count: number }[];
   dailyVolume: { date: string; count: number }[];
+  /** 急诊占比：数值（0-1 或百分比）或带分子/分母的对象，兼容后端演进。 */
+  urgentRate?: RateValue;
+  /** 文书完成率：同上。 */
+  documentRate?: RateValue;
+  meta?: {
+    period?: string;
+    source?: string;
+    generatedAt?: string;
+  };
+}
+
+export interface NotificationItem {
+  id: string;
+  title: string;
+  body: string;
+  level: string;
+  levelLabel?: string;
+  time: string;
+  source?: string;
+  status?: string;
+  operId?: string;
+  assignee?: string;
+  processedBy?: string;
+  processedAt?: string;
+}
+
+export interface CheckItem {
+  item: string;
+  checked: boolean;
+  staffName?: string;
+  updatedAt?: string;
+  stage?: string;
+  role?: string;
 }
 
 export interface TodaySummary {
@@ -65,6 +108,7 @@ export interface TodaySummary {
   urgent: number;
   completionRate: number;
   next?: {
+    operId?: string;
     name?: string;
     operName?: string;
     operRoom?: string;
@@ -140,20 +184,27 @@ export class ApiService {
     );
   }
 
-  notifications(): Observable<ApiResponse<{ list: { id: string; title: string; body: string; level: string; time: string }[] }>> {
-    return this.http.get<ApiResponse<{ list: { id: string; title: string; body: string; level: string; time: string }[] }>>(
+  notifications(): Observable<ApiResponse<{ list: NotificationItem[]; pendingCount?: number }>> {
+    return this.http.get<ApiResponse<{ list: NotificationItem[]; pendingCount?: number }>>(
       '/api/staff/notifications'
     );
   }
 
-  listChecks(operId: string): Observable<ApiResponse<{ list: { item: string; checked: boolean }[] }>> {
-    return this.http.get<ApiResponse<{ list: { item: string; checked: boolean }[] }>>(
+  processNotification(id: string): Observable<ApiResponse<{ ok: boolean; status?: string }>> {
+    return this.http.post<ApiResponse<{ ok: boolean; status?: string }>>(
+      `/api/staff/notifications/${encodeURIComponent(id)}/process`,
+      {}
+    );
+  }
+
+  listChecks(operId: string): Observable<ApiResponse<{ list: CheckItem[] }>> {
+    return this.http.get<ApiResponse<{ list: CheckItem[] }>>(
       `/api/staff/patients/${operId}/checks`
     );
   }
 
-  saveCheck(operId: string, item: string, checked: boolean): Observable<ApiResponse<{ ok: boolean }>> {
-    return this.http.post<ApiResponse<{ ok: boolean }>>(`/api/staff/patients/${operId}/checks`, {
+  saveCheck(operId: string, item: string, checked: boolean): Observable<ApiResponse<{ ok: boolean } & Partial<CheckItem>>> {
+    return this.http.post<ApiResponse<{ ok: boolean } & Partial<CheckItem>>>(`/api/staff/patients/${operId}/checks`, {
       item,
       checked,
     });

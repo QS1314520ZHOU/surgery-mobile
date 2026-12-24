@@ -14,6 +14,7 @@ export const routes: Routes = [
   { path: 'assistant', component: AssistantPage, canActivate: [authGuard] },
   { path: 'login', component: LoginPage },
   { path: '', component: SchedulePage, canActivate: [authGuard] },
+  { path: 'schedule', component: SchedulePage, canActivate: [authGuard] },
   { path: 'patients', component: PatientsPage, canActivate: [authGuard] },
   { path: 'patients/:operId', component: PatientDetailPage, canActivate: [authGuard] },
   { path: 'stats', component: StatsPage, canActivate: [authGuard] },

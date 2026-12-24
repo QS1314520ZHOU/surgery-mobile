@@ -1,91 +1,61 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink, RouterLinkActive } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
-import { TokenService } from '../../core/token.service';
-import { ApiService, SurgerySummary } from '../../core/api.service';
+import { ApiService, SurgerySummary, SurveyHistory } from '../../core/api.service';
+import { BottomNavComponent } from '../../core/bottom-nav.component';
 
-interface SurveyHistory {
-  id: string;
-  painScore?: number;
-  comment?: string;
-  submittedAt?: string;
-}
-
-@Component({
-  selector: 'app-survey',
-  imports: [DatePipe, FormsModule, RouterLink, RouterLinkActive],
-  templateUrl: './survey.page.html',
-  styleUrl: './survey.page.scss',
-})
+@Component({selector:'app-survey',imports:[DatePipe,FormsModule,BottomNavComponent],
+templateUrl:'./survey.page.html',styleUrl:'./survey.page.scss'})
 export class SurveyPage implements OnInit {
-  private http = inject(HttpClient);
-  private tokens = inject(TokenService);
-  private api = inject(ApiService);
+  private api=inject(ApiService);
+  surgeries:SurgerySummary[]=[]; eligible:SurgerySummary[]=[]; operId='';
+  painScore=2; nausea='无'; mobility='可自主活动'; sleep='尚可'; comment='';
+  submitted=false; submitting=false; error='';
+  loading=true; loadError=''; history:SurveyHistory[]=[]; historyError='';
+  private idempotencyKey=this.newKey();
 
-  surgeries: SurgerySummary[] = [];
-  operId = '';
-  painScore = 2;
-  nausea = '无';
-  mobility = '可自主活动';
-  sleep = '尚可';
-  comment = '';
-  submitted = false;
-  error = '';
-  history: SurveyHistory[] = [];
-
-  ngOnInit(): void {
+  ngOnInit(){ this.load(); }
+  load(){
+    this.loading=true; this.loadError='';
     this.api.surgeries().subscribe({
-      next: (res) => {
-        if (res.code === 0) {
-          this.surgeries = res.data;
-          if (this.surgeries.length) this.operId = this.surgeries[0].operId;
-        }
+      next:res=>{
+        this.loading=false;
+        if(res.code!==0){ this.loadError=res.message||'加载失败'; return; }
+        this.surgeries=res.data||[];
+        this.eligible=this.surgeries.filter(s=>this.isPostOp(s));
+        this.operId=this.eligible[0]?.operId||'';
       },
+      error:err=>{ this.loading=false; this.loadError=err?.error?.message||'加载失败，请检查网络后重试'; }
     });
     this.loadHistory();
   }
-
-  loadHistory(): void {
-    this.http
-      .get<{ code: number; data: { list: SurveyHistory[] } }>('/api/patient/surveys', {
-        headers: { 'X-Token': this.tokens.token || '' },
-      })
-      .subscribe({
-        next: (res) => {
-          if (res.code === 0) this.history = res.data.list || [];
-        },
-      });
+  private isPostOp(s:SurgerySummary){
+    const phase=(s.phase||'').toLowerCase();
+    return ['done','completed','complete','postop','post_op','finished'].includes(phase)
+      || ['已完成','术后','手术结束','返回病房'].some(k=>(s.scheduleFlag||'').includes(k)||(s.phaseLabel||'').includes(k));
   }
-
-  submit(): void {
-    this.error = '';
-    this.submitted = false;
-    this.http
-      .post<{ code: number; message: string; data: { ok: boolean; thanks: string } }>(
-        '/api/patient/surveys',
-        {
-          operId: this.operId,
-          painScore: this.painScore,
-          nausea: this.nausea,
-          mobility: this.mobility,
-          sleep: this.sleep,
-          comment: this.comment,
-        },
-        { headers: { 'X-Token': this.tokens.token || '' } }
-      )
-      .subscribe({
-        next: (res) => {
-          if (res.code === 0) {
-            this.submitted = true;
-            this.comment = '';
-            this.loadHistory();
-          } else {
-            this.error = res.message;
-          }
-        },
-        error: (err) => (this.error = err?.error?.message || '提交失败'),
-      });
+  loadHistory(){
+    this.historyError='';
+    this.api.surveys().subscribe({
+      next:res=>{ if(res.code===0) this.history=res.data.list||[]; else this.historyError=res.message||'历史记录加载失败'; },
+      error:err=>{ this.historyError=err?.error?.message||'历史记录加载失败'; }
+    });
+  }
+  private newKey(){
+    const c=globalThis.crypto as Crypto|undefined;
+    return c?.randomUUID ? c.randomUUID() : 'survey-'+Date.now()+'-'+Math.random().toString(36).slice(2,12);
+  }
+  submit(){
+    if(this.submitting||!this.operId) return;
+    this.error=''; this.submitted=false; this.submitting=true;
+    this.api.submitSurvey({operId:this.operId,painScore:this.painScore,nausea:this.nausea,
+      mobility:this.mobility,sleep:this.sleep,comment:this.comment,idempotencyKey:this.idempotencyKey}).subscribe({
+      next:res=>{
+        this.submitting=false;
+        if(res.code===0){ this.submitted=true; this.comment=''; this.idempotencyKey=this.newKey(); this.loadHistory(); }
+        else this.error=res.message||'提交失败，请重试';
+      },
+      error:err=>{ this.submitting=false; this.error=err?.error?.message||'提交失败，请重试'; }
+    });
   }
 }

@@ -86,6 +86,22 @@ public class StaffController {
         }
     }
 
+    @PostMapping("/notifications/{id}/process")
+    public ApiResponse<Map<String, Object>> processNotification(
+            @PathVariable("id") String id,
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(extras.processNotification(
+                    firstNonBlank(token, queryToken), id, body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
     @GetMapping("/patients/{operId}/checks")
     public ApiResponse<Map<String, Object>> listChecks(
             @PathVariable("operId") String operId,

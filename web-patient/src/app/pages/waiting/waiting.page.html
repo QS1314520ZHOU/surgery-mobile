@@ -1,15 +1,15 @@
 <div class="page">
   <div class="page-header">
     <h1>家属等候</h1>
-    <div class="sub">脱敏进度 · 对齐等候大屏</div>
+    <div class="sub header-actions"><span>脱敏进度 · 每 60 秒自动刷新</span>
+      <button type="button" class="refresh-btn" (click)="load()" [disabled]="loading || refreshing" aria-label="刷新等候进度">
+        <ui-icon name="refresh" />{{ refreshing ? '刷新中…' : '刷新' }}</button></div>
   </div>
   <div class="content">
-    @if (loading) {
-      <p class="muted" style="padding: 16px">加载中…</p>
-    }
-    @if (error) {
-      <p class="error" style="padding: 16px">{{ error }}</p>
-    }
+    @if (loading) { <div class="state-view" role="status">正在加载等候进度…</div> }
+    @if (error) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
+      <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
+    @if (updatedAt) { <p class="updated-line num">更新于 {{ updatedAt | date:'MM-dd HH:mm:ss' }}</p> }
     @if (data; as w) {
       <div class="wait-hero">
         <div class="wait-name">{{ w.maskedName }}</div>
@@ -23,7 +23,7 @@
           }
         </div>
         @if (w.estimatedEndTime) {
-          <div class="wait-eta num">预计结束 {{ w.estimatedEndTime | date: 'MM-dd HH:mm' }}</div>
+          <div class="wait-eta num">预计结束 {{ w.estimatedEndTime | date: 'MM-dd HH:mm' }}（可能变化）</div>
         }
         @if (w.urgent) {
           <div class="wait-tag">急诊通道</div>
@@ -47,15 +47,8 @@
         }
       </div>
 
-      <p class="foot-note">更新时间 {{ w.updatedAt | date: 'MM-dd HH:mm:ss' }}<br />
-        不展示诊断与隐私信息 · 如需帮助请联系病房护士</p>
+      <p class="foot-note">不展示诊断与隐私信息 · 如需帮助请联系病房护士</p>
     }
-
-    <nav class="bottom-nav">
-      <a routerLink="/" class="active">手术</a>
-      <a routerLink="/education">宣教</a>
-      <a routerLink="/messages">消息</a>
-      <a routerLink="/settings">我的</a>
-    </nav>
+    <app-bottom-nav />
   </div>
 </div>

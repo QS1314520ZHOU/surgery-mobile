@@ -1,42 +1,55 @@
 <div class="page">
-  <div class="page-header">
-    <h1>我的</h1>
-    <div class="sub">绑定信息与账号</div>
-  </div>
+  <div class="page-header"><h1>我的</h1><div class="sub">绑定信息、记录与设置</div></div>
   <div class="content">
-    @if (profile; as p) {
+    @if (loading) { <div class="state-view" role="status">正在加载个人信息…</div> }
+    @else if (error) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
+      <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
+    @else if (profile) {
       <div class="section-title">绑定档案</div>
       <div class="panel">
-        <div class="row"><span class="k">姓名</span><span class="v">{{ p.name || '—' }}</span></div>
-        <div class="row"><span class="k">住院号</span><span class="v num">{{ p.visitID || '—' }}</span></div>
-        <div class="row"><span class="k">患者ID</span><span class="v num">{{ p.patientID || '—' }}</span></div>
-        <div class="row"><span class="k">关联手术</span><span class="v num">{{ p.surgeryCount || 0 }} 台</span></div>
-        <div class="row"><span class="k">绑定时间</span><span class="v num">{{ p.boundAt || '—' }}</span></div>
+        <div class="row"><span class="k">绑定状态</span><span class="v"><span class="binding-tag">{{ bindingLabel() }}</span></span></div>
+        <div class="row"><span class="k">姓名</span><span class="v">{{ profile.name || '—' }}</span></div>
+        <div class="row"><span class="k">住院号</span><span class="v num">{{ profile.visitID || '—' }}</span></div>
+        <div class="row"><span class="k">绑定时间</span><span class="v num">{{ profile.boundAt ? (profile.boundAt | date:'yyyy-MM-dd HH:mm') : '—' }}</span></div>
+      </div>
+      <div class="stat-grid" aria-label="我的记录概览">
+        <a routerLink="/surgeries"><strong class="num">{{ profile.surgeryCount || 0 }}</strong><span>关联手术</span></a>
+        <a routerLink="/survey"><strong class="num">{{ profile.surveyCount || 0 }}</strong><span>随访记录</span></a>
+        <a routerLink="/messages"><strong class="num">{{ profile.unreadCount || 0 }}</strong><span>未读消息</span></a>
       </div>
     }
-
-    <div class="section-title">服务</div>
+    <div class="section-title">记录与服务</div>
     <div class="menu">
-      <a routerLink="/survey">术后随访问卷</a>
-      <a routerLink="/education">术前宣教</a>
+      <a routerLink="/surgeries">历史手术</a>
+      <a routerLink="/survey">术后随访与记录</a>
+      <a routerLink="/education">健康宣教</a>
+      <a routerLink="/assistant">应用助手</a>
       <a routerLink="/messages">消息中心</a>
     </div>
-
+    <div class="section-title">显示</div>
+    <div class="menu">
+      <button type="button" class="switch-row" (click)="toggleLargeText()" [attr.aria-pressed]="prefs.largeText">
+        <span>大字号<small>放大正文，便于阅读</small></span>
+        <span class="switch" [class.on]="prefs.largeText" aria-hidden="true"><i></i></span>
+      </button>
+    </div>
     <div class="section-title">账号</div>
     <div class="menu">
-      <button type="button" class="danger" (click)="unbind()">解绑当前住院号</button>
+      @if (!confirmUnbind) {
+        <button type="button" class="danger" (click)="unbind()">解绑当前住院号</button>
+      } @else {
+        <div class="confirm-box" role="alert">
+          <p>确认解绑？解绑后需重新绑定才能查看手术信息。</p>
+          <div class="confirm-actions">
+            <button type="button" class="cancel-btn" [disabled]="unbinding" (click)="cancelUnbind()">取消</button>
+            <button type="button" class="danger-btn" [disabled]="unbinding" (click)="unbind()">
+              {{ unbinding ? '解绑中…' : '确认解绑' }}</button>
+          </div>
+        </div>
+      }
     </div>
-    @if (msg) {
-      <p class="error" style="padding: 0 16px">{{ msg }}</p>
-    }
-
-    <p class="foot-note">手术麻醉移动端 · 演示环境<br />数据来自院内手术麻醉系统（只读）</p>
-
-    <nav class="bottom-nav">
-      <a routerLink="/">手术</a>
-      <a routerLink="/education">宣教</a>
-      <a routerLink="/messages">消息</a>
-      <a routerLink="/settings" class="active">我的</a>
-    </nav>
+    @if (unbindError) { <p class="error" role="alert" style="margin:0 16px">{{ unbindError }}</p> }
+    <p class="foot-note">数据来自院内手术麻醉系统（只读）<br />具体安排以医嘱和现场通知为准</p>
+    <app-bottom-nav />
   </div>
 </div>

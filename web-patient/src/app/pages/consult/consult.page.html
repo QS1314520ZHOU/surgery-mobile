@@ -4,12 +4,9 @@
     <div class="sub"><a [routerLink]="['/progress', operId]" class="back">← 返回进度</a></div>
   </div>
   <div class="content">
-    @if (loading) {
-      <p class="muted" style="padding: 16px">加载中…</p>
-    }
-    @if (error) {
-      <p class="error" style="padding: 16px">{{ error }}</p>
-    }
+    @if (loading) { <div class="state-view" role="status">正在加载访视摘要…</div> }
+    @if (error) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
+      <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
     @if (data; as d) {
       <div class="section-title">手术信息</div>
       <div class="panel">
@@ -47,12 +44,6 @@
 
       <p class="foot-note">{{ d.note }}</p>
     }
-
-    <nav class="bottom-nav">
-      <a routerLink="/" class="active">手术</a>
-      <a routerLink="/education">宣教</a>
-      <a routerLink="/messages">消息</a>
-      <a routerLink="/settings">我的</a>
-    </nav>
+    <app-bottom-nav />
   </div>
 </div>

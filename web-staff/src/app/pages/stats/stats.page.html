@@ -4,60 +4,65 @@
     <div class="sub">只读聚合 · 手术麻醉系统</div>
   </div>
   <div class="content">
-    @if (error) {
-      <p class="error" style="padding: 12px 14px">{{ error }}</p>
-    }
-    @if (data; as d) {
+    @if (loading) {
+      <div class="state-view" role="status">正在加载质控数据…</div>
+    } @else if (error) {
+      <div class="state-view is-error" role="alert">
+        <p>{{ error }}</p>
+        <button type="button" class="retry-btn" (click)="load()">重试</button>
+      </div>
+    } @else if (data) { @if (data; as d) {
+      <section class="stats-meta" aria-label="统计口径">
+        <div><span>统计周期</span><strong>{{ d.meta?.period || '以接口返回口径为准' }}</strong></div>
+        <div><span>数据来源</span><strong>{{ d.meta?.source || '手术麻醉系统（只读聚合）' }}</strong></div>
+        @if (d.meta?.generatedAt) {
+          <div><span>生成时间</span><strong class="num">{{ d.meta?.generatedAt | date: 'yyyy-MM-dd HH:mm' }}</strong></div>
+        }
+      </section>
+
       <div class="section-title">总量</div>
       <div class="metrics">
+        <div class="metric"><div class="n num">{{ d.operationTotal | number }}</div><div class="l">手术总数</div></div>
+        <div class="metric"><div class="n num">{{ d.mazuiDanTotal | number }}</div><div class="l">麻醉单</div></div>
+        <div class="metric"><div class="n warn num">{{ d.urgentCount | number }}</div><div class="l">急诊手术</div></div>
+        <div class="metric"><div class="n ok num">{{ d.todaySchedule }}</div><div class="l">今日排班</div></div>
+      </div>
+
+      <div class="section-title">完成情况</div>
+      <div class="metrics">
         <div class="metric">
-          <div class="n num">{{ d.operationTotal | number }}</div>
-          <div class="l">手术总数</div>
+          <div class="n warn num">{{ ratePercent(d.urgentRate, d.urgentCount, d.operationTotal) }}</div>
+          <div class="l">急诊占比</div>
+          <div class="rate-detail">急诊手术 / 手术总数 = {{ rateDetail(d.urgentRate, d.urgentCount, d.operationTotal) }}</div>
         </div>
         <div class="metric">
-          <div class="n num">{{ d.mazuiDanTotal | number }}</div>
-          <div class="l">麻醉单</div>
-        </div>
-        <div class="metric">
-          <div class="n warn num">{{ d.urgentCount | number }}</div>
-          <div class="l">急诊手术</div>
-        </div>
-        <div class="metric">
-          <div class="n ok num">{{ d.todaySchedule }}</div>
-          <div class="l">今日排班</div>
+          <div class="n ok num">{{ ratePercent(d.documentRate, d.mazuiDanTotal, d.operationTotal) }}</div>
+          <div class="l">文书完成率（麻醉单）</div>
+          <div class="rate-detail">麻醉单 / 手术总数 = {{ rateDetail(d.documentRate, d.mazuiDanTotal, d.operationTotal) }}</div>
         </div>
       </div>
+      <p class="source-note" style="margin: 0 20px">占比分母为统计周期内手术总数；正式质控口径需院方确认后固化。</p>
 
       <div class="section-title">近 14 天手术量</div>
       <div class="chart">
         @for (row of d.dailyVolume; track row.date) {
           <div class="bar-row">
             <span class="date num">{{ row.date.slice(5) }}</span>
-            <div class="bar-track">
-              <div class="bar" [style.width.%]="(row.count / maxDaily()) * 100"></div>
-            </div>
+            <div class="bar-track"><div class="bar" [style.width.%]="(row.count / maxDaily()) * 100"></div></div>
             <span class="cnt num">{{ row.count }}</span>
           </div>
         } @empty {
-          <p class="muted">无数据</p>
+          <p class="muted">暂无近 14 天手术量数据。</p>
         }
       </div>
 
       <div class="section-title">取消手术原因</div>
       @for (c of d.cancelReasons; track c.reason) {
-        <div class="reason-row">
-          <span>{{ c.reason || '（未填写原因）' }}</span>
-          <span class="c num">{{ c.count }}</span>
-        </div>
+        <div class="reason-row"><span>{{ c.reason || '（未填写原因）' }}</span><span class="c num">{{ c.count }}</span></div>
       } @empty {
-        <div class="empty">暂无质控取消记录</div>
+        <div class="state-view"><p>暂无质控取消记录。</p></div>
       }
-    }
-
-    <nav class="bottom-nav">
-      <a routerLink="/">排班</a>
-      <a routerLink="/patients">患者</a>
-      <a routerLink="/stats" routerLinkActive="active">看板</a>
-    </nav>
+    } }
   </div>
+  <app-bottom-nav />
 </div>

@@ -168,7 +168,7 @@ public class StaffService {
         if (keyword != null && !keyword.trim().isEmpty()) {
             String k = keyword.trim();
             query.addCriteria(new Criteria().orOperator(
-                    Criteria.where("patient.name").regex(k, "i"),
+                    Criteria.where("patient.name").regex(java.util.regex.Pattern.quote(k), "i"),
                     Criteria.where("visitID").is(k),
                     Criteria.where("patientID").is(k)
             ));
@@ -306,14 +306,22 @@ public class StaffService {
         return out;
     }
 
-    /** 质控/工作量看板（本地聚合，只读）。 */
+    /** 质控/工作量看板（本地聚合，只读）。比率注明分母，dailyVolume 补零近14天。 */
     public Map<String, Object> stats(String token) {
         requireStaff(token);
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("operationTotal", ordb.count(new Query(), "operation"));
-        out.put("mazuiDanTotal", ordb.count(new Query(), "mazuiDan"));
-        out.put("urgentCount", ordb.count(
-                new Query(Criteria.where("appliedInfo.type").is("urgent")), "operation"));
+        long operationTotal = ordb.count(new Query(), "operation");
+        long mazuiDanTotal = ordb.count(new Query(), "mazuiDan");
+        long urgentCount = ordb.count(
+                new Query(Criteria.where("appliedInfo.type").is("urgent")), "operation");
+        out.put("operationTotal", operationTotal);
+        out.put("mazuiDanTotal", mazuiDanTotal);
+        out.put("urgentCount", urgentCount);
+        out.put("urgentRate", rate(urgentCount, operationTotal));
+        out.put("urgentRateDenominator", operationTotal);
+        out.put("documentRate", rate(mazuiDanTotal, operationTotal));
+        out.put("documentRateDenominator", operationTotal);
+        out.put("documentRateNote", "麻醉单总数 / 手术总数（全量累计，非完成率口径，待院方确认）");
         LocalDate today = LocalDate.now(ZONE);
         out.put("todaySchedule", ordb.count(new Query(Criteria.where("schedule.planTime")
                 .gte(java.util.Date.from(today.atStartOfDay(ZONE).toInstant()))
@@ -334,7 +342,32 @@ public class StaffService {
             cancels.add(m);
         }
         out.put("cancelReasons", cancels);
-        out.put("dailyVolume", progress.dailyVolume(14));
+
+        Map<String, Object> byDate = new LinkedHashMap<>();
+        for (Map<String, Object> row : progress.dailyVolume(14)) {
+            byDate.put(String.valueOf(row.get("date")), row.get("count"));
+        }
+        List<Map<String, Object>> daily = new ArrayList<>();
+        for (int i = 13; i >= 0; i--) {
+            String date = today.minusDays(i).toString();
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("date", date);
+            Object count = byDate.get(date);
+            m.put("count", count instanceof Number ? ((Number) count).intValue() : 0);
+            daily.add(m);
+        }
+        out.put("dailyVolume", daily);
+
+        Map<String, Object> meta = new LinkedHashMap<>();
+        meta.put("period", "累计总量；dailyVolume 为近14天（含今日，按 createTime）");
+        meta.put("source", "ORDB 手术麻醉系统（只读聚合）");
+        meta.put("generatedAt", Instant.now().toString());
+        out.put("meta", meta);
         return out;
+    }
+
+    private double rate(long numerator, long denominator) {
+        if (denominator <= 0) return 0;
+        return Math.round(numerator * 10000.0 / denominator) / 100.0;
     }
 }

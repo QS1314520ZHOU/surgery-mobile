@@ -1,0 +1,44 @@
+import { Component, Input, inject } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+
+/**
+ * 医护端共享底部导航（需求第 6 节）：
+ * 工作台 / 排班 / 患者 / 消息 / 我的。
+ * 急诊、质控、助手不占底栏，从工作台快捷入口进入。
+ */
+@Component({
+  selector: 'app-bottom-nav',
+  imports: [RouterLink],
+  template: `
+    <nav class="bottom-nav" aria-label="主导航">
+      @for (item of items; track item.path) {
+        <a
+          [routerLink]="item.path"
+          [class.active]="isActive(item.path)"
+          [attr.aria-current]="isActive(item.path) ? 'page' : null"
+        >{{ item.label }}</a>
+      }
+    </nav>
+  `,
+})
+export class BottomNavComponent {
+  private router = inject(Router);
+
+  /** 详情页等子页面可显式指定归属，如患者详情传 active="/patients"。 */
+  @Input() active = '';
+
+  readonly items = [
+    { path: '/', label: '工作台' },
+    { path: '/schedule', label: '排班' },
+    { path: '/patients', label: '患者' },
+    { path: '/notifications', label: '消息' },
+    { path: '/my-cases', label: '我的' },
+  ];
+
+  isActive(path: string): boolean {
+    if (this.active) return this.active === path;
+    const current = this.router.url.split(/[?#]/)[0] || '/';
+    if (path === '/') return current === '/';
+    return current === path || current.startsWith(path + '/');
+  }
+}

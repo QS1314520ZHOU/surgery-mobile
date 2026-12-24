@@ -2,10 +2,11 @@ import { Component, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { BottomNavComponent } from '../../core/bottom-nav.component';
 
 @Component({
   selector: 'app-assistant',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, BottomNavComponent],
   templateUrl: './assistant.page.html',
   styleUrl: './assistant.page.scss'
 })

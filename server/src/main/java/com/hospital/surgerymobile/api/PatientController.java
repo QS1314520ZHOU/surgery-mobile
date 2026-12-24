@@ -6,6 +6,7 @@ import com.hospital.surgerymobile.service.PatientExtrasService;
 import com.hospital.surgerymobile.service.PatientFlowService;
 import com.hospital.surgerymobile.service.PatientService;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -84,8 +85,45 @@ public class PatientController {
     }
 
     @GetMapping("/education")
-    public ApiResponse<Map<String, Object>> education() {
-        return ApiResponse.ok(service.education());
+    public ApiResponse<Map<String, Object>> education(
+            @RequestParam(value = "stage", required = false) String stage,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(service.education(firstNonBlank(token, queryToken), stage));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/surgeries/prep/ack")
+    public ApiResponse<Map<String, Object>> ackPrep(
+            @RequestBody Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(flow.ackPrep(firstNonBlank(token, queryToken), body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/messages/{id}/read")
+    public ApiResponse<Map<String, Object>> markMessageRead(
+            @PathVariable("id") String id,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(flow.markMessageRead(firstNonBlank(token, queryToken), id));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
     }
 
     @GetMapping("/surgeries/consult")

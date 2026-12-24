@@ -1,0 +1,53 @@
+import { Component, Input, OnInit, OnDestroy, inject } from '@angular/core';
+import { Router, RouterLink, NavigationEnd } from '@angular/router';
+import { Subscription, filter } from 'rxjs';
+import { IconComponent } from './icon.component';
+import { ApiService } from './api.service';
+import { UnreadService } from './unread.service';
+
+@Component({
+  selector:'app-bottom-nav',
+  imports:[RouterLink, IconComponent],
+  template:`
+  <nav class="bottom-nav" aria-label="主导航">
+    @for (item of items; track item.path) {
+      <a [routerLink]="item.path" [class.active]="isActive(item.path)"
+         [attr.aria-current]="isActive(item.path) ? 'page' : null"
+         [attr.aria-label]="item.path==='/messages' && unread>0 ? '消息，'+unread+' 条未读' : item.label">
+        <span class="nav-icon"><ui-icon [name]="item.icon" />
+          @if (item.path==='/messages' && unread>0) { <span class="nav-badge" aria-hidden="true">{{ unread>99 ? '99+' : unread }}</span> }
+        </span>{{ item.label }}
+      </a>
+    }
+  </nav>`,
+  styles:[`:host{display:contents}.nav-icon{position:relative;display:flex;justify-content:center;margin-bottom:3px}.nav-icon ui-icon{width:22px;height:22px}.bottom-nav a::before{display:none!important}`]
+})
+export class BottomNavComponent implements OnInit, OnDestroy {
+  private router=inject(Router); private api=inject(ApiService); private unreadSvc=inject(UnreadService);
+  @Input() unreadCount?: number;
+  unread=0; private sub?: Subscription; private url=this.router.url;
+  items=[
+    {path:'/',label:'首页',icon:'home'},
+    {path:'/surgeries',label:'手术',icon:'clipboard'},
+    {path:'/messages',label:'消息',icon:'message'},
+    {path:'/settings',label:'我的',icon:'user'},
+  ];
+  ngOnInit(){
+    this.unread = this.unreadCount ?? this.unreadSvc.count;
+    this.sub=this.unreadSvc.count$.subscribe(n=>{ if(this.unreadCount===undefined) this.unread=n; });
+    this.router.events.pipe(filter(e=>e instanceof NavigationEnd)).subscribe(()=>this.url=this.router.url);
+    if(this.unreadCount===undefined){
+      this.api.messages().subscribe({
+        next:res=>{ if(res.code===0){ const n=res.data.unreadCount ?? (res.data.list||[]).filter(m=>!m.read).length; this.unreadSvc.set(n); } },
+        error:()=>{ /* 角标失败不阻断页面，保留本地缓存 */ }
+      });
+    }
+  }
+  ngOnDestroy(){ this.sub?.unsubscribe(); }
+  isActive(path:string){
+    const url=this.url.split('?')[0];
+    if(path==='/') return url==='/';
+    if(path==='/surgeries') return url.startsWith('/surgeries')||url.startsWith('/progress')||url.startsWith('/consult')||url.startsWith('/waiting');
+    return url.startsWith(path);
+  }
+}

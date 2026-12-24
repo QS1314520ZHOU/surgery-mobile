@@ -1,45 +1,85 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, PatientRow } from '../../core/api.service';
+import { BottomNavComponent } from '../../core/bottom-nav.component';
 
 @Component({
   selector: 'app-patients',
-  imports: [DatePipe, FormsModule, RouterLink, RouterLinkActive],
+  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent],
   templateUrl: './patients.page.html',
   styleUrl: './patients.page.scss',
 })
-export class PatientsPage implements OnInit {
+export class PatientsPage implements OnInit, OnDestroy {
   private api = inject(ApiService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
   q = '';
   list: PatientRow[] = [];
+  total = 0;
   loading = true;
   error = '';
+  private seq = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit(): void {
+    this.q = this.route.snapshot.queryParamMap.get('q') || '';
+    this.load();
+  }
+
+  ngOnDestroy(): void {
+    if (this.timer) clearTimeout(this.timer);
+  }
+
+  onQueryChange(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.syncQuery(), 400);
+  }
+
+  private syncQuery(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      replaceUrl: true,
+      queryParams: { q: this.q.trim() || null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  search(): void {
+    if (this.loading) return;
+    this.syncQuery();
     this.load();
   }
 
   load(): void {
+    const seq = ++this.seq;
+    const q = this.q.trim();
     this.loading = true;
-    this.api.patients(this.q).subscribe({
+    this.error = '';
+    this.api.patients(q).subscribe({
       next: (res) => {
+        if (seq !== this.seq) return;
         this.loading = false;
-        if (res.code === 0) this.list = res.data.list;
-        else this.error = res.message;
+        if (res.code === 0) {
+          this.list = res.data.list || [];
+          this.total = res.data.total ?? this.list.length;
+        } else {
+          this.error = res.message || '加载失败';
+        }
       },
-      error: () => {
+      error: (err) => {
+        if (seq !== this.seq) return;
         this.loading = false;
-        this.error = '加载失败';
+        this.error = err?.error?.message || '加载失败，请检查网络后重试';
       },
     });
   }
 
-  tagClass(p: PatientRow): string {
-    if (p.phaseLabel === '已完成') return 'done';
-    if (p.urgent) return 'urgent';
+  sexLabel(p: PatientRow): string {
+    if (p.sex === 'female' || p.sex === '女') return '女';
+    if (p.sex === 'male' || p.sex === '男') return '男';
     return '';
   }
 }

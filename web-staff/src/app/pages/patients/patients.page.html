@@ -1,66 +1,35 @@
 <div class="page">
-  <div class="page-header">
-    <h1>患者</h1>
-    <div class="sub">姓名 / 住院号 / 患者 ID</div>
-  </div>
+  <div class="page-header"><h1>患者</h1><div class="sub">姓名 / 住院号 / 患者 ID</div></div>
   <div class="content">
-    <div class="search-bar">
-      <input [(ngModel)]="q" (keyup.enter)="load()" placeholder="搜索…" />
-      <button type="button" (click)="load()">查询</button>
-    </div>
-
-    @if (error) {
-      <p class="error" style="padding: 12px 14px">{{ error }}</p>
-    }
+    <form class="search-bar" (ngSubmit)="search()">
+      <input name="q" [(ngModel)]="q" (ngModelChange)="onQueryChange()" placeholder="搜索患者…" aria-label="搜索患者" />
+      <button type="submit" [disabled]="loading">{{ loading ? '查询中…' : '查询' }}</button>
+    </form>
     @if (loading) {
-      <p class="muted" style="padding: 12px 14px">加载中…</p>
-    }
-
-    @for (p of list; track p.operId) {
+      <div class="state-view" role="status">正在加载患者列表…</div>
+    } @else if (error) {
+      <div class="state-view is-error" role="alert"><p>{{ error }}</p><button type="button" class="retry-btn" (click)="load()">重试</button></div>
+    } @else {
+      @for (p of list; track p.operId) {
       <a class="board-row" [routerLink]="['/patients', p.operId]">
-        <div class="board-room">
-          <span class="rno num">{{ p.operRoom || '—' }}</span>
-          <span class="rlab">手术间</span>
-        </div>
+        <div class="board-room"><span class="rno num">{{ p.operRoom || '—' }}</span><span class="rlab">手术间</span></div>
         <div class="board-main">
-          <div class="board-top">
-            <span class="board-time num">{{ p.planTime | date: 'MM-dd HH:mm' }}</span>
-          </div>
-          <div class="board-name">
-            {{ p.name }}
-            <span class="who num">{{ p.sex === 'female' ? '女' : '男' }} {{ p.strAge || '' }}</span>
-            @if (p.asa) {
-              <span class="badge" style="color: var(--scrub)">ASA {{ p.asa }}</span>
-            }
-            @if (p.urgent) {
-              <span class="badge urgent">急诊</span>
-            }
+          <div class="board-top"><span class="board-time num">{{ p.planTime ? (p.planTime | date: 'MM-dd HH:mm') : '时间待定' }}</span></div>
+          <div class="board-name">{{ p.name || '—' }}
+            <span class="who num">{{ sexLabel(p) }} {{ p.strAge || '' }}</span>
+            @if (p.urgent) { <span class="badge urgent">急诊</span> }
           </div>
           <div class="board-op">{{ p.operName || '—' }}</div>
           <div class="board-meta">
-            <span class="status" [class.is-done]="p.phaseLabel === '已完成'" [class.is-alert]="p.urgent && p.phaseLabel !== '已完成'">
-              {{ p.phaseLabel || '—' }}
-            </span>
-            <span class="sep">|</span>
-            {{ p.srcDeptName || '' }}
+            <span class="status" [class.is-done]="p.phaseLabel === '已完成'" [class.is-alert]="p.urgent && p.phaseLabel !== '已完成'">{{ p.phaseLabel || p.scheduleFlag || '待确认' }}</span>
+            <span class="sep">|</span>{{ p.srcDeptName || '科室待确认' }}
           </div>
-          @if (p.shuQianZhenDuan) {
-            <div class="board-meta" style="color: var(--ink-2)">{{ p.shuQianZhenDuan }}</div>
-          }
         </div>
       </a>
-    } @empty {
-      @if (!loading) {
-        <div class="empty">无匹配记录</div>
+      } @empty {
+        <div class="state-view"><p>{{ q.trim() ? '无匹配记录，请调整关键词。' : '暂无患者记录。' }}</p></div>
       }
     }
-
-    <nav class="bottom-nav">
-      <a routerLink="/">排班</a>
-      <a routerLink="/patients" class="active">患者</a>
-      <a routerLink="/emergency">急诊</a>
-      <a routerLink="/my-cases">我的</a>
-      <a routerLink="/notifications">消息</a>
-    </nav>
   </div>
+  <app-bottom-nav />
 </div>

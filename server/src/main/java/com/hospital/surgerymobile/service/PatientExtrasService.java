@@ -146,51 +146,111 @@ public class PatientExtrasService {
         return name.charAt(0) + "**" + name.charAt(name.length() - 1);
     }
 
-    /** 提交随访问卷（写入 surgery_mobile，不碰生产库）。 */
+    /**
+     * 提交随访问卷（写入 surgery_mobile，不碰生产库）。
+     * 校验 operId 属于当前绑定患者；idempotencyKey 去重，重复提交返回已有记录。
+     * 不保存 token 明文。
+     */
     public Map<String, Object> submitSurvey(String token, Map<String, Object> body) {
         Document b = patientService.requireBinding(token);
+        if (body == null) throw new IllegalArgumentException("缺少问卷内容");
+        String operId = body.get("operId") == null ? null : String.valueOf(body.get("operId")).trim();
+        if (operId == null || operId.isBlank()) {
+            throw new IllegalArgumentException("请选择手术后提交随访");
+        }
+        Document op = patientService.findOperation(operId);
+        if (op == null) throw new IllegalArgumentException("手术记录不存在");
+        if (!b.getString("visitID").equals(op.getString("visitID"))) {
+            throw new SecurityException("无权为该手术提交随访");
+        }
+        String canonicalOperId = ProgressService.idToString(op.get("_id"));
+        String idempotencyKey = body.get("idempotencyKey") == null
+                ? null : String.valueOf(body.get("idempotencyKey")).trim();
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            Document existing = app.findOne(new Query(Criteria.where("visitID").is(b.getString("visitID"))
+                            .and("idempotencyKey").is(idempotencyKey)),
+                    Document.class, "patient_surveys");
+            if (existing != null) {
+                Map<String, Object> out = new LinkedHashMap<>();
+                out.put("ok", true);
+                out.put("id", existing.getString("_id"));
+                out.put("duplicated", true);
+                out.put("thanks", "已收到，祝早日康复");
+                return out;
+            }
+        }
+        String now = Instant.now().toString();
         Document doc = new Document()
-                .append("token", token)
                 .append("visitID", b.getString("visitID"))
                 .append("name", b.getString("name"))
-                .append("operId", body.get("operId"))
-                .append("painScore", body.get("painScore"))
+                .append("operId", canonicalOperId)
+                .append("painScore", firstNonNull(body.get("painScore"), body.get("pain")))
+                .append("pain", firstNonNull(body.get("pain"), body.get("painScore")))
                 .append("nausea", body.get("nausea"))
-                .append("mobility", body.get("mobility"))
+                .append("mobility", firstNonNull(body.get("mobility"), body.get("activity")))
+                .append("activity", firstNonNull(body.get("activity"), body.get("mobility")))
                 .append("sleep", body.get("sleep"))
-                .append("comment", body.get("comment"))
-                .append("submittedAt", Instant.now().toString())
+                .append("comment", firstNonNull(body.get("comment"), body.get("note")))
+                .append("note", firstNonNull(body.get("note"), body.get("comment")))
+                .append("submittedAt", now)
+                .append("createdAt", now)
                 .append("_id", UUID.randomUUID().toString());
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            doc.append("idempotencyKey", idempotencyKey);
+        }
         app.getCollection("patient_surveys").insertOne(doc);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
         out.put("id", doc.getString("_id"));
+        out.put("duplicated", false);
         out.put("thanks", "已收到，祝早日康复");
         return out;
+    }
+
+    private Object firstNonNull(Object a, Object b) {
+        return a != null ? a : b;
     }
 
     public Map<String, Object> surveys(String token) {
         Document b = patientService.requireBinding(token);
         List<Document> list = app.find(
-                new Query(Criteria.where("visitID").is(b.getString("visitID"))),
+                new Query(Criteria.where("visitID").is(b.getString("visitID")))
+                        .with(org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.DESC, "submittedAt")),
                 Document.class,
                 "patient_surveys");
         List<Map<String, Object>> out = new ArrayList<>();
         for (Document d : list) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", d.getString("_id"));
-            m.put("painScore", d.get("painScore"));
-            m.put("comment", d.getString("comment"));
+            m.put("operId", d.get("operId"));
+            m.put("painScore", firstNonNull(d.get("painScore"), d.get("pain")));
+            m.put("pain", firstNonNull(d.get("pain"), d.get("painScore")));
+            m.put("nausea", d.get("nausea"));
+            m.put("mobility", firstNonNull(d.get("mobility"), d.get("activity")));
+            m.put("activity", firstNonNull(d.get("activity"), d.get("mobility")));
+            m.put("sleep", d.get("sleep"));
+            m.put("comment", firstNonNull(d.get("comment"), d.get("note")));
+            m.put("note", firstNonNull(d.get("note"), d.get("comment")));
             m.put("submittedAt", d.getString("submittedAt"));
+            m.put("createdAt", d.getString("createdAt") != null
+                    ? d.getString("createdAt") : d.getString("submittedAt"));
             out.add(m);
         }
         Map<String, Object> wrap = new LinkedHashMap<>();
         wrap.put("list", out);
+        wrap.put("total", out.size());
         return wrap;
     }
 
-    /** 解绑（仅删本地会话）。 */
+    /** 解绑：先校验 token 有效，写审计（不记录 token 明文），再删本地会话。 */
     public Map<String, Object> unbind(String token) {
+        Document b = patientService.requireBinding(token);
+        app.getCollection("audit_logs").insertOne(new Document()
+                .append("_id", UUID.randomUUID().toString())
+                .append("action", "patient_unbind")
+                .append("visitID", b.getString("visitID"))
+                .append("createdAt", Instant.now().toString()));
         app.getCollection("bindings").deleteMany(new Document("token", token));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
@@ -204,10 +264,16 @@ public class PatientExtrasService {
         out.put("visitID", b.getString("visitID"));
         out.put("patientID", b.getString("patientID"));
         out.put("boundAt", b.getString("createdAt"));
+        out.put("bindingStatus", "bound");
         List<Document> ops = ordb.find(
                 new Query(Criteria.where("visitID").is(b.getString("visitID"))),
                 Document.class, "operation");
         out.put("surgeryCount", ops.size());
+        out.put("surveyCount", app.count(
+                new Query(Criteria.where("visitID").is(b.getString("visitID"))),
+                "patient_surveys"));
+        Object unread = flow.richMessages(token).get("unreadCount");
+        out.put("unreadCount", unread == null ? 0 : unread);
         return out;
     }
 

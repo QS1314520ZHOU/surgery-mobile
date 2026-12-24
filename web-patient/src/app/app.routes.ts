@@ -9,12 +9,14 @@ import { ConsultPage } from './pages/consult/consult.page';
 import { WaitingPage } from './pages/waiting/waiting.page';
 import { SurveyPage } from './pages/survey/survey.page';
 import { SettingsPage } from './pages/settings/settings.page';
+import { SurgeriesPage } from './pages/surgeries/surgeries.page';
 import { authGuard } from './core/auth.guard';
 
 export const routes: Routes = [
   { path: 'assistant', component: AssistantPage, canActivate: [authGuard] },
   { path: 'bind', component: BindPage },
   { path: '', component: HomePage, canActivate: [authGuard] },
+  { path: 'surgeries', component: SurgeriesPage, canActivate: [authGuard] },
   { path: 'progress/:operId', component: ProgressPage, canActivate: [authGuard] },
   { path: 'consult/:operId', component: ConsultPage, canActivate: [authGuard] },
   { path: 'waiting/:operId', component: WaitingPage, canActivate: [authGuard] },

@@ -165,28 +165,47 @@ public class PatientService {
                 "operation");
     }
 
-    public Map<String, Object> education() {
+    /** 分阶段宣教。内容为应用宣教资料，待院方审核，不替代医嘱。 */
+    public Map<String, Object> education(String token, String stage) {
+        requireBinding(token);
+        String wanted = stage == null || stage.isBlank() ? "all" : stage.trim().toLowerCase();
+        if (!List.of("preop", "day", "postop", "all").contains(wanted)) {
+            throw new IllegalArgumentException("stage 仅支持 preop/day/postop/all");
+        }
+        List<Map<String, Object>> all = new ArrayList<>();
+        all.add(educ("preop-fasting", "preop", "术前禁食禁饮",
+                "成人通常术前禁食 8 小时、禁饮 2 小时，清饮料时限以麻醉医生交代为准；如误食误饮请立即告知护士，不要隐瞒。"));
+        all.add(educ("preop-medication", "preop", "术前用药",
+                "降压、降糖、抗凝等药物是否继续服用差异很大，请按麻醉/手术医生交代执行，不要自行停药或加药。"));
+        all.add(educ("preop-items", "preop", "物品与着装",
+                "取下义齿、首饰、隐形眼镜和指甲油，穿宽松病员服；贵重物品交家属保管。"));
+        all.add(educ("day-waiting", "day", "手术当天",
+                "在病房等待接台通知，勿擅自离院；急诊手术可能临时调台，请保持手机畅通。"));
+        all.add(educ("day-family", "day", "家属等候",
+                "家属请在等候区关注进度更新；预计结束时间可能随手术情况变化，以现场通知为准。"));
+        all.add(educ("postop-observation", "postop", "术后观察",
+                "术后体位、饮食恢复以医嘱为准；伤口渗血、疼痛加重、发热或呼吸不适请及时呼叫护士。"));
+        all.add(educ("postop-pain-activity", "postop", "疼痛与活动",
+                "疼痛不必强忍，可告知护士评估；首次下床需陪同，活动量按医护指导逐步增加。"));
         List<Map<String, Object>> items = new ArrayList<>();
-        items.add(educ("1", "术前禁食禁饮",
-                "成人术前禁食 8 小时、禁饮 2 小时（具体以麻醉医生医嘱为准）。清饮料可至术前 2 小时。"));
-        items.add(educ("2", "术前用药",
-                "高血压患者术晨用少量水送服降压药；降糖药、抗凝药是否服用请遵麻醉/手术医生交代。"));
-        items.add(educ("3", "物品与着装",
-                "取下义齿、首饰、隐形眼镜；穿宽松病员服；贵重物品交家属保管。"));
-        items.add(educ("4", "手术当天",
-                "在病房等待接台通知，勿擅自离院；急诊手术会临时通知，请保持手机畅通。"));
-        items.add(educ("5", "术后注意",
-                "术后去枕平卧（全麻）、观察伤口与出血；镇痛泵使用与不适请及时呼叫护士。"));
+        for (Map<String, Object> item : all) {
+            if ("all".equals(wanted) || wanted.equals(item.get("stage"))) items.add(item);
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("items", items);
+        out.put("stage", wanted);
         return out;
     }
 
-    private Map<String, Object> educ(String id, String title, String body) {
+    private Map<String, Object> educ(String id, String stage, String title, String body) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id);
         m.put("title", title);
         m.put("body", body);
+        m.put("stage", stage);
+        m.put("source", "应用宣教资料（待院方审核）");
+        m.put("updatedAt", "2026-12-24T00:00:00Z");
+        m.put("reviewed", false);
         return m;
     }
 

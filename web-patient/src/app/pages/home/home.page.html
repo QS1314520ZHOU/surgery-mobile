@@ -5,8 +5,8 @@
   </header>
   <main class="home-content">
     <div class="home-heading"><h1>我的手术</h1><p>查看安排、进度和准备事项</p></div>
-    @if (loading) { <p class="state">正在加载手术信息…</p> }
-    @if (error) { <div class="state">{{ error }} <button type="button" (click)="load()">重试</button></div> }
+    @if (loading) { <p class="state" role="status">正在加载手术信息…</p> }
+    @if (error) { <div class="state" role="alert">{{ error }} <button type="button" (click)="load()">重试</button></div> }
     @if (primary; as s) {
       <section class="surgery-hero">
         <svg class="hero-art" viewBox="0 0 160 160" aria-hidden="true" fill="none">
@@ -15,8 +15,22 @@
         </svg>
         <span class="hero-status"><i></i>{{ s.phaseLabel || s.scheduleFlag || '安排已记录' }}</span>
         <h2>{{ s.operName || '手术安排' }}</h2>
-        <p class="hero-time"><ui-icon name="calendar" /> {{ s.planTime ? (s.planTime | date:'MM月dd日 HH:mm') : '时间待确认' }}</p>
+        <p class="hero-time"><ui-icon name="calendar" /> {{ s.planTime ? (s.planTime | date:'MM月dd日 HH:mm') : '时间待确认' }}
+          @if (s.operRoom) { · {{ s.operRoom }} 号手术间 }</p>
+        <p class="next-step"><span>下一步</span>{{ nextStep() }}</p>
         <a class="hero-action" [routerLink]="['/progress', s.operId]">查看手术进度 <ui-icon name="arrow" /></a>
+      </section>
+    }
+    @if (unreadMessages.length) {
+      <section class="important-section" aria-label="重要未读消息">
+        <div class="section-head"><h2>重要通知</h2><a routerLink="/messages">全部消息</a></div>
+        @for (m of unreadMessages; track m.id) {
+          <button type="button" class="important-msg" (click)="openMessage(m)">
+            <span class="important-dot" aria-hidden="true"></span>
+            <span class="important-main"><strong>{{ m.title }}</strong><small>{{ m.content }}</small></span>
+            <span class="important-time num">{{ m.time | date:'MM-dd HH:mm' }}</span>
+          </button>
+        }
       </section>
     }
     <section class="services">
@@ -28,33 +42,49 @@
         <a routerLink="/settings"><span class="service-icon sand"><ui-icon name="user" /></span>个人设置</a>
       </div>
     </section>
+    @if (primary && prepLoading) { <section class="prep-section"><div class="state" role="status">正在加载准备事项…</div></section> }
+    @if (primary && prepError) {
+      <section class="prep-section"><div class="state" role="alert">{{ prepError }} <button type="button" (click)="loadPrep()">重试</button></div></section>
+    }
     @if (prep; as p) {
       <section class="prep-section">
-        <div class="section-head"><h2>准备事项</h2><span>个人备忘</span></div>
+        <div class="section-head"><h2>准备事项</h2><span>医护发布</span></div>
         <div class="prep-card">
           <h3>{{ p.stageTitle }}</h3><p>{{ p.stageBody }}</p>
+          @if (p.source || p.updatedAt) {
+            <p class="source-line">来源：{{ p.source || '手术麻醉系统' }}
+              @if (p.updatedAt) { · 更新于 {{ p.updatedAt | date:'MM-dd HH:mm' }} }</p>
+          }
           @if (p.fasting) {
-            <div class="fasting-info">
-              <strong>{{ fastingLabel() }}</strong>
-              @if (p.fasting.noFoodBy) {
-                <small>禁食截止 {{ p.fasting.noFoodBy | date:'MM-dd HH:mm' }}
-                  @if (p.fasting.noWaterBy) { · 禁饮截止 {{ p.fasting.noWaterBy | date:'MM-dd HH:mm' }} }
-                </small>
-              }
+            <div class="fasting-info"><strong>{{ fastingLabel() }}</strong>
+              @if (p.fasting.noFoodBy) { <small>禁食截止 {{ p.fasting.noFoodBy | date:'MM-dd HH:mm' }}
+                @if (p.fasting.noWaterBy) { · 禁饮截止 {{ p.fasting.noWaterBy | date:'MM-dd HH:mm' }} }</small> }
             </div>
           }
+          <p class="memo-title">我的备忘（仅保存在本机）</p>
           @for (c of p.checklist; track c.id) {
             <button class="check-row" type="button" (click)="toggle(c.id)" [attr.aria-pressed]="!!checked[c.id]">
               <span class="check-box" [class.checked]="checked[c.id]">@if (checked[c.id]) { <ui-icon name="check" /> }</span>
               <span><strong>{{ c.title }}</strong><small>{{ c.detail }}</small></span>
             </button>
           }
-          <small class="memo-note">勾选仅保存在本设备，不能代替医护确认。具体要求以医嘱为准。</small>
+          <div class="ack-box">
+            @if (p.acknowledgedAt) {
+              <p class="ack-done">✓ 已阅读确认 · {{ p.acknowledgedAt | date:'MM-dd HH:mm' }}</p>
+            } @else {
+              <button type="button" class="btn ack-btn" [disabled]="ackBusy" (click)="acknowledge()">
+                {{ ackBusy ? '提交中…' : '我已阅读确认' }}</button>
+            }
+            @if (ackError) { <p class="error" role="alert">{{ ackError }}</p> }
+            <p class="memo-note">阅读确认与上方本机备忘勾选相互独立，不能代替医护核查。
+              @if (p.staffVerifiedAt) { 医护已核查 · {{ p.staffVerifiedAt | date:'MM-dd HH:mm' }} }
+              @else { 医护核查状态以病房记录为准。 }</p>
+          </div>
         </div>
       </section>
     }
     @if (list.length > 1) {
-      <section class="prep-section"><div class="section-head"><h2>其他手术安排</h2></div>
+      <section class="prep-section"><div class="section-head"><h2>其他手术安排</h2><a routerLink="/surgeries">全部</a></div>
         @for (s of list; track s.operId) {
           @if (s.operId !== primary?.operId) {
             <a class="other-row" [routerLink]="['/progress', s.operId]"><span>{{ s.operName || '手术安排' }}<small>{{ s.planTime | date:'MM-dd HH:mm' }}</small></span><ui-icon name="arrow" /></a>
@@ -64,10 +94,5 @@
     }
     @if (!loading && !error && !list.length) { <p class="state">暂无手术记录，可稍后刷新查看。</p> }
   </main>
-  <nav class="bottom-nav" aria-label="主导航">
-    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}">手术</a>
-    <a routerLink="/education" routerLinkActive="active">宣教</a>
-    <a routerLink="/messages" routerLinkActive="active">消息</a>
-    <a routerLink="/settings" routerLinkActive="active">我的</a>
-  </nav>
+  <app-bottom-nav />
 </div>

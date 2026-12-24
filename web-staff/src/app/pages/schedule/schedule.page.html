@@ -4,67 +4,111 @@
     <button type="button" (click)="logout()">退出</button>
   </header>
   <main class="staff-content">
-    <div class="staff-heading"><div><h1>手术工作台</h1><p>{{ user?.trueName || '医护人员' }} · {{ user?.role || '工作账号' }}</p></div>
+    <div class="staff-heading">
+      <div><h1>手术工作台</h1><p>{{ user?.trueName || '医护人员' }} · {{ user?.role || '工作账号' }}</p></div>
       <button type="button" class="refresh" (click)="load()" [disabled]="loading" aria-label="刷新排班"><ui-icon name="refresh" /></button>
     </div>
-    @if (summary; as s) {
-      <section class="overview">
+
+    @if (isToday && summary; as s) {
+      <section class="overview" aria-label="今日概览">
         <div class="overview-head"><span>今日概览</span><span>{{ s.date }}</span></div>
-        <div class="total-num">{{ s.total }} <small>台手术</small></div>
+        <button type="button" class="total-num total-btn" (click)="setFilter('全部', true)"
+          [attr.aria-pressed]="filter === '全部'" aria-label="查看全部台次">
+          {{ s.total }} <small>台手术</small>
+        </button>
         <div class="progress-track"><div [style.width.%]="s.completionRate"></div></div>
-        <p>已完成 {{ s.done }} 台 · {{ s.completionRate }}%</p>
+        <button type="button" class="done-btn" (click)="setFilter('已完成', true)"
+          [attr.aria-pressed]="filter === '已完成'" aria-label="查看已完成台次">
+          已完成 {{ s.done }} 台 · {{ s.completionRate }}%
+        </button>
         <div class="overview-metrics">
-          <button (click)="filter = '进行中'"><strong>{{ s.inProgress }}</strong>进行中</button>
-          <button (click)="filter = '待接'"><strong>{{ s.pending }}</strong>待接</button>
-          <button (click)="filter = '急诊'"><strong>{{ s.urgent }}</strong>急诊</button>
+          <button type="button" (click)="setFilter('进行中', true)" [attr.aria-pressed]="filter === '进行中'"><strong>{{ s.inProgress }}</strong>进行中</button>
+          <button type="button" (click)="setFilter('待接', true)" [attr.aria-pressed]="filter === '待接'"><strong>{{ s.pending }}</strong>待接</button>
+          <button type="button" (click)="setFilter('急诊', true)" [attr.aria-pressed]="filter === '急诊'"><strong>{{ s.urgent }}</strong>急诊</button>
         </div>
       </section>
-      @if (s.next) {
-        <section class="next-card"><span class="next-icon"><ui-icon name="calendar" /></span>
-          <div><small>下一台</small><strong>{{ s.next.name }} · {{ s.next.operRoom }} 间</strong><p>{{ s.next.operName }}</p></div>
-        </section>
+      @if (s.next; as n) {
+        @if (n.operId) {
+          <a class="next-card next-link" [routerLink]="['/patients', n.operId]">
+            <span class="next-icon"><ui-icon name="calendar" /></span>
+            <span class="next-body"><small>下一台</small><strong>{{ n.name || '—' }} · {{ n.operRoom || '—' }} 间</strong><p>{{ n.operName || '手术安排' }}</p></span>
+            <ui-icon class="arrow" name="arrow" />
+          </a>
+        } @else {
+          <section class="next-card"><span class="next-icon"><ui-icon name="calendar" /></span>
+            <div><small>下一台</small><strong>{{ n.name || '—' }} · {{ n.operRoom || '—' }} 间</strong><p>{{ n.operName || '手术安排' }}</p></div>
+          </section>
+        }
       }
+    } @else if (!isToday) {
+      <section class="scope-note" role="note">
+        <div>
+          <strong>当前查看 {{ date }} 的排班</strong>
+          <p>上方概览口径仅统计今日（{{ todayStr }}），非今日日期不展示今日概览与下一台。</p>
+        </div>
+        <button type="button" class="retry-btn" (click)="goToday()">回到今天</button>
+      </section>
     }
+
     <section class="shortcuts" aria-label="快捷入口">
-      <a routerLink="/patients"><ui-icon name="user" />患者查询</a>
-      <a routerLink="/stats"><ui-icon name="chart" />质控统计</a>
-      <a routerLink="/assistant"><ui-icon name="spark" />工作助手</a>
+      <a routerLink="/patients"><ui-icon name="user" />患者</a>
+      <a routerLink="/emergency"><ui-icon name="alert" />急诊</a>
+      <a routerLink="/stats"><ui-icon name="chart" />质控</a>
+      <a routerLink="/assistant"><ui-icon name="spark" />助手</a>
     </section>
-    <section class="schedule-section">
+
+    <section class="schedule-section" id="schedule-list">
       <div class="schedule-title"><h2>排班列表</h2><span>{{ visible.length }} 台</span></div>
       <div class="controls">
-        <input type="date" aria-label="排班日期" [(ngModel)]="date" (change)="load()" />
-        <label class="search"><ui-icon name="search" /><input [(ngModel)]="query" placeholder="患者、手术间或科室" aria-label="筛选排班" /></label>
+        <input type="date" aria-label="排班日期" [(ngModel)]="date" (change)="onDateChange()" />
+        <label class="search"><ui-icon name="search" /><input [(ngModel)]="query" (ngModelChange)="onQueryChange()" placeholder="患者、手术、手术间或科室" aria-label="筛选排班" /></label>
       </div>
-      <div class="filters" aria-label="排班状态">
+      <div class="filters" role="group" aria-label="按状态筛选">
         @for (f of filters; track f) {
-          <button type="button" [class.active]="filter === f" [attr.aria-pressed]="filter === f" (click)="filter = f">{{ f }}</button>
+          <button type="button" [class.active]="filter === f" [attr.aria-pressed]="filter === f" (click)="setFilter(f)">{{ f }}</button>
         }
       </div>
-      @if (error) { <p class="state">{{ error }} <button (click)="load()">重试</button></p> }
-      @if (loading) { <p class="state">正在加载排班…</p> }
-      @if (!loading && !error) {
+      @if (rooms.length) {
+        <div class="filters room-filters" role="group" aria-label="按手术间筛选">
+          <button type="button" [class.active]="!room" [attr.aria-pressed]="!room" (click)="setRoom('')">全部手术间</button>
+          @for (r of rooms; track r) {
+            <button type="button" [class.active]="room === r" [attr.aria-pressed]="room === r" (click)="setRoom(r)">{{ r }} 间</button>
+          }
+        </div>
+      }
+
+      @if (loading) {
+        <div class="state-view" role="status">正在加载排班…</div>
+      } @else if (error) {
+        <div class="state-view is-error" role="alert">
+          <p>{{ error }}</p>
+          <button type="button" class="retry-btn" (click)="load()">重试</button>
+        </div>
+      } @else {
         @for (s of visible; track s.operId) {
           <a class="case-card" [routerLink]="['/patients', s.operId]">
             <div class="case-top"><span><ui-icon name="calendar" /> {{ s.planTime ? (s.planTime | date:'HH:mm') : '时间待定' }}</span>
               <span class="phase-tag">{{ s.phaseLabel || s.scheduleFlag || '待确认' }}</span>
             </div>
             <h3>{{ s.operName || '手术安排' }}</h3>
-            <div class="case-info"><strong>{{ s.name || '—' }}</strong><span>{{ s.strAge || '' }}</span><span>{{ s.operRoom || '—' }} 间</span>
+            <div class="case-info"><strong>{{ s.name || '—' }}</strong>@if (s.strAge) {<span>{{ s.strAge }}</span>}<span>{{ s.operRoom || '—' }} 间</span>
               @if (s.urgent) { <span class="urgent-tag">急诊</span> }
               <ui-icon class="arrow" name="arrow" />
             </div>
             <p>{{ s.srcDeptName || '科室待确认' }} @if (s.mazuiMethod) { · {{ s.mazuiMethod }} }</p>
           </a>
-        } @empty { <p class="state">没有符合条件的排班，请调整日期或筛选条件。</p> }
+        } @empty {
+          <div class="state-view">
+            @if (list.length) {
+              <p>没有符合当前筛选条件的排班。</p>
+              <button type="button" class="retry-btn" (click)="clearFilters()">清除筛选</button>
+            } @else {
+              <p>{{ date }} 暂无排班记录。</p>
+            }
+          </div>
+        }
       }
     </section>
   </main>
-  <nav class="bottom-nav" aria-label="主导航">
-    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}">排班</a>
-    <a routerLink="/patients" routerLinkActive="active">患者</a>
-    <a routerLink="/emergency" routerLinkActive="active">急诊</a>
-    <a routerLink="/my-cases" routerLinkActive="active">我的</a>
-    <a routerLink="/notifications" routerLinkActive="active">消息</a>
-  </nav>
+  <app-bottom-nav />
 </div>

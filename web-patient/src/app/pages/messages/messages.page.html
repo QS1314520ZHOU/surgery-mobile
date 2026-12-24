@@ -1,27 +1,28 @@
 <div class="page">
-  <div class="page-header">
-    <h1>消息</h1>
-    <div class="sub">手术通知与进度提醒</div>
-  </div>
+  <div class="page-header"><h1>消息</h1>
+    <div class="sub">手术通知与进度提醒 @if (unreadCount>0) { · {{ unreadCount }} 条未读 }</div></div>
   <div class="content">
-    <div class="section-title">最近</div>
-    @for (m of list; track m.id) {
-      <div class="msg-row">
-        <div class="top">
+    @if (loading) { <div class="state-view" role="status">正在加载消息…</div> }
+    @else if (error) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
+      <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
+    @else if (!list.length) { <div class="empty">暂无消息</div> }
+    @else {
+      <div class="section-title">最近消息</div>
+      @for (m of list; track m.id) {
+        <button type="button" class="msg-row msg-button" [class.unread]="!m.read" [class.read]="m.read"
+          [disabled]="markingId===m.id" (click)="open(m)"
+          [attr.aria-label]="m.title + (m.read ? '，已读' : '，未读')">
+          <span class="top">
+            <span class="msg-tags"><span class="type-tag">{{ typeLabel(m.type) }}</span>
+              <span class="read-tag" [class.is-unread]="!m.read">{{ m.read ? '已读' : '未读' }}</span></span>
+            <span class="time num">{{ m.time | date:'MM-dd HH:mm' }}</span>
+          </span>
           <span class="title">{{ m.title }}</span>
-          <span class="time num">{{ m.time | date: 'MM-dd HH:mm' }}</span>
-        </div>
-        <div class="body">{{ m.content }}</div>
-      </div>
-    } @empty {
-      <div class="empty">暂无消息</div>
+          <span class="body">{{ m.content }}</span>
+          @if (m.operId) { <span class="msg-link">查看手术进度 ›</span> }
+        </button>
+      }
     }
-
-    <nav class="bottom-nav">
-      <a routerLink="/">手术</a>
-      <a routerLink="/education" routerLinkActive="active">宣教</a>
-      <a routerLink="/messages" routerLinkActive="active">消息</a>
-      <a routerLink="/settings" routerLinkActive="active">我的</a>
-    </nav>
+    <app-bottom-nav />
   </div>
 </div>

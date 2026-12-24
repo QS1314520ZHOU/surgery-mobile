@@ -1,15 +1,19 @@
 <div class="page">
   <div class="page-header">
     <h1>手术进度</h1>
-    <div class="sub"><a routerLink="/" class="back">← 返回</a></div>
+    <div class="sub header-actions"><a routerLink="/surgeries" class="back">← 返回手术列表</a>
+      <button type="button" class="refresh-btn" (click)="load()" [disabled]="loading || refreshing" aria-label="刷新手术进度">
+        <ui-icon name="refresh" />{{ refreshing ? '刷新中…' : '刷新' }}</button></div>
   </div>
   <div class="content">
-    @if (loading) {
-      <p class="muted" style="padding: 16px">加载中…</p>
+    @if (loading) { <div class="state-view" role="status">正在加载手术进度…</div> }
+    @if (error && !data) {
+      <div class="state-view error-view" role="alert"><p>{{ error }}</p>
+      <button type="button" class="retry-btn" (click)="load()">重试</button></div>
     }
-    @if (error) {
-      <p class="error" style="padding: 16px">{{ error }}</p>
-    }
+    @if (error && data) { <div class="state-view error-view" role="alert"><p>刷新失败：{{ error }}</p>
+      <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
+    @if (updatedAt) { <p class="updated-line num">更新于 {{ updatedAt | date:'MM-dd HH:mm:ss' }}</p> }
     @if (data; as d) {
       <div class="status-hero">
         <div class="phase">
@@ -28,7 +32,7 @@
           }
         </div>
         @if (d.estimatedEndTime) {
-          <div class="eta num">预计结束 {{ d.estimatedEndTime | date: 'MM-dd HH:mm' }}</div>
+          <div class="eta num">预计结束 {{ d.estimatedEndTime | date: 'MM-dd HH:mm' }}<span class="eta-note">（预计时间可能随手术情况变化）</span></div>
         }
       </div>
 
@@ -101,12 +105,6 @@
 
       <p class="foot-note">进度来自手术麻醉系统<br />如有疑问请咨询病房护士</p>
     }
-
-    <nav class="bottom-nav">
-      <a routerLink="/" class="active">手术</a>
-      <a routerLink="/education">宣教</a>
-      <a routerLink="/messages">消息</a>
-      <a routerLink="/settings">我的</a>
-    </nav>
+    <app-bottom-nav />
   </div>
 </div>

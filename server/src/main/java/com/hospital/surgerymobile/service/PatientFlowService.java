@@ -1,5 +1,6 @@
 package com.hospital.surgerymobile.service;
 
+import com.mongodb.client.model.UpdateOptions;
 import org.bson.Document;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -15,6 +16,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
 
 /**
  * 病人端 P2：术前准备（禁食倒计时）、术后提示、结构化进度说明、真实消息流。
@@ -26,13 +29,23 @@ public class PatientFlowService {
     private static final DateTimeFormatter MINUTE_FMT =
             DateTimeFormatter.ofPattern("MM-dd HH:mm");
 
+    public static final String PREP_CONTENT_VERSION = "prep-v1";
+    public static final String PREP_SOURCE = "应用准备事项（待院方审核发布）";
+    public static final String PREP_UPDATED_AT = "2026-12-24T00:00:00Z";
+    private static final List<String> CHECK_ITEMS = List.of(
+            "身份/腕带核对", "禁食禁饮确认", "过敏史复核",
+            "麻醉方式知情", "术前用药确认", "设备与抢救车就绪");
+
     private final MongoTemplate ordb;
+    private final MongoTemplate app;
     private final ProgressService progress;
     private final PatientService patientService;
 
-    public PatientFlowService(MongoTemplate ordbTemplate, ProgressService progress,
+    public PatientFlowService(MongoTemplate ordbTemplate, MongoTemplate appTemplate,
+                              ProgressService progress,
                               PatientService patientService) {
         this.ordb = ordbTemplate;
+        this.app = appTemplate;
         this.progress = progress;
         this.patientService = patientService;
     }
@@ -90,7 +103,70 @@ public class PatientFlowService {
         out.put("operRoom", schedule == null ? null : schedule.getString("operRoom"));
         out.put("urgent", applied != null && "urgent".equals(applied.getString("type")));
         out.put("patient", patientService.profile(op));
+        out.put("source", PREP_SOURCE);
+        out.put("updatedAt", PREP_UPDATED_AT);
+        out.put("contentVersion", PREP_CONTENT_VERSION);
+        out.put("acknowledgedAt", acknowledgedAt(binding.getString("visitID"),
+                String.valueOf(timeline.get("operId"))));
+        out.put("staffVerifiedAt", staffVerifiedAt(String.valueOf(timeline.get("operId"))));
         return out;
+    }
+
+    /** 患者阅读确认：与医护核查分开记录，幂等写入自有库。 */
+    public Map<String, Object> ackPrep(String token, Map<String, Object> body) {
+        Document binding = patientService.requireBinding(token);
+        String operId = body == null || body.get("operId") == null
+                ? null : String.valueOf(body.get("operId")).trim();
+        String version = body == null || body.get("contentVersion") == null
+                ? PREP_CONTENT_VERSION : String.valueOf(body.get("contentVersion")).trim();
+        if (operId == null || operId.isBlank()) {
+            throw new IllegalArgumentException("缺少 operId");
+        }
+        if (!PREP_CONTENT_VERSION.equals(version)) {
+            throw new IllegalArgumentException("准备事项版本已更新，请刷新后重新确认");
+        }
+        Document op = patientService.findOperation(operId);
+        if (op == null) throw new IllegalArgumentException("手术记录不存在");
+        if (!binding.getString("visitID").equals(op.getString("visitID"))) {
+            throw new SecurityException("无权确认该手术的准备事项");
+        }
+        String canonicalOperId = ProgressService.idToString(op.get("_id"));
+        Document filter = new Document("visitID", binding.getString("visitID"))
+                .append("operId", canonicalOperId)
+                .append("contentVersion", version);
+        app.getCollection("prep_acknowledgements").updateOne(filter,
+                new Document("$setOnInsert", new Document(filter)
+                        .append("ackedAt", Instant.now().toString())),
+                new UpdateOptions().upsert(true));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("acknowledgedAt", acknowledgedAt(binding.getString("visitID"), canonicalOperId));
+        return out;
+    }
+
+    private String acknowledgedAt(String visitID, String operId) {
+        Document ack = app.findOne(new Query(Criteria.where("visitID").is(visitID)
+                        .and("operId").is(operId)
+                        .and("contentVersion").is(PREP_CONTENT_VERSION)),
+                Document.class, "prep_acknowledgements");
+        return ack == null ? null : ack.getString("ackedAt");
+    }
+
+    /** 6 项术前核查全部勾选时，取最晚确认时间作为医护核查完成时间。 */
+    private String staffVerifiedAt(String operId) {
+        List<Document> checks = app.find(new Query(Criteria.where("operId").is(operId)),
+                Document.class, "preop_checks");
+        Set<String> done = new HashSet<>();
+        String latest = null;
+        for (Document c : checks) {
+            if (Boolean.TRUE.equals(c.getBoolean("checked"))
+                    && CHECK_ITEMS.contains(c.getString("item"))) {
+                done.add(c.getString("item"));
+                String at = c.getString("updatedAt");
+                if (at != null && (latest == null || at.compareTo(latest) > 0)) latest = at;
+            }
+        }
+        return done.size() == CHECK_ITEMS.size() ? latest : null;
     }
 
     private Map<String, Object> stageGuidance(String phase) {
@@ -197,11 +273,15 @@ public class PatientFlowService {
         return m;
     }
 
-    /** 真实消息流：基于绑定患者的手术状态生成多条。 */
+    /**
+     * 消息流：由手术状态确定性生成（同一状态刷新 ID 不变），
+     * 已读状态存自有库 patient_message_reads。未排班不生成排班通知。
+     */
     public Map<String, Object> richMessages(String token) {
         Document binding = patientService.requireBinding(token);
+        String visitID = binding.getString("visitID");
         List<Document> ops = ordb.find(
-                new Query(Criteria.where("visitID").is(binding.getString("visitID")))
+                new Query(Criteria.where("visitID").is(visitID))
                         .with(org.springframework.data.domain.Sort.by(
                                 org.springframework.data.domain.Sort.Direction.DESC, "createTime"))
                         .limit(5),
@@ -210,44 +290,122 @@ public class PatientFlowService {
 
         List<Map<String, Object>> list = new ArrayList<>();
         for (Document op : ops) {
-            Map<String, Object> t = progress.buildTimeline(op);
+            Map<String, Object> timeline = progress.buildTimeline(op);
             Document schedule = op.get("schedule", Document.class);
             Document applied = op.get("appliedInfo", Document.class);
-            String phase = (String) t.get("phase");
-            String label = (String) t.get("phaseLabel");
+            String operId = (String) timeline.get("operId");
+            String phase = (String) timeline.get("phase");
+            String label = (String) timeline.get("phaseLabel");
             String operName = applied == null ? null : applied.getString("nishiOper");
+            Instant createdAt = toInstant(op.get("createTime"));
+            Instant planTime = toInstant(timeline.get("planTime"));
+            boolean scheduled = planTime != null
+                    && !"pending".equals(phase) && !"applied".equals(phase)
+                    && !"cancelled".equals(phase);
 
-            list.add(msg((String) t.get("operId") + "-schedule",
-                    "手术排班通知",
-                    build("已为您安排：", operName,
-                            schedule == null ? null : roomText(schedule),
-                            t.get("planTime") == null ? null : fmt(t.get("planTime"))),
-                    t.get("planTime")));
-            list.add(msg((String) t.get("operId") + "-phase",
-                    "进度更新 · " + label,
-                    build("当前状态：", label,
-                            "预计结束 ", t.get("estimatedEndTime") == null ? null : fmt(t.get("estimatedEndTime"))),
-                    null));
+            if (scheduled) {
+                list.add(msg(operId + "-schedule-" + planTime.getEpochSecond(), "schedule",
+                        "手术排班通知",
+                        build("已为您安排：", operName,
+                                schedule == null ? null : roomText(schedule),
+                                fmt(timeline.get("planTime"))),
+                        createdAt != null ? createdAt : planTime, operId));
+            }
+            if ("cancelled".equals(phase)) {
+                list.add(msg(operId + "-progress-cancelled", "progress",
+                        "手术已取消",
+                        build(operName, "如有疑问请联系病房护士站了解改期安排"),
+                        createdAt != null ? createdAt : planTime, operId));
+            } else if (!"pending".equals(phase) && !"applied".equals(phase)) {
+                list.add(msg(operId + "-progress-" + phase, "progress",
+                        "进度更新 · " + label,
+                        build("当前状态：", label,
+                                timeline.get("estimatedEndTime") == null ? null
+                                        : "预计结束 " + fmt(timeline.get("estimatedEndTime"))),
+                        latestNodeTime(timeline, planTime != null ? planTime : createdAt), operId));
+            }
             if ("done".equals(phase) || "outRoom".equals(phase)) {
-                list.add(msg((String) t.get("operId") + "-post",
+                list.add(msg(operId + "-postop", "postop",
                         "术后提醒",
                         "患者已返回病房。注意体位与伤口观察，疼痛请及时呼叫护士。",
-                        null));
+                        nodeTime(timeline, "outRoom",
+                                nodeTime(timeline, "operEnd", createdAt)), operId));
             }
             if (applied != null && "urgent".equals(applied.getString("type"))) {
-                list.add(msg((String) t.get("operId") + "-urgent",
+                list.add(msg(operId + "-urgent", "urgent",
                         "急诊手术标识",
                         "该手术为急诊通道，时间可能临时调整，请保持手机畅通。",
-                        null));
+                        createdAt != null ? createdAt : planTime, operId));
             }
         }
         if (list.isEmpty()) {
-            list.add(msg("welcome", "绑定成功",
-                    "已关联住院手术信息，排班与进度变更将在此提醒。", null));
+            list.add(msg("welcome-" + visitID, "info", "绑定成功",
+                    "已关联住院手术信息，排班与进度变更将在此提醒。",
+                    toInstant(binding.getString("createdAt")), null));
+        }
+        list.sort((a, b) -> String.valueOf(b.get("time")).compareTo(String.valueOf(a.get("time"))));
+
+        Set<String> readIds = new HashSet<>();
+        for (Document r : app.find(new Query(Criteria.where("visitID").is(visitID)),
+                Document.class, "patient_message_reads")) {
+            if (r.getString("messageId") != null) readIds.add(r.getString("messageId"));
+        }
+        int unread = 0;
+        for (Map<String, Object> m : list) {
+            boolean read = readIds.contains(String.valueOf(m.get("id")));
+            m.put("read", read);
+            if (!read) unread++;
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("list", list);
+        out.put("unreadCount", unread);
         return out;
+    }
+
+    /** 标记已读：visitID+messageId 唯一，幂等。 */
+    public Map<String, Object> markMessageRead(String token, String messageId) {
+        Document binding = patientService.requireBinding(token);
+        if (messageId == null || messageId.isBlank()) {
+            throw new IllegalArgumentException("缺少消息 id");
+        }
+        Document filter = new Document("visitID", binding.getString("visitID"))
+                .append("messageId", messageId.trim());
+        app.getCollection("patient_message_reads").updateOne(filter,
+                new Document("$setOnInsert", new Document(filter)
+                        .append("readAt", Instant.now().toString())),
+                new UpdateOptions().upsert(true));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Instant nodeTime(Map<String, Object> timeline, String nodeId, Instant fallback) {
+        List<Map<String, Object>> nodes = (List<Map<String, Object>>) timeline.get("nodes");
+        if (nodes != null) {
+            for (Map<String, Object> n : nodes) {
+                if (nodeId.equals(n.get("id")) && n.get("time") != null) {
+                    Instant t = toInstant(n.get("time"));
+                    if (t != null) return t;
+                }
+            }
+        }
+        return fallback;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Instant latestNodeTime(Map<String, Object> timeline, Instant fallback) {
+        List<Map<String, Object>> nodes = (List<Map<String, Object>>) timeline.get("nodes");
+        Instant latest = null;
+        if (nodes != null) {
+            for (Map<String, Object> n : nodes) {
+                if (Boolean.TRUE.equals(n.get("done")) && n.get("time") != null) {
+                    Instant t = toInstant(n.get("time"));
+                    if (t != null && (latest == null || t.isAfter(latest))) latest = t;
+                }
+            }
+        }
+        return latest != null ? latest : fallback;
     }
 
     private String roomText(Document schedule) {
@@ -259,12 +417,16 @@ public class PatientFlowService {
         return sb.toString();
     }
 
-    private Map<String, Object> msg(String id, String title, String content, Object time) {
+    private Map<String, Object> msg(String id, String type, String title, String content,
+                                    Instant time, String operId) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id);
+        m.put("type", type);
         m.put("title", title);
         m.put("content", content);
-        m.put("time", time != null ? String.valueOf(time) : Instant.now().toString());
+        m.put("time", time != null ? time.toString() : null);
+        m.put("read", false);
+        m.put("operId", operId);
         return m;
     }
 
@@ -293,10 +455,16 @@ public class PatientFlowService {
         if (value instanceof Instant) return (Instant) value;
         if (value instanceof java.util.Date) return ((java.util.Date) value).toInstant();
         if (value instanceof String) {
+            String s = ((String) value).trim();
+            if (s.isEmpty()) return null;
             try {
-                return Instant.parse((String) value);
+                return Instant.parse(s);
             } catch (Exception e) {
-                return null;
+                try {
+                    return LocalDateTime.parse(s.replace(' ', 'T')).atZone(ZONE).toInstant();
+                } catch (Exception e2) {
+                    return null;
+                }
             }
         }
         return null;

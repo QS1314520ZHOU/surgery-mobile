@@ -60,3 +60,11 @@
   word-break: break-all;
   font-variant-numeric: tabular-nums;
 }
+
+.check-line { min-height: 52px; }
+.check-line input { width: 22px; height: 22px; flex-shrink: 0; }
+.check-line.is-saving { opacity: .65; }
+.check-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.check-name .saving { color: var(--primary); font-weight: 700; margin-left: 6px; }
+.check-meta { color: var(--ink-3); font-size: 12px; line-height: 1.5; }
+.check-error { margin: 0 16px 10px; }

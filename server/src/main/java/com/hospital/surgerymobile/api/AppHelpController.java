@@ -10,6 +10,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 /** Application navigation help only. No patient records are sent to the model. */
@@ -34,7 +35,7 @@ public class AppHelpController {
         String question = request.getOrDefault("question", "").trim();
         String role = "staff".equals(request.get("role")) ? "staff" : "patient";
         if (question.isEmpty() || question.length() > 300) return ApiResponse.error(400, "请输入 1 至 300 字的功能问题");
-        if (!enabled) return ApiResponse.ok(Map.of("mode", "guide", "answer", guide(role)));
+        if (!enabled) return ApiResponse.ok(result("guide", guide(role)));
         try {
             String catalog = role.equals("staff")
                 ? "医护端：首页查看排班，患者查看患者列表和详情，急诊查看急诊排班，我的查看我的病例，消息查看消息，质控入口查看统计。"
@@ -49,13 +50,21 @@ public class AppHelpController {
             if (response.statusCode() != 200) throw new IllegalStateException();
             JsonNode answer = json.readTree(response.body()).path("response");
             if (answer.asText().isBlank()) throw new IllegalStateException();
-            return ApiResponse.ok(Map.of("mode", "ai", "answer", answer.asText()));
+            return ApiResponse.ok(result("ai", answer.asText()));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return ApiResponse.ok(Map.of("mode", "guide", "answer", "AI 服务暂不可用。\n" + guide(role)));
+            return ApiResponse.ok(result("guide", "AI 服务暂不可用。\n" + guide(role)));
         } catch (Exception e) {
-            return ApiResponse.ok(Map.of("mode", "guide", "answer", "AI 服务暂不可用。\n" + guide(role)));
+            return ApiResponse.ok(result("guide", "AI 服务暂不可用。\n" + guide(role)));
         }
+    }
+
+    private Map<String, Object> result(String mode, String answer) {
+        return Map.of("mode", mode, "answer", answer,
+                "sources", List.of(Map.of(
+                        "title", "应用功能指南（待院方审核）",
+                        "version", "guide-v1",
+                        "updatedAt", "2026-12-24T00:00:00Z")));
     }
 
     private String guide(String role) {

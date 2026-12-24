@@ -1,31 +1,36 @@
 <div class="page">
-  <div class="page-header">
-    <h1>术前宣教</h1>
-    <div class="sub">按医嘱执行 · 术前必看</div>
-  </div>
+  <div class="page-header"><h1>健康宣教</h1><div class="sub">分阶段查看 · 以医嘱为准</div></div>
   <div class="content">
-    <div class="section-title">须知</div>
-    @for (item of items; track item.id) {
-      <div class="edu-row">
-        <button class="edu-head" type="button" (click)="toggle(item.id)">
-          <span><span class="mark num">{{ item.id }}</span>{{ item.title }}</span>
-          <span class="mark">{{ openId === item.id ? '−' : '+' }}</span>
-        </button>
-        @if (openId === item.id) {
-          <div class="edu-body">{{ item.body }}</div>
-        }
-      </div>
-    } @empty {
-      <div class="empty">暂无宣教内容</div>
+    <div class="stage-filter" role="group" aria-label="宣教阶段筛选">
+      @for (s of stages; track s.value) {
+        <button type="button" [class.on]="stage===s.value" [attr.aria-pressed]="stage===s.value"
+          (click)="setStage(s.value)">{{ s.label }}</button>
+      }
+    </div>
+    @if (loading) { <div class="state-view" role="status">正在加载宣教内容…</div> }
+    @else if (error) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
+      <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
+    @else if (!items.length) { <div class="empty">该阶段暂无宣教内容</div> }
+    @else {
+      @for (item of items; track item.id) {
+        <div class="edu-row">
+          <button class="edu-head" type="button" (click)="toggle(item.id)" [attr.aria-expanded]="openId===item.id">
+            <span>@if (stageLabel(item.stage)) { <span class="stage-tag">{{ stageLabel(item.stage) }}</span> }{{ item.title }}</span>
+            <span class="mark">{{ openId===item.id ? '−' : '+' }}</span>
+          </button>
+          @if (openId===item.id) {
+            <div class="edu-body">{{ item.body }}
+              @if (item.source || item.updatedAt || item.reviewed) {
+                <p class="source-line">来源：{{ item.source || '院方宣教资料' }}
+                  @if (item.reviewed) { · 已审核 }
+                  @if (item.updatedAt) { · 更新于 {{ item.updatedAt | date:'yyyy-MM-dd' }} }</p>
+              }
+            </div>
+          }
+        </div>
+      }
     }
-
     <p class="foot-note">内容以病房与麻醉医生交代为准</p>
-
-    <nav class="bottom-nav">
-      <a routerLink="/">手术</a>
-      <a routerLink="/education" routerLinkActive="active">宣教</a>
-      <a routerLink="/messages" routerLinkActive="active">消息</a>
-      <a routerLink="/settings" routerLinkActive="active">我的</a>
-    </nav>
+    <app-bottom-nav />
   </div>
 </div>

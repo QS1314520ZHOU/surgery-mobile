@@ -18,6 +18,9 @@ export class IconComponent {
     arrow: 'M9 5l7 7-7 7',
     refresh: 'M20 8a8 8 0 1 0 1 8 M20 3v5h-5',
     search: 'M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M15 15l6 6',
+    home: 'M3 11l9-8 9 8 M5 10v11h14V10 M10 21v-6h4v6',
+    clipboard: 'M6 4h12v17H6z M9 2h6v4H9z M9 11h6 M9 15h6',
+    bell: 'M6 16v-5a6 6 0 1 1 12 0v5l2 3H4z M10 21a2 2 0 0 0 4 0',
     chart: 'M4 20V4 M4 20h17 M8 16v-5 M13 16V6 M18 16V9'
   };
 }

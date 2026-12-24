@@ -1,16 +1,17 @@
 import { Component, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { ApiService } from '../../core/api.service';
+import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-assistant',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, BottomNavComponent],
   templateUrl: './assistant.page.html',
   styleUrl: './assistant.page.scss'
 })
 export class AssistantPage {
-  private http = inject(HttpClient);
+  private api = inject(ApiService);
   question = '';
   busy = false;
   messages: { role: 'user' | 'assistant'; text: string; mode?: string }[] = [];
@@ -21,9 +22,7 @@ export class AssistantPage {
     this.messages.push({ role: 'user', text: q });
     this.question = '';
     this.busy = true;
-    this.http.post<{code: number; message: string; data: {mode: string; answer: string}}>(
-      '/api/app-help', { question: q, role: 'patient' }
-    ).subscribe({
+this.api.appHelp(q).subscribe({
       next: r => {
         this.busy = false;
         this.messages.push({role: 'assistant', text: r.code === 0 ? r.data.answer : r.message, mode: r.code === 0 ? r.data.mode : 'error'});

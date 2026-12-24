@@ -1,62 +1,34 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
-import { TokenService } from '../../core/token.service';
+import { ActivatedRoute } from '@angular/router';
+import { ApiService, WaitingInfo } from '../../core/api.service';
+import { BottomNavComponent } from '../../core/bottom-nav.component';
+import { IconComponent } from '../../core/icon.component';
 
-interface Waiting {
-  maskedName: string;
-  phaseLabel: string;
-  phase: string;
-  operRoom?: string;
-  operIndex?: string;
-  planTime?: string;
-  estimatedEndTime?: string;
-  urgent?: boolean;
-  srcDeptName?: string;
-  scheduleFlag?: string;
-  nodes: { label: string; done: boolean; time?: string }[];
-  updatedAt: string;
-}
-
-@Component({
-  selector: 'app-waiting',
-  imports: [DatePipe, RouterLink],
-  templateUrl: './waiting.page.html',
-  styleUrl: './waiting.page.scss',
-})
-export class WaitingPage implements OnInit {
-  private http = inject(HttpClient);
-  private tokens = inject(TokenService);
-  private route = inject(ActivatedRoute);
-
-  data: Waiting | null = null;
-  error = '';
-  loading = true;
-  operId = '';
-
-  ngOnInit(): void {
-    this.operId = this.route.snapshot.paramMap.get('operId') || '';
+@Component({selector:'app-waiting',imports:[DatePipe,BottomNavComponent,IconComponent],
+templateUrl:'./waiting.page.html',styleUrl:'./waiting.page.scss'})
+export class WaitingPage implements OnInit, OnDestroy {
+  private api=inject(ApiService); private route=inject(ActivatedRoute);
+  data:WaitingInfo|null=null; error=''; loading=true; refreshing=false; operId='';
+  updatedAt:Date|null=null; private timer?:ReturnType<typeof setInterval>;
+  ngOnInit(){
+    this.operId=this.route.snapshot.paramMap.get('operId')||'';
     this.load();
+    this.timer=setInterval(()=>this.load(true),60000);
   }
-
-  load(): void {
-    this.loading = true;
-    this.http
-      .get<{ code: number; message: string; data: Waiting }>(
-        `/api/patient/surgeries/waiting?operId=${this.operId}`,
-        { headers: { 'X-Token': this.tokens.token || '' } }
-      )
-      .subscribe({
-        next: (res) => {
-          this.loading = false;
-          if (res.code === 0) this.data = res.data;
-          else this.error = res.message;
-        },
-        error: () => {
-          this.loading = false;
-          this.error = '加载失败';
-        },
-      });
+  ngOnDestroy(){ if(this.timer) clearInterval(this.timer); }
+  load(auto=false){
+    if(this.data) this.refreshing=true; else if(!auto) this.loading=true;
+    if(!auto) this.error='';
+    this.api.waiting(this.operId).subscribe({
+      next:res=>{
+        this.loading=false; this.refreshing=false;
+        if(res.code===0){ this.data=res.data; this.error='';
+          this.updatedAt=res.data.updatedAt?new Date(res.data.updatedAt):new Date(); }
+        else this.error=res.message||'加载失败';
+      },
+      error:err=>{ this.loading=false; this.refreshing=false;
+        this.error=err?.error?.message||'加载失败，请检查网络后重试'; }
+    });
   }
 }

@@ -202,11 +202,12 @@ public class ProgressService {
 
     /** 近 N 天按日手术量（医护端看板）。 */
     public List<Map<String, Object>> dailyVolume(int days) {
-        Instant from = LocalDate.now(ZONE).minusDays(days).atStartOfDay(ZONE).toInstant();
+        Instant from = LocalDate.now(ZONE).minusDays(days - 1L).atStartOfDay(ZONE).toInstant();
         List<Document> rows = ordb.getCollection("operation").aggregate(List.of(
                 new Document("$match", new Document("createTime", new Document("$gte", java.util.Date.from(from)))),
                 new Document("$group", new Document("_id", new Document("$dateToString",
-                                new Document("format", "%Y-%m-%d").append("date", "$createTime")))
+                                new Document("format", "%Y-%m-%d").append("date", "$createTime")
+                                        .append("timezone", "Asia/Shanghai")))
                         .append("n", new Document("$sum", 1))),
                 new Document("$sort", new Document("_id", 1))
         )).into(new ArrayList<>());

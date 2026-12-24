@@ -1,30 +1,34 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
-import { ApiService, EducationItem } from '../../core/api.service';
+import { DatePipe } from '@angular/common';
+import { ApiService, EducationItem, EducationStage } from '../../core/api.service';
+import { BottomNavComponent } from '../../core/bottom-nav.component';
 
-@Component({
-  selector: 'app-education',
-  imports: [RouterLink, RouterLinkActive],
-  templateUrl: './education.page.html',
-  styleUrl: './education.page.scss',
-})
+@Component({selector:'app-education',imports:[DatePipe,BottomNavComponent],
+templateUrl:'./education.page.html',styleUrl:'./education.page.scss'})
 export class EducationPage implements OnInit {
-  private api = inject(ApiService);
-  items: EducationItem[] = [];
-  openId = '';
-
-  ngOnInit(): void {
-    this.api.education().subscribe({
-      next: (res) => {
-        if (res.code === 0) {
-          this.items = res.data.items;
-          if (this.items.length) this.openId = this.items[0].id;
-        }
+  private api=inject(ApiService);
+  items:EducationItem[]=[]; openId=''; loading=true; error='';
+  stage:EducationStage='all';
+  stages:{value:EducationStage;label:string}[]=[
+    {value:'all',label:'全部'},{value:'preop',label:'术前'},
+    {value:'day',label:'手术当天'},{value:'postop',label:'术后'}];
+  ngOnInit(){ this.load(); }
+  setStage(s:EducationStage){ if(this.stage===s) return; this.stage=s; this.load(); }
+  load(){
+    this.loading=true; this.error='';
+    this.api.education(this.stage).subscribe({
+      next:res=>{
+        this.loading=false;
+        if(res.code!==0){ this.error=res.message||'加载失败'; this.items=[]; return; }
+        let items=res.data.items||[];
+        // 兼容旧后端未返回 stage 时不误过滤
+        if(this.stage!=='all' && items.some(i=>i.stage)) items=items.filter(i=>i.stage===this.stage);
+        this.items=items;
+        this.openId=this.items[0]?.id||'';
       },
+      error:err=>{ this.loading=false; this.items=[]; this.error=err?.error?.message||'加载失败，请检查网络后重试'; }
     });
   }
-
-  toggle(id: string): void {
-    this.openId = this.openId === id ? '' : id;
-  }
+  toggle(id:string){ this.openId=this.openId===id?'':id; }
+  stageLabel(s?:string){ return ({preop:'术前',day:'手术当天',postop:'术后'} as Record<string,string>)[s||'']||''; }
 }

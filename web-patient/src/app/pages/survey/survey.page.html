@@ -4,13 +4,18 @@
     <div class="sub">疼痛与恢复情况反馈</div>
   </div>
   <div class="content">
+    @if (loading) { <div class="state-view" role="status">正在加载随访信息…</div> }
+    @else if (loadError) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
+      <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
+    @else if (!eligible.length) { <div class="empty">暂无待填随访<br><span class="muted">术后完成手术后，这里会出现随访问卷</span></div> }
+    @else {
     <div class="section-title">填写问卷</div>
     <div class="form-panel">
       <div class="field">
         <label>关联手术</label>
         <select [(ngModel)]="operId" class="sel">
-          @for (s of surgeries; track s.operId) {
-            <option [value]="s.operId">{{ s.operName || '手术' }}（{{ s.planTime || '' }}）</option>
+          @for (s of eligible; track s.operId) {
+            <option [value]="s.operId">{{ s.operName || '手术' }}（{{ s.planTime ? (s.planTime | date:'yyyy-MM-dd HH:mm') : '时间待确认' }}）</option>
           }
         </select>
       </div>
@@ -19,7 +24,7 @@
         <label>疼痛程度（0 不痛 – 10 剧痛）</label>
         <div class="pain-row">
           @for (i of [0,1,2,3,4,5,6,7,8,9,10]; track i) {
-            <button type="button" class="pain" [class.on]="painScore === i" (click)="painScore = i">{{ i }}</button>
+            <button type="button" class="pain" [class.on]="painScore === i" [attr.aria-pressed]="painScore === i" [disabled]="submitting" (click)="painScore = i">{{ i }}</button>
           }
         </div>
       </div>
@@ -28,7 +33,7 @@
         <label>恶心呕吐</label>
         <div class="seg">
           @for (o of ['无','轻微','明显']; track o) {
-            <button type="button" [class.on]="nausea === o" (click)="nausea = o">{{ o }}</button>
+            <button type="button" [class.on]="nausea === o" [attr.aria-pressed]="nausea === o" [disabled]="submitting" (click)="nausea = o">{{ o }}</button>
           }
         </div>
       </div>
@@ -37,7 +42,7 @@
         <label>下床活动</label>
         <div class="seg">
           @for (o of ['可自主活动','需搀扶','卧床为主']; track o) {
-            <button type="button" [class.on]="mobility === o" (click)="mobility = o">{{ o }}</button>
+            <button type="button" [class.on]="mobility === o" [attr.aria-pressed]="mobility === o" [disabled]="submitting" (click)="mobility = o">{{ o }}</button>
           }
         </div>
       </div>
@@ -46,7 +51,7 @@
         <label>睡眠</label>
         <div class="seg">
           @for (o of ['好','尚可','差']; track o) {
-            <button type="button" [class.on]="sleep === o" (click)="sleep = o">{{ o }}</button>
+            <button type="button" [class.on]="sleep === o" [attr.aria-pressed]="sleep === o" [disabled]="submitting" (click)="sleep = o">{{ o }}</button>
           }
         </div>
       </div>
@@ -62,9 +67,13 @@
       @if (submitted) {
         <p class="ok-tip">已提交，感谢反馈</p>
       }
-      <button class="btn" type="button" (click)="submit()">提交反馈</button>
+      <button class="btn" type="button" [disabled]="submitting || !operId" (click)="submit()">
+        {{ submitting ? '提交中…' : '提交反馈' }}</button>
     </div>
+    }
 
+    @if (historyError) { <div class="state-view error-view" role="alert"><p>{{ historyError }}</p>
+      <button type="button" class="retry-btn" (click)="loadHistory()">重试</button></div> }
     @if (history.length) {
       <div class="section-title">历史反馈</div>
       <div class="panel">
@@ -72,21 +81,17 @@
           <div class="hist">
             <div class="hist-top">
               <strong class="num">疼痛 {{ h.painScore ?? '—' }}</strong>
-              <span class="muted num">{{ h.submittedAt | date: 'MM-dd HH:mm' }}</span>
+              <span class="muted num">{{ (h.submittedAt || h.createdAt) | date: 'yyyy-MM-dd HH:mm' }}</span>
             </div>
-            @if (h.comment) {
-              <div class="muted">{{ h.comment }}</div>
-            }
+            <div class="muted">
+              @if (h.operName) { {{ h.operName }} · }
+              恶心呕吐：{{ h.nausea || '—' }} · 活动：{{ h.mobility || '—' }} · 睡眠：{{ h.sleep || '—' }}
+            </div>
+            @if (h.comment) { <div class="muted">补充：{{ h.comment }}</div> }
           </div>
         }
       </div>
     }
-
-    <nav class="bottom-nav">
-      <a routerLink="/">手术</a>
-      <a routerLink="/education">宣教</a>
-      <a routerLink="/messages">消息</a>
-      <a routerLink="/settings" class="active">我的</a>
-    </nav>
+    <app-bottom-nav />
   </div>
 </div>
