@@ -13,6 +13,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -306,28 +310,106 @@ public class StaffService {
         return out;
     }
 
-    /** 质控/工作量看板（本地聚合，只读）。比率注明分母，dailyVolume 补零近14天。 */
-    public Map<String, Object> stats(String token) {
+    /**
+     * 质控深化（S09）：周期指标 + 保留旧全量字段兼容。
+     * 周期口径：以计划手术时间 schedule.planTime 落入周期为准，
+     * 无计划时间以 createTime 兜底；比率为百分比，分母为 0 时 rate=null。
+     */
+    public Map<String, Object> stats(String token, Integer daysParam) {
         requireStaff(token);
+        int days = daysParam == null ? 14 : daysParam;
+        if (days != 7 && days != 14 && days != 30) {
+            throw new IllegalArgumentException("days 仅支持 7/14/30");
+        }
+        LocalDate today = LocalDate.now(ZONE);
+        LocalDate fromDate = today.minusDays(days - 1L);
+        Instant from = fromDate.atStartOfDay(ZONE).toInstant();
+        Instant to = today.plusDays(1).atStartOfDay(ZONE).toInstant();
+
         Map<String, Object> out = new LinkedHashMap<>();
+        // 旧字段：全量累计，保留兼容
         long operationTotal = ordb.count(new Query(), "operation");
         long mazuiDanTotal = ordb.count(new Query(), "mazuiDan");
-        long urgentCount = ordb.count(
+        long urgentCountAll = ordb.count(
                 new Query(Criteria.where("appliedInfo.type").is("urgent")), "operation");
         out.put("operationTotal", operationTotal);
         out.put("mazuiDanTotal", mazuiDanTotal);
-        out.put("urgentCount", urgentCount);
-        out.put("urgentRate", rate(urgentCount, operationTotal));
+        out.put("urgentCount", urgentCountAll);
+        out.put("urgentRate", rate(urgentCountAll, operationTotal));
         out.put("urgentRateDenominator", operationTotal);
         out.put("documentRate", rate(mazuiDanTotal, operationTotal));
         out.put("documentRateDenominator", operationTotal);
         out.put("documentRateNote", "麻醉单总数 / 手术总数（全量累计，非完成率口径，待院方确认）");
-        LocalDate today = LocalDate.now(ZONE);
         out.put("todaySchedule", ordb.count(new Query(Criteria.where("schedule.planTime")
                 .gte(java.util.Date.from(today.atStartOfDay(ZONE).toInstant()))
                 .lt(java.util.Date.from(today.plusDays(1).atStartOfDay(ZONE).toInstant()))),
                 "operation"));
 
+        // 周期手术：计划时间优先、无则创建时间兜底（与术后访视口径一致）
+        List<Document> periodOps = periodOperations(from, to);
+        List<String> operIds = new ArrayList<>();
+        List<String> postopIds = new ArrayList<>();
+        long urgent = 0;
+        long cancelled = 0;
+        Map<String, Long> deptCounts = new HashMap<>();
+        for (Document op : periodOps) {
+            String operId = ProgressService.idToString(op.get("_id"));
+            if (operId != null) operIds.add(operId);
+            Document applied = op.get("appliedInfo", Document.class);
+            Document schedule = op.get("schedule", Document.class);
+            if (applied != null && "urgent".equals(applied.getString("type"))) urgent++;
+            if (schedule != null && "已取消".equals(schedule.getString("flag"))) cancelled++;
+            String dept = applied == null ? null : applied.getString("srcDeptName");
+            deptCounts.merge(dept == null || dept.isBlank() ? "未记录科室" : dept,
+                    1L, Long::sum);
+            if (operId != null && ProgressService.isPostopPhase(phaseOf(op))) {
+                postopIds.add(operId);
+            }
+        }
+        long periodTotal = periodOps.size();
+        long postopTotal = postopIds.size();
+
+        long mazuiDone = countDistinctOperIds("mazuiDan", operIds, true);
+        long checksDone = countCheckedPairs(operIds);
+        long surveyDone = countDistinctOperIds("patient_surveys", postopIds, false);
+        long visitDone = countVisitDone(postopIds);
+
+        List<Map<String, Object>> metrics = new ArrayList<>();
+        metrics.add(metric("operationVolume", "手术量", periodTotal, periodTotal,
+                "周期内手术台次（计划时间优先、无计划时间按创建时间）；含急诊与已取消"));
+        metrics.add(metric("urgentRate", "急诊占比", urgent, periodTotal,
+                "周期内急诊台次 / 周期手术量"));
+        metrics.add(metric("cancelRate", "取消率", cancelled, periodTotal,
+                "周期内已取消台次（schedule.flag=已取消）/ 周期手术量；取消原因分布为质控记录全量口径"));
+        metrics.add(metric("documentRate", "麻醉文书完成率", mazuiDone, periodTotal,
+                "周期手术中存在麻醉单的台次 / 周期手术量（ORDB 只读）"));
+        metrics.add(metric("preopCheckRate", "术前核查完成率", checksDone,
+                periodTotal * StaffExtrasService.CHECK_ITEMS.size(),
+                "应用自有库口径：preop_checks 已确认项（按台次+核查项去重）/ 应确认项（周期手术量×"
+                        + StaffExtrasService.CHECK_ITEMS.size() + " 项）"));
+        metrics.add(metric("surveyRecoveryRate", "随访回收率", surveyDone, postopTotal,
+                "应用自有库口径：已回收患者问卷的台次 / 周期已完成（术后）手术量"));
+        metrics.add(metric("visitCompletionRate", "术后访视完成率", visitDone, postopTotal,
+                "应用自有库口径：访视记录状态 done 的台次 / 周期已完成（术后）手术量"));
+        out.put("metrics", metrics);
+        out.put("periodOperationTotal", periodTotal);
+        out.put("periodPostopTotal", postopTotal);
+
+        List<Map<String, Object>> deptVolume = new ArrayList<>();
+        deptCounts.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue(Comparator.reverseOrder()))
+                .limit(8)
+                .forEach(e -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("dept", e.getKey());
+                    m.put("count", e.getValue());
+                    deptVolume.add(m);
+                });
+        out.put("deptVolume", deptVolume);
+
+        // 取消原因：质控记录全量 Top5，rate 为占取消总数比例
+        long cancelTotal = ordb.count(
+                new Query(Criteria.where("zkItemcode").is("取消手术")), "zhiKongItemData");
         List<Document> cancelRows = ordb.getCollection("zhiKongItemData").aggregate(List.of(
                 new Document("$match", new Document("zkItemcode", "取消手术")),
                 new Document("$group", new Document("_id", "$text").append("n", new Document("$sum", 1))),
@@ -338,17 +420,20 @@ public class StaffService {
         for (Document d : cancelRows) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("reason", d.get("_id"));
-            m.put("count", d.getInteger("n"));
+            int n = d.getInteger("n") == null ? 0 : d.getInteger("n");
+            m.put("count", n);
+            m.put("rate", cancelTotal <= 0 ? null : rate(n, cancelTotal));
             cancels.add(m);
         }
         out.put("cancelReasons", cancels);
+        out.put("cancelTotal", cancelTotal);
 
         Map<String, Object> byDate = new LinkedHashMap<>();
-        for (Map<String, Object> row : progress.dailyVolume(14)) {
+        for (Map<String, Object> row : progress.dailyVolume(days)) {
             byDate.put(String.valueOf(row.get("date")), row.get("count"));
         }
         List<Map<String, Object>> daily = new ArrayList<>();
-        for (int i = 13; i >= 0; i--) {
+        for (int i = days - 1; i >= 0; i--) {
             String date = today.minusDays(i).toString();
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("date", date);
@@ -359,11 +444,114 @@ public class StaffService {
         out.put("dailyVolume", daily);
 
         Map<String, Object> meta = new LinkedHashMap<>();
-        meta.put("period", "累计总量；dailyVolume 为近14天（含今日，按 createTime）");
-        meta.put("source", "ORDB 手术麻醉系统（只读聚合）");
+        meta.put("days", days);
+        meta.put("from", fromDate.toString());
+        meta.put("to", today.toString());
+        meta.put("timezone", "Asia/Shanghai");
+        meta.put("period", "近" + days + "天（含今日）；旧总量字段为全量累计，dailyVolume 按 createTime");
+        meta.put("definition", "周期以计划手术时间 schedule.planTime 落入周期为准，无计划时间以 createTime 兜底；"
+                + "比率为百分比，分母为 0 时 rate=null；核查/随访/访视为应用自有库口径，"
+                + "取消原因分布为质控记录全量口径（无周期字段）");
+        meta.put("source", "ORDB 手术麻醉系统（只读聚合）+ 应用自有库 surgery_mobile");
         meta.put("generatedAt", Instant.now().toString());
         out.put("meta", meta);
         return out;
+    }
+
+    /** 周期手术集合：planTime 与 createTime 两路查询后按口径过滤去重。 */
+    private List<Document> periodOperations(Instant from, Instant to) {
+        Map<String, Document> byId = new LinkedHashMap<>();
+        for (Document op : ordb.find(new Query(Criteria.where("schedule.planTime")
+                        .gte(java.util.Date.from(from)).lt(java.util.Date.from(to)))
+                        .limit(5000), Document.class, "operation")) {
+            byId.put(ProgressService.idToString(op.get("_id")), op);
+        }
+        for (Document op : ordb.find(new Query(Criteria.where("createTime")
+                        .gte(java.util.Date.from(from)).lt(java.util.Date.from(to)))
+                        .limit(5000), Document.class, "operation")) {
+            byId.putIfAbsent(ProgressService.idToString(op.get("_id")), op);
+        }
+        List<Document> out = new ArrayList<>();
+        for (Document op : byId.values()) {
+            Document schedule = op.get("schedule", Document.class);
+            Instant plan = schedule == null ? null
+                    : ProgressService.toInstantValue(schedule.get("planTime"));
+            Instant basis = plan != null ? plan
+                    : ProgressService.toInstantValue(op.get("createTime"));
+            if (basis == null || basis.isBefore(from) || !basis.isBefore(to)) continue;
+            out.add(op);
+        }
+        return out;
+    }
+
+    /** 轻量阶段判定（与 ProgressService 口径一致，避免逐台查流水时间）。 */
+    private String phaseOf(Document op) {
+        Document status = op.get("status", Document.class);
+        Document schedule = op.get("schedule", Document.class);
+        String statusFlag = status == null ? null : status.getString("flag");
+        String scheduleFlag = schedule == null ? null : schedule.getString("flag");
+        if ("shuHou".equals(statusFlag)) return "done";
+        if ("已取消".equals(scheduleFlag)) return "cancelled";
+        if (status != null) {
+            if (status.get("outRoomTime") != null) return "outRoom";
+            if (status.get("mazuiEndTime") != null) return "anesEnd";
+            if (status.get("operEndTime") != null) return "operEnd";
+        }
+        if ("inRoom".equals(statusFlag)) return "inRoom";
+        if ("scheduled".equals(statusFlag) || "已安排".equals(scheduleFlag)) return "scheduled";
+        if ("applied".equals(statusFlag)) return "applied";
+        return "pending";
+    }
+
+    private Map<String, Object> metric(String key, String label, long numerator,
+                                       long denominator, String definition) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("key", key);
+        m.put("label", label);
+        m.put("numerator", numerator);
+        m.put("denominator", denominator);
+        m.put("rate", denominator <= 0 ? null : rate(numerator, denominator));
+        m.put("definition", definition);
+        return m;
+    }
+
+    /** 集合中 operId 命中给定台次的去重台次数（ordbColl=true 查 ORDB，否则自有库）。 */
+    private long countDistinctOperIds(String collection, List<String> operIds, boolean ordbColl) {
+        if (operIds.isEmpty()) return 0;
+        MongoTemplate tpl = ordbColl ? ordb : app;
+        Set<String> wanted = new HashSet<>(operIds);
+        Set<String> hit = new HashSet<>();
+        for (Document d : tpl.find(new Query(Criteria.where("operId").in(operIds)),
+                Document.class, collection)) {
+            String id = d.getString("operId");
+            if (id != null && wanted.contains(id)) hit.add(id);
+        }
+        return hit.size();
+    }
+
+    /** preop_checks 已确认项数（按台次+核查项去重，防多人重复确认超分母）。 */
+    private long countCheckedPairs(List<String> operIds) {
+        if (operIds.isEmpty()) return 0;
+        Set<String> pairs = new HashSet<>();
+        for (Document d : app.find(new Query(Criteria.where("operId").in(operIds)),
+                Document.class, "preop_checks")) {
+            if (Boolean.TRUE.equals(d.getBoolean("checked"))
+                    && StaffExtrasService.CHECK_ITEMS.contains(d.getString("item"))) {
+                pairs.add(d.getString("operId") + "|" + d.getString("item"));
+            }
+        }
+        return pairs.size();
+    }
+
+    private long countVisitDone(List<String> postopIds) {
+        if (postopIds.isEmpty()) return 0;
+        Set<String> hit = new HashSet<>();
+        for (Document d : app.find(new Query(Criteria.where("operId").in(postopIds)
+                        .and("status").is("done")),
+                Document.class, "staff_visit_records")) {
+            if (d.getString("operId") != null) hit.add(d.getString("operId"));
+        }
+        return hit.size();
     }
 
     private double rate(long numerator, long denominator) {

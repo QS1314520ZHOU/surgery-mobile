@@ -75,6 +75,18 @@ export interface SurveyTask {
   operId:string; surgeryName?:string; planTime?:string;
   status:'pending'|'submitted'|string; dueAt?:string; submittedAt?:string|null;
 }
+export interface AppHelpSource {
+  id?:string; title:string; version?:string|number; updatedAt?:string;
+  reviewed?:boolean; source?:string;
+}
+export interface AppHelpData {
+  mode:string; answer:string; sources?:AppHelpSource[];
+}
+export interface KnowledgeItem {
+  id:string; title:string; snippet:string; body?:string; stage?:string;
+  source?:string; version?:string|number; updatedAt?:string;
+  reviewed?:boolean; score?:number;
+}
 export interface ConsultInfo {
   operId:string; patient?:Record<string,unknown>; operName?:string; diagnosis?:string;
   mazuiMethodHis?:string; operLevel?:string;
@@ -140,6 +152,9 @@ export class ApiService {
     return this.http.get<ApiResponse<{list:SurveyTask[]}>>('/api/patient/surveys/tasks');
   }
   appHelp(question:string){
-    return this.http.post<ApiResponse<{mode:string;answer:string}>>('/api/app-help',{question,role:'patient'});
+    return this.http.post<ApiResponse<AppHelpData>>('/api/app-help',{question,role:'patient'});
+  }
+  knowledgeSearch(q:string){
+    return this.http.get<ApiResponse<{list:KnowledgeItem[]}>>('/api/patient/knowledge/search',{params:{q}});
   }
 }

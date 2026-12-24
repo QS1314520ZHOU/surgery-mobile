@@ -1,10 +1,12 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   ApiService,
   CheckItem,
   PatientDetail,
+  SummaryDraftSource,
   TimelineNode,
   StructuredDoc,
 } from '../../core/api.service';
@@ -12,7 +14,7 @@ import { BottomNavComponent } from '../../core/bottom-nav.component';
 
 @Component({
   selector: 'app-patient-detail',
-  imports: [DatePipe, RouterLink, BottomNavComponent],
+  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent],
   templateUrl: './patient-detail.page.html',
   styleUrl: './patient-detail.page.scss',
 })
@@ -37,6 +39,20 @@ export class PatientDetailPage implements OnInit {
   checkError = '';
   savingChecks = new Set<string>();
 
+  // 摘要草稿：生成后可编辑，保存前不视为正式记录
+  summaryContent = '';
+  summarySources: SummaryDraftSource[] = [];
+  summaryDisclaimer = '';
+  summaryGeneratedAt = '';
+  summarySavedBy = '';
+  summarySavedAt = '';
+  summaryStatus = '';
+  summaryLoading = true;
+  summaryGenerating = false;
+  summarySaving = false;
+  summaryError = '';
+  summaryFeedback = '';
+
   readonly checkItems = [
     '身份/腕带核对',
     '禁食禁饮确认',
@@ -57,6 +73,78 @@ export class PatientDetailPage implements OnInit {
     this.operId = this.route.snapshot.paramMap.get('operId') || '';
     this.load();
     this.loadChecks();
+    this.loadSummaryDraft();
+  }
+
+  loadSummaryDraft(): void {
+    this.summaryLoading = true;
+    this.api.summaryDraft(this.operId).subscribe({
+      next: (res) => {
+        this.summaryLoading = false;
+        if (res.code === 0 && res.data?.content) {
+          this.summaryContent = res.data.content;
+          this.summarySavedBy = res.data.savedBy || '';
+          this.summarySavedAt = res.data.savedAt || '';
+          this.summaryStatus = res.data.status || '';
+        }
+      },
+      error: () => {
+        // 已保存草稿加载失败不阻断详情，生成/保存时再提示
+        this.summaryLoading = false;
+      },
+    });
+  }
+
+  generateSummary(): void {
+    if (this.summaryGenerating || this.summarySaving) return;
+    this.summaryGenerating = true;
+    this.summaryError = '';
+    this.summaryFeedback = '';
+    this.api.generateSummaryDraft(this.operId).subscribe({
+      next: (res) => {
+        this.summaryGenerating = false;
+        if (res.code === 0) {
+          this.summaryContent = res.data.draft || '';
+          this.summarySources = res.data.sources || [];
+          this.summaryDisclaimer = res.data.disclaimer || '';
+          this.summaryGeneratedAt = res.data.generatedAt || '';
+          this.summarySavedBy = '';
+          this.summarySavedAt = '';
+          this.summaryStatus = '';
+        } else {
+          this.summaryError = res.message || '摘要草稿生成失败，请重试';
+        }
+      },
+      error: (err) => {
+        this.summaryGenerating = false;
+        this.summaryError = err?.error?.message || '摘要草稿生成失败，请检查网络后重试';
+      },
+    });
+  }
+
+  saveSummary(): void {
+    const content = this.summaryContent.trim();
+    if (!content || this.summarySaving || this.summaryGenerating) return;
+    this.summarySaving = true;
+    this.summaryError = '';
+    this.summaryFeedback = '';
+    this.api.saveSummaryDraft(this.operId, content).subscribe({
+      next: (res) => {
+        this.summarySaving = false;
+        if (res.code === 0) {
+          this.summarySavedBy = res.data.savedBy || this.summarySavedBy;
+          this.summarySavedAt = res.data.savedAt || new Date().toISOString();
+          this.summaryStatus = res.data.status || 'saved';
+          this.summaryFeedback = '草稿已保存，仍需医护审核后使用。';
+        } else {
+          this.summaryError = res.message || '保存失败，编辑内容已保留，请重试';
+        }
+      },
+      error: (err) => {
+        this.summarySaving = false;
+        this.summaryError = err?.error?.message || '保存失败，编辑内容已保留，请重试';
+      },
+    });
   }
 
   load(): void {

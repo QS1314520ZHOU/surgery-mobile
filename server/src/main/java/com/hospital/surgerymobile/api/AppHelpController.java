@@ -3,6 +3,7 @@ package com.hospital.surgerymobile.api;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hospital.surgerymobile.model.ApiResponse;
+import com.hospital.surgerymobile.service.KnowledgeService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 import java.net.URI;
@@ -21,11 +22,13 @@ public class AppHelpController {
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     private final boolean enabled;
     private final String model;
+    private final KnowledgeService knowledge;
 
-    public AppHelpController(ObjectMapper json,
+    public AppHelpController(ObjectMapper json, KnowledgeService knowledge,
             @Value("${surgery.help.ai-enabled:false}") boolean enabled,
             @Value("${surgery.help.model:qwen2.5:7b}") String model) {
         this.json = json;
+        this.knowledge = knowledge;
         this.enabled = enabled;
         this.model = model;
     }
@@ -35,11 +38,20 @@ public class AppHelpController {
         String question = request.getOrDefault("question", "").trim();
         String role = "staff".equals(request.get("role")) ? "staff" : "patient";
         if (question.isEmpty() || question.length() > 300) return ApiResponse.error(400, "请输入 1 至 300 字的功能问题");
+        // 医疗问题（诊断/用药/麻醉方案等）不给结论，引导联系医护
+        if (knowledge.isMedicalQuestion(question)) {
+            return ApiResponse.ok(Map.of("mode", "guide",
+                    "answer", "这类问题涉及诊断、用药或麻醉方案，需要结合您的具体情况判断，我不能给出医疗结论。请联系您的手术/麻醉医生或病房护士咨询；如有不适请立即呼叫护士。",
+                    "sources", List.of()));
+        }
+        // 先检索院内知识条目，命中则基于条目正文回答并标注来源
+        Map<String, Object> fromKnowledge = knowledge.answerFromKnowledge(question);
+        if (fromKnowledge != null) return ApiResponse.ok(fromKnowledge);
         if (!enabled) return ApiResponse.ok(result("guide", guide(role)));
         try {
             String catalog = role.equals("staff")
-                ? "医护端：首页查看排班，患者查看患者列表和详情，急诊查看急诊排班，我的查看我的病例，消息查看消息，质控入口查看统计。"
-                : "患者端：首页查看我的手术和准备清单，点击手术查看进度，宣教查看文章，消息查看通知，我的进入设置。";
+                ? "医护端：工作台查看今日概览与快捷入口，排班筛选台次，患者查看列表和详情，消息处理待办，我的查看我的病例；术后访视与质控从工作台进入。"
+                : "患者端：首页查看阶段与准备清单，手术查看安排和进度，消息查看通知，我的管理家属授权与设置，宣教从首页进入。";
             String prompt = "你是小程序使用助手。仅根据以下功能说明回答如何使用应用。不要提供诊断、用药、禁食等医疗建议，不要推测患者情况。医疗问题请联系医护人员。回答简短，使用中文。"
                 + catalog + "\n用户问题：" + question;
             String payload = json.writeValueAsString(Map.of("model", model, "prompt", prompt, "stream", false));
@@ -69,7 +81,7 @@ public class AppHelpController {
 
     private String guide(String role) {
         return role.equals("staff")
-            ? "首页可查看排班并进入患者详情。通过底部的患者、急诊、我的和消息入口查找对应内容。质控统计可从相关工作页面进入。"
-            : "在「手术」查看安排和准备清单，点击手术卡片查看进度。在「宣教」查看文章，在「消息」查看通知，在「我的」管理设置。医疗问题请咨询医护人员。";
+            ? "底部导航为工作台、排班、患者、消息、我的。工作台可看今日概览并进入急诊、术后访视、质控等快捷入口；排班可按日期、状态、手术间筛选。"
+            : "底部导航为首页、手术、消息、我的。首页看当前阶段与准备事项，「手术」查看安排和进度，「消息」查看通知，「我的」管理家属授权与设置；宣教从首页快捷入口进入。医疗问题请咨询医护人员。";
     }
 }

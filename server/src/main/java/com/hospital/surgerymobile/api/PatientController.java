@@ -2,6 +2,7 @@ package com.hospital.surgerymobile.api;
 
 import com.hospital.surgerymobile.model.ApiResponse;
 import com.hospital.surgerymobile.model.BindRequest;
+import com.hospital.surgerymobile.service.KnowledgeService;
 import com.hospital.surgerymobile.service.PatientExtrasService;
 import com.hospital.surgerymobile.service.PatientFlowService;
 import com.hospital.surgerymobile.service.PatientService;
@@ -23,12 +24,14 @@ public class PatientController {
     private final PatientService service;
     private final PatientFlowService flow;
     private final PatientExtrasService extras;
+    private final KnowledgeService knowledge;
 
     public PatientController(PatientService service, PatientFlowService flow,
-                             PatientExtrasService extras) {
+                             PatientExtrasService extras, KnowledgeService knowledge) {
         this.service = service;
         this.flow = flow;
         this.extras = extras;
+        this.knowledge = knowledge;
     }
 
     @PostMapping("/sms/send")
@@ -259,6 +262,19 @@ public class PatientController {
             @RequestParam(value = "token", required = false) String queryToken) {
         try {
             return ApiResponse.ok(extras.surveyTasks(firstNonBlank(token, queryToken)));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        }
+    }
+
+    @GetMapping("/knowledge/search")
+    public ApiResponse<Map<String, Object>> knowledgeSearch(
+            @RequestParam(value = "q", required = false) String q,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            service.requireBinding(firstNonBlank(token, queryToken));
+            return ApiResponse.ok(knowledge.search(q));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         }

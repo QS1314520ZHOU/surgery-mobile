@@ -1,8 +1,8 @@
 <div class="page">
   <header class="page-header"><h1>应用助手</h1><div class="sub"><a routerLink="/" class="back">← 返回首页</a></div></header>
   <div class="content assistant-content">
-    <div class="intro"><span>✧</span><div><strong>需要什么帮助？</strong><p>查询小程序功能和操作方法。</p></div></div>
-    <p class="notice">请勿输入姓名、住院号或病历信息。医疗问题请咨询医护人员。</p>
+    <div class="intro"><span>✧</span><div><strong>需要什么帮助？</strong><p>查询功能操作和宣教资料。</p></div></div>
+    <p class="notice">回答基于院方宣教/功能指南资料，并标注来源；资料如标注“待院方审核”，请以医护告知为准。医疗问题请联系医护，不要输入姓名、住院号或病历信息。</p>
     <div class="suggestions">
       @for (s of suggestions; track s) { <button type="button" (click)="ask(s)" [disabled]="busy">{{ s }}</button> }
     </div>
@@ -11,6 +11,17 @@
         <div class="bubble" [class.user]="m.role === 'user'">
           @if (m.role === 'assistant') { <small>{{ m.mode === 'ai' ? 'AI 助手' : m.mode === 'guide' ? '功能指南' : '提示' }}</small> }
           {{ m.text }}
+          @if (m.role === 'assistant' && m.sources?.length) {
+            <div class="sources" aria-label="回答来源">
+              <span class="sources-title">来源</span>
+              @for (s of m.sources; track s.id || s.title) {
+                <span class="source-chip">
+                  <strong>{{ s.title }}</strong>
+                  @if (sourceMeta(s)) { <em>{{ sourceMeta(s) }}</em> }
+                </span>
+              }
+            </div>
+          }
         </div>
       }
       @if (busy) { <p class="muted">正在查询…</p> }
@@ -19,6 +30,49 @@
       <input name="question" [(ngModel)]="question" maxlength="300" placeholder="输入功能问题" aria-label="功能问题" />
       <button class="send" type="submit" [disabled]="busy || !question.trim()">发送</button>
     </form>
+
+    <section class="knowledge" aria-label="查宣教资料">
+      <h2>查宣教资料</h2>
+      <p class="knowledge-hint">按关键词检索院方宣教/功能指南条目，结果标注阶段、来源与版本。</p>
+      <form (ngSubmit)="searchKnowledge()">
+        <input name="kQuery" [(ngModel)]="kQuery" maxlength="60" placeholder="如：禁食、家属授权、随访" aria-label="宣教资料关键词" />
+        <button class="send" type="submit" [disabled]="kBusy || !kQuery.trim()">搜索</button>
+      </form>
+
+      @if (kBusy) {
+        <p class="k-state" role="status">正在检索…</p>
+      } @else if (kError) {
+        <div class="k-state error" role="alert">
+          <span>检索失败，请检查网络后重试。</span>
+          <button type="button" class="retry" (click)="retryKnowledge()">重试</button>
+        </div>
+      } @else if (kSearched && !kResults.length) {
+        <p class="k-state">没有找到相关宣教条目，换个关键词试试，或到<a routerLink="/education">健康宣教</a>按阶段浏览。</p>
+      } @else if (kResults.length) {
+        <div class="k-list">
+          @for (item of kResults; track item.id) {
+            <article class="k-card">
+              <button type="button" class="k-head" (click)="toggleExpand(item)"
+                      [attr.aria-expanded]="expandedId === item.id">
+                <span class="k-title">{{ item.title }}</span>
+                <span class="k-toggle">{{ expandedId === item.id ? '收起' : '展开' }}</span>
+              </button>
+              <div class="k-meta">
+                @if (stageLabel(item.stage)) { <span class="tag">{{ stageLabel(item.stage) }}</span> }
+                @if (item.source) { <span>{{ item.source }}</span> }
+                @if (item.version !== undefined && item.version !== null && item.version !== '') { <span>版本 {{ item.version }}</span> }
+                @if (item.updatedAt) { <span>更新 {{ fmtDate(item.updatedAt) }}</span> }
+                @if (reviewedLabel(item.reviewed)) { <span [class.pending]="item.reviewed === false">{{ reviewedLabel(item.reviewed) }}</span> }
+              </div>
+              <p class="k-snippet">{{ expandedId === item.id ? (item.body || item.snippet) : item.snippet }}</p>
+              @if (expandedId === item.id) {
+                <a class="k-link" routerLink="/education">到健康宣教按阶段查看 →</a>
+              }
+            </article>
+          }
+        </div>
+      }
+    </section>
   </div>
   <app-bottom-nav />
 </div>

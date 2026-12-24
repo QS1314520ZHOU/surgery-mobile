@@ -99,6 +99,52 @@
       </div>
       <p class="source-note" style="margin: 0 20px 4px">正式多方核查与签名流程以院方确认的流程为准。</p>
 
+      <div class="section-title">摘要草稿</div>
+      <div class="panel summary-panel">
+        <p class="summary-disclaimer" role="note">
+          草稿由系统根据现有结构化字段拼装，<strong>需医护审核后使用</strong>，不能替代病历文书与临床判断。
+          @if (summaryDisclaimer) { {{ summaryDisclaimer }} }
+        </p>
+        @if (summaryLoading) {
+          <p class="muted" role="status">正在加载已保存草稿…</p>
+        }
+        @if (summaryError) {
+          <p class="error summary-error" role="alert">{{ summaryError }}</p>
+        }
+        @if (summaryFeedback) {
+          <p class="summary-feedback" role="status">{{ summaryFeedback }}</p>
+        }
+        <label class="summary-label" for="summary-content">草稿内容（可编辑）</label>
+        <textarea id="summary-content" class="summary-text" rows="7" maxlength="4000"
+          [(ngModel)]="summaryContent" name="summaryContent"
+          [disabled]="summaryGenerating || summarySaving"
+          placeholder="点击“生成草稿”后在此编辑，或直接填写摘要草稿。"></textarea>
+        @if (summarySources.length) {
+          <div class="summary-sources">
+            <div class="summary-sources-title">来源字段</div>
+            @for (s of summarySources; track s.label) {
+              <div class="doc-line"><span class="k">{{ s.label }}</span><span class="v">{{ s.value || '—' }}</span></div>
+            }
+          </div>
+        }
+        <div class="summary-meta">
+          @if (summaryGeneratedAt) { <span>生成于 <span class="num">{{ summaryGeneratedAt | date: 'MM-dd HH:mm' }}</span></span> }
+          @if (summarySavedAt) {
+            <span>已保存@if (summarySavedBy) { · {{ summarySavedBy }} } · <span class="num">{{ summarySavedAt | date: 'MM-dd HH:mm' }}</span>@if (summaryStatus) { · {{ summaryStatus }} }</span>
+          }
+        </div>
+        <div class="summary-actions">
+          <button type="button" class="note-link summary-btn" (click)="generateSummary()"
+            [disabled]="summaryGenerating || summarySaving">
+            {{ summaryGenerating ? '生成中…' : (summaryContent ? '重新生成草稿' : '生成草稿') }}
+          </button>
+          <button type="button" class="process-btn summary-btn" (click)="saveSummary()"
+            [disabled]="summarySaving || summaryGenerating || !summaryContent.trim()">
+            {{ summarySaving ? '保存中…' : '保存草稿' }}
+          </button>
+        </div>
+      </div>
+
       <div class="section-title">文书 · 只读</div>
       <div class="doc-tabs" role="tablist" aria-label="文书分类">
         @for (t of docTypes; track t.key) {

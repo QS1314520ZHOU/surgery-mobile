@@ -506,6 +506,203 @@ public class StaffExtrasService {
         return done;
     }
 
+    /**
+     * 摘要草稿生成（S10）：结构化字段确定性模板拼装，不接模型、不推断；
+     * 字段缺失写「未记录」，草稿须医护审核后使用。
+     */
+    public Map<String, Object> summaryDraft(String token, String operId) {
+        staffService.requireStaff(token);
+        Document op = requireOperation(operId);
+        String id = ProgressService.idToString(op.get("_id"));
+        Document patient = op.get("patient", Document.class);
+        Document applied = op.get("appliedInfo", Document.class);
+        Document schedule = op.get("schedule", Document.class);
+        Map<String, Object> timeline = progress.buildTimeline(op);
+
+        Document mz = docByOperId("mazuiDan", id);
+        Map<String, Boolean> docFound = new LinkedHashMap<>();
+        docFound.put("麻醉单", mz != null);
+        docFound.put("术前单", docByOperId("shuQianDan", id) != null);
+        docFound.put("复苏单", docByOperId("fuSuDan", id) != null);
+        docFound.put("术后镇痛", docByOperId("shuHouZhenTongPeiFang", id) != null);
+
+        Set<String> doneChecks = checkedItems(id);
+        Document survey = latestSurvey(id);
+
+        List<Map<String, Object>> sources = new ArrayList<>();
+        String name = val(patient == null ? null : patient.getString("name"));
+        String sexAge = joinNonBlank(
+                patient == null ? null : patient.getString("sex"),
+                patient == null ? null : patient.getString("strAge"));
+        String dept = val(applied == null ? null : applied.getString("srcDeptName"));
+        String diagnosis = val(applied == null ? null : applied.getString("shuQianZhenDuan"));
+        String surgery = val(applied == null ? null : applied.getString("nishiOper"));
+        String anesthesia = val(firstNonBlank(
+                schedule == null ? null : schedule.getString("mazuiMethod"),
+                mz == null ? null : mz.getString("mazuiMethod")));
+        String phase = val(String.valueOf(timeline.get("phaseLabel")));
+        String planTime = val(timeline.get("planTime") == null
+                ? null : String.valueOf(timeline.get("planTime")));
+        String room = val(schedule == null ? null : schedule.getString("operRoom"));
+        String asa = val(mz == null ? null : mz.getString("asa"));
+        String fasting = val(mz == null ? null : mz.getString("shuQianJinShi"));
+        String docsText = docFound.entrySet().stream()
+                .map(e -> e.getKey() + (e.getValue() ? "已生成" : "未生成"))
+                .collect(java.util.stream.Collectors.joining("、"));
+        String checksText = doneChecks.size() + "/" + CHECK_ITEMS.size()
+                + (doneChecks.isEmpty() ? "" : "（" + String.join("、", doneChecks) + "）");
+        String surveyText = survey == null ? "未回收" : surveyText(survey);
+
+        addSource(sources, "患者", name + (sexAge.isBlank() ? "" : "，" + sexAge));
+        addSource(sources, "科室", dept);
+        addSource(sources, "术前诊断", diagnosis);
+        addSource(sources, "拟施手术", surgery);
+        addSource(sources, "麻醉方式", anesthesia);
+        addSource(sources, "当前阶段", phase);
+        addSource(sources, "计划时间", planTime);
+        addSource(sources, "手术间", room);
+        addSource(sources, "ASA", asa);
+        addSource(sources, "术前禁食", fasting);
+        addSource(sources, "文书", docsText);
+        addSource(sources, "术前核查", checksText);
+        addSource(sources, "患者问卷（自报）", surveyText);
+
+        String draft = "【摘要草稿，需医护审核】\n"
+                + "患者：" + name + (sexAge.isBlank() ? "" : "（" + sexAge + "）")
+                + "，科室：" + dept + "。\n"
+                + "术前诊断：" + diagnosis + "；拟施手术：" + surgery
+                + "；麻醉方式：" + anesthesia + "。\n"
+                + "当前阶段：" + phase + "；计划时间：" + planTime
+                + "；手术间：" + room + "。\n"
+                + "ASA：" + asa + "；术前禁食：" + fasting + "。\n"
+                + "文书：" + docsText + "。\n"
+                + "术前核查：" + checksText + "。\n"
+                + "患者问卷（自报）：" + surveyText + "。";
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("operId", id);
+        out.put("draft", draft);
+        out.put("sources", sources);
+        out.put("generatedAt", Instant.now().toString());
+        out.put("disclaimer", "草稿需医护审核后使用，不构成医疗结论");
+        return out;
+    }
+
+    /** 保存编辑后摘要草稿（自有库 staff_summary_drafts，审计不记 content）。 */
+    public Map<String, Object> saveSummaryDraft(String token, String operId,
+                                                Map<String, Object> body) {
+        Document session = staffService.requireStaff(token);
+        Document op = requireOperation(operId);
+        String id = ProgressService.idToString(op.get("_id"));
+        String content = body == null || body.get("content") == null
+                ? null : String.valueOf(body.get("content")).trim();
+        if (content == null || content.isEmpty()) {
+            throw new IllegalArgumentException("草稿内容不能为空");
+        }
+        if (content.length() > 4000) {
+            throw new IllegalArgumentException("草稿内容不能超过 4000 字");
+        }
+        String now = Instant.now().toString();
+        app.getCollection("staff_summary_drafts").updateOne(
+                new Document("operId", id),
+                new Document("$set", new Document()
+                        .append("content", content)
+                        .append("savedBy", session.getString("trueName"))
+                        .append("staffId", session.getString("staffId"))
+                        .append("savedAt", now)
+                        .append("status", "draft"))
+                        .append("$setOnInsert", new Document("_id", UUID.randomUUID().toString())
+                                .append("operId", id)
+                                .append("createdAt", now)),
+                new UpdateOptions().upsert(true));
+        app.getCollection("audit_logs").insertOne(new Document()
+                .append("_id", UUID.randomUUID().toString())
+                .append("action", "staff_summary_draft_save")
+                .append("operId", id)
+                .append("staffId", session.getString("staffId"))
+                .append("staffName", session.getString("trueName"))
+                .append("status", "draft")
+                .append("createdAt", now));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("operId", id);
+        out.put("savedBy", session.getString("trueName"));
+        out.put("savedAt", now);
+        out.put("status", "draft");
+        return out;
+    }
+
+    /** 读取已保存摘要草稿；无保存记录返回空字段。 */
+    public Map<String, Object> savedSummaryDraft(String token, String operId) {
+        staffService.requireStaff(token);
+        Document op = requireOperation(operId);
+        String id = ProgressService.idToString(op.get("_id"));
+        Document d = app.findOne(new Query(Criteria.where("operId").is(id)),
+                Document.class, "staff_summary_drafts");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("operId", id);
+        out.put("content", d == null ? null : d.getString("content"));
+        out.put("savedBy", d == null ? null : d.getString("savedBy"));
+        out.put("savedAt", d == null ? null : d.getString("savedAt"));
+        out.put("status", d == null ? null : d.getString("status"));
+        return out;
+    }
+
+    private Document docByOperId(String collection, String operId) {
+        if (operId == null || !operId.matches("[0-9a-fA-F]{24}")) return null;
+        return ordb.findOne(new Query(Criteria.where("operId").is(operId)),
+                Document.class, collection);
+    }
+
+    private Document latestSurvey(String operId) {
+        Document best = null;
+        for (Document d : app.find(new Query(Criteria.where("operId").is(operId)),
+                Document.class, "patient_surveys")) {
+            String at = surveyTime(d);
+            if (best == null || (at != null && at.compareTo(
+                    surveyTime(best) == null ? "" : surveyTime(best)) > 0)) {
+                best = d;
+            }
+        }
+        return best;
+    }
+
+    private String surveyText(Document d) {
+        Map<String, Object> v = surveyView(d);
+        List<String> parts = new ArrayList<>();
+        if (v.get("pain") != null) parts.add("疼痛 " + v.get("pain"));
+        if (v.get("nausea") != null) parts.add("恶心 " + v.get("nausea"));
+        if (v.get("activity") != null) parts.add("活动 " + v.get("activity"));
+        if (v.get("sleep") != null) parts.add("睡眠 " + v.get("sleep"));
+        if (v.get("note") != null && !String.valueOf(v.get("note")).isBlank()) {
+            parts.add("补充：" + v.get("note"));
+        }
+        return parts.isEmpty() ? "已回收（无填写内容）" : String.join("，", parts);
+    }
+
+    private void addSource(List<Map<String, Object>> sources, String label, String value) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("label", label);
+        m.put("value", value);
+        sources.add(m);
+    }
+
+    private String val(String s) {
+        return s == null || s.isBlank() || "null".equals(s) ? "未记录" : s.trim();
+    }
+
+    private String firstNonBlank(String a, String b) {
+        if (a != null && !a.isBlank()) return a;
+        return b;
+    }
+
+    private String joinNonBlank(String a, String b) {
+        List<String> parts = new ArrayList<>();
+        if (a != null && !a.isBlank()) parts.add(a.trim());
+        if (b != null && !b.isBlank()) parts.add(b.trim());
+        return String.join("，", parts);
+    }
+
     /** 处理待办：taskId 唯一，幂等。 */
     public Map<String, Object> processNotification(String token, String taskId,
                                                    Map<String, Object> body) {

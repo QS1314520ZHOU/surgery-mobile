@@ -11,6 +11,14 @@
         <div class="bubble" [class.user]="m.role === 'user'">
           @if (m.role === 'assistant') { <small>{{ m.mode === 'ai' ? 'AI 助手' : m.mode === 'guide' ? '功能指南' : '提示' }}</small> }
           {{ m.text }}
+          @if (m.sources?.length) {
+            <div class="bubble-sources">
+              来源：
+              @for (s of m.sources; track s.title) {
+                <span>{{ s.title }}@if (s.version) { · {{ s.version }} }@if (s.updatedAt) { · <span class="num">{{ s.updatedAt | date: 'yyyy-MM-dd' }}</span> }</span>
+              }
+            </div>
+          }
         </div>
       }
       @if (busy) { <p class="muted">正在查询…</p> }
@@ -19,6 +27,49 @@
       <input name="question" [(ngModel)]="question" maxlength="300" placeholder="输入功能问题" aria-label="功能问题" />
       <button class="send" type="submit" [disabled]="busy || !question.trim()">发送</button>
     </form>
+
+    <section class="knowledge" aria-label="院内知识检索">
+      <h2>院内知识检索</h2>
+      <p class="notice">检索院方审核的宣教与流程资料，展示来源与版本；检索结果不构成诊疗建议。</p>
+      <form class="knowledge-form" (ngSubmit)="searchKnowledge()">
+        <input name="knowledgeQuery" [(ngModel)]="knowledgeQuery" maxlength="100"
+          placeholder="输入关键词，如：禁食、术后镇痛" aria-label="知识检索关键词" />
+        <button class="send" type="submit" [disabled]="knowledgeLoading || !knowledgeQuery.trim()">
+          {{ knowledgeLoading ? '检索中…' : '检索' }}
+        </button>
+      </form>
+
+      @if (knowledgeLoading) {
+        <div class="state-view knowledge-state" role="status">正在检索资料…</div>
+      } @else if (knowledgeError) {
+        <div class="state-view is-error knowledge-state" role="alert">
+          <p>{{ knowledgeError }}</p>
+          <button type="button" class="retry-btn" (click)="searchKnowledge()">重试</button>
+        </div>
+      } @else if (knowledgeSearched && !knowledgeResults.length) {
+        <div class="state-view knowledge-state"><p>未检索到相关资料，请更换关键词，或以院内正式文件为准。</p></div>
+      } @else if (knowledgeResults.length) {
+        <div class="knowledge-list">
+          @for (item of knowledgeResults; track item.id) {
+            <article class="knowledge-card">
+              <div class="knowledge-head">
+                <h3>{{ item.title }}</h3>
+                @if (stageLabel(item.stage)) { <span class="tag-chip level">{{ stageLabel(item.stage) }}</span> }
+                <span class="tag-chip" [class.is-done]="item.reviewed" [class.is-pending]="!item.reviewed">
+                  {{ item.reviewed ? '已审核' : '待院方审核' }}
+                </span>
+              </div>
+              @if (item.snippet) { <p class="knowledge-snippet">{{ item.snippet }}</p> }
+              <div class="knowledge-meta">
+                @if (item.source) { <span>来源：{{ item.source }}</span> }
+                @if (item.version) { <span>版本：{{ item.version }}</span> }
+                @if (item.updatedAt) { <span>更新：<span class="num">{{ item.updatedAt | date: 'yyyy-MM-dd' }}</span></span> }
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
   </div>
   <app-bottom-nav />
 </div>

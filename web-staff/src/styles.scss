@@ -1363,3 +1363,96 @@ button.visit-stat[aria-pressed="true"] { outline: 2px solid var(--primary); outl
 .visit-actions { margin-top: 14px; }
 .visit-btn { cursor: pointer; font: inherit; }
 .visit-btn:disabled { opacity: .55; cursor: not-allowed; }
+
+/* ============================================================
+   医护端第三阶段：质控深化 / 摘要草稿 / 知识检索（UI v4 token）
+   ============================================================ */
+.stats-days {
+  display: flex; gap: 8px; margin: 14px 16px 12px; padding: 4px;
+  background: #fff; border: 1px solid rgba(207,218,228,.72);
+  border-radius: 999px; box-shadow: var(--shadow);
+}
+.stats-day {
+  flex: 1; min-height: 44px; border: 0; border-radius: 999px; background: none;
+  color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 750; cursor: pointer;
+}
+.stats-day.active { background: var(--navy); color: #fff; }
+.stats-day:disabled { opacity: .55; cursor: not-allowed; }
+
+.metric-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 16px 12px;
+}
+.metric-card {
+  padding: 16px; background: #fff; border: 1px solid rgba(207,218,228,.72);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.metric-value { font-size: 28px; line-height: 1.1; font-weight: 850; color: var(--navy); }
+.metric-label { margin-top: 6px; font-size: 14px; font-weight: 800; color: var(--ink); }
+.metric-fraction { margin-top: 3px; font-size: 12px; font-weight: 700; color: var(--primary); }
+.metric-def { margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: var(--ink-3); }
+
+.dept-row .dept-name {
+  flex: 0 0 84px; font-size: 13px; font-weight: 700; color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.dept-bar { background: linear-gradient(90deg, var(--primary), var(--mint)); }
+.reason-row .c { white-space: nowrap; }
+
+/* 摘要草稿 */
+.summary-panel { padding: 16px 18px; margin: 0 16px 12px; }
+.summary-disclaimer {
+  margin: 0 0 12px; padding: 12px 14px; border-radius: 14px;
+  background: var(--amber-soft); border: 1px solid #f3ddae;
+  color: #7a4d08; font-size: 13px; line-height: 1.65;
+}
+.summary-disclaimer strong { font-weight: 850; }
+.summary-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 750; color: var(--ink-2); }
+.summary-text {
+  width: 100%; box-sizing: border-box; min-height: 132px; padding: 12px 14px;
+  border: 1px solid var(--line-strong); border-radius: 14px; background: #fff;
+  font: inherit; font-size: 16px; line-height: 1.65; color: var(--ink); resize: vertical;
+}
+.summary-text:focus { outline: 2px solid var(--primary); outline-offset: 1px; border-color: var(--primary); }
+.summary-text:disabled { opacity: .6; }
+.summary-sources { margin-top: 14px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.summary-sources-title {
+  padding: 10px 14px; background: var(--surface-2); font-size: 12px;
+  font-weight: 800; letter-spacing: .06em; color: var(--ink-2);
+}
+.summary-meta {
+  display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px;
+  color: var(--ink-3); font-size: 12px;
+}
+.summary-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.summary-btn { min-height: 48px; font: inherit; cursor: pointer; }
+.summary-btn:disabled { opacity: .55; cursor: not-allowed; }
+.summary-error { margin: 0 0 10px; }
+.summary-feedback {
+  margin: 0 0 10px; padding: 11px 13px; border-radius: 12px;
+  background: var(--mint-soft); color: #08745d; font-size: 13px; font-weight: 700;
+}
+
+/* 知识检索 */
+.bubble-sources {
+  margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line);
+  color: var(--ink-3); font-size: 12px; line-height: 1.6;
+}
+.bubble-sources span { margin-right: 10px; }
+.knowledge { margin-top: 28px; }
+.knowledge h2 { font-size: 17px; font-weight: 850; color: var(--navy); letter-spacing: -0.01em; }
+.knowledge-form { margin-top: 10px; }
+.knowledge-form input, .knowledge-form .send { min-height: 48px; }
+.knowledge-form .send { min-width: 76px; cursor: pointer; font: inherit; font-weight: 750; }
+.knowledge-state { margin: 14px 0 0; }
+.knowledge-list { display: grid; gap: 10px; margin-top: 14px; }
+.knowledge-card {
+  padding: 16px 18px; background: #fff; border: 1px solid rgba(207,218,228,.72);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.knowledge-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.knowledge-head h3 { flex: 1; min-width: 140px; font-size: 15px; font-weight: 850; color: var(--ink); }
+.knowledge-snippet { margin: 10px 0 0; font-size: 13px; line-height: 1.7; color: var(--ink-2); }
+.knowledge-meta {
+  display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px;
+  color: var(--ink-3); font-size: 12px;
+}

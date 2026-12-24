@@ -1,0 +1,271 @@
+package com.hospital.surgerymobile.service;
+
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+* 院内知识检索（P09，第三阶段）：代码内种子条目 = 分阶段宣教 + 功能指南。
+* 全部标注来源/版本/待院方审核；只做关键词检索，不接外部模型，
+* 不读取、不发送任何真实病历。正式上线应改为院方审核发布流程导入。
+*/
+@Service
+public class KnowledgeService {
+
+public static final String EDU_SOURCE = "应用宣教资料（待院方审核）";
+public static final String GUIDE_SOURCE = "应用功能指南（待院方审核）";
+public static final String UPDATED_AT = "2026-12-24T00:00:00Z";
+
+/** 医疗问题强信号词：命中则引导联系医护，不给医疗结论。 */
+private static final List<String> MEDICAL_PHRASES = List.of(
+"诊断", "用什么药", "吃什么药", "吃药", "停药", "加药", "剂量", "处方",
+"麻醉方案", "选哪种麻醉", "能不能手术", "可以手术吗", "手术风险大",
+"治疗方案", "怎么治疗", "病情严重", "抗生素", "止痛药", "胰岛素");
+
+private final List<Map<String, Object>> entries = buildEntries();
+
+/** 全量种子条目（含 keywords，供检索；对外返回时按需裁剪）。 */
+public List<Map<String, Object>> entries() {
+return entries;
+}
+
+/** 分阶段宣教条目（P04 复用同一数据源，避免两处维护）。 */
+public List<Map<String, Object>> educationItems() {
+List<Map<String, Object>> out = new ArrayList<>();
+for (Map<String, Object> e: entries) {
+String stage = String.valueOf(e.get("stage"));
+if (List.of("preop", "day", "postop").contains(stage)) {
+Map<String, Object> m = new LinkedHashMap<>();
+m.put("id", e.get("id"));
+m.put("title", e.get("title"));
+m.put("body", e.get("body"));
+m.put("stage", stage);
+m.put("source", e.get("source"));
+m.put("version", e.get("version"));
+m.put("updatedAt", e.get("updatedAt"));
+m.put("reviewed", e.get("reviewed"));
+out.add(m);
+}
+}
+return out;
+}
+
+/**
+* 关键词检索：整串子串匹配（标题/keywords/正文加权）+ 中文二元组匹配。
+* 返回按 score 降序的命中列表，无结果为空列表。
+*/
+public Map<String, Object> search(String q) {
+String query = q == null? "": q.trim();
+List<Map<String, Object>> hits = new ArrayList<>();
+if (!query.isEmpty()) {
+for (Map<String, Object> e: entries) {
+int score = score(e, query);
+if (score <= 0) continue;
+Map<String, Object> m = new LinkedHashMap<>();
+m.put("id", e.get("id"));
+m.put("title", e.get("title"));
+m.put("snippet", snippet(String.valueOf(e.get("body")), query));
+m.put("stage", e.get("stage"));
+m.put("source", e.get("source"));
+m.put("version", e.get("version"));
+m.put("updatedAt", e.get("updatedAt"));
+m.put("reviewed", e.get("reviewed"));
+m.put("score", score);
+hits.add(m);
+}
+hits.sort(Comparator.comparingInt(
+(Map<String, Object> m) -> (Integer) m.get("score")).reversed());
+if (hits.size() > 10) hits = new ArrayList<>(hits.subList(0, 10));
+}
+Map<String, Object> out = new LinkedHashMap<>();
+out.put("list", hits);
+out.put("total", hits.size());
+out.put("q", query);
+return out;
+}
+
+/** 是否为需引导联系医护的医疗问题（诊断/用药/麻醉方案等）。 */
+public boolean isMedicalQuestion(String question) {
+if (question == null) return false;
+for (String phrase: MEDICAL_PHRASES) {
+if (question.contains(phrase)) return true;
+}
+return false;
+}
+
+/**
+* 基于命中条目组织回答（确定性拼接，不生成新医疗结论）。
+* 无命中返回 null，由调用方走原功能指南逻辑。
+*/
+public Map<String, Object> answerFromKnowledge(String question) {
+@SuppressWarnings("unchecked")
+List<Map<String, Object>> hits =
+(List<Map<String, Object>>) search(question).get("list");
+if (hits.isEmpty()) return null;
+Map<String, Object> top = hits.get(0);
+Map<String, Object> entry = byId(String.valueOf(top.get("id")));
+if (entry == null) return null;
+StringBuilder answer = new StringBuilder();
+answer.append("根据「").append(entry.get("title")).append("」：")
+.append(entry.get("body"));
+List<Map<String, Object>> sources = new ArrayList<>();
+sources.add(sourceOf(entry));
+if (hits.size() > 1) {
+Map<String, Object> second = byId(String.valueOf(hits.get(1).get("id")));
+if (second!= null) {
+answer.append("\n另可参考「").append(second.get("title")).append("」。");
+sources.add(sourceOf(second));
+}
+}
+answer.append("\n以上为应用资料（待院方审核），不替代医嘱；具体问题请联系医护人员。");
+Map<String, Object> out = new LinkedHashMap<>();
+out.put("mode", "knowledge");
+out.put("answer", answer.toString());
+out.put("sources", sources);
+return out;
+}
+
+private Map<String, Object> sourceOf(Map<String, Object> e) {
+Map<String, Object> s = new LinkedHashMap<>();
+s.put("id", e.get("id"));
+s.put("title", e.get("title"));
+s.put("version", e.get("version"));
+s.put("updatedAt", e.get("updatedAt"));
+s.put("source", e.get("source"));
+return s;
+}
+
+private Map<String, Object> byId(String id) {
+for (Map<String, Object> e: entries) {
+if (id.equals(e.get("id"))) return e;
+}
+return null;
+}
+
+private int score(Map<String, Object> e, String query) {
+String title = String.valueOf(e.get("title"));
+String body = String.valueOf(e.get("body"));
+@SuppressWarnings("unchecked")
+List<String> keywords = (List<String>) e.get("keywords");
+String q = normalize(query);
+int score = 0;
+if (normalize(title).contains(q)) score += 10;
+for (String kw: keywords) {
+String k = normalize(kw);
+if (k.contains(q) || q.contains(k)) score += 8;
+}
+if (normalize(body).contains(q)) score += 5;
+// 中文二元组：长问句未整串命中时按片段计分
+List<String> grams = bigrams(q);
+for (String g: grams) {
+if (normalize(title).contains(g)) score += 2;
+for (String kw: keywords) {
+if (normalize(kw).contains(g)) { score += 2; break;}
+}
+if (normalize(body).contains(g)) score += 1;
+}
+return score;
+}
+
+private String normalize(String s) {
+return s == null? "": s.toLowerCase()
+.replaceAll("[\\s，。？！、；：,.?!;:（）()\\[\\]\"'“”‘’]", "");
+}
+
+private List<String> bigrams(String q) {
+List<String> grams = new ArrayList<>();
+if (q.length() < 2) return grams;
+for (int i = 0; i + 2 <= q.length(); i++) {
+String g = q.substring(i, i + 2);
+if (!grams.contains(g)) grams.add(g);
+}
+return grams;
+}
+
+private String snippet(String body, String query) {
+int idx = body.indexOf(query.trim());
+if (idx < 0) {
+for (String g: bigrams(normalize(query))) {
+idx = body.indexOf(g);
+if (idx >= 0) break;
+}
+}
+if (idx < 0) return body.length() <= 90? body: body.substring(0, 90) + "…";
+int from = Math.max(0, idx - 30);
+int to = Math.min(body.length(), idx + query.trim().length() + 50);
+return (from > 0? "…": "") + body.substring(from, to)
++ (to < body.length()? "…": "");
+}
+
+private List<Map<String, Object>> buildEntries() {
+List<Map<String, Object>> all = new ArrayList<>();
+// 分阶段宣教（与 P04 同源）
+all.add(entry("preop-fasting", "preop", "术前禁食禁饮",
+"成人通常术前禁食 8 小时、禁饮 2 小时，清饮料时限以麻醉医生交代为准；如误食误饮请立即告知护士，不要隐瞒。",
+EDU_SOURCE, "edu-v1", List.of("禁食", "禁饮", "吃饭", "喝水", "空腹")));
+all.add(entry("preop-medication", "preop", "术前用药",
+"降压、降糖、抗凝等药物是否继续服用差异很大，请按麻醉/手术医生交代执行，不要自行停药或加药。",
+EDU_SOURCE, "edu-v1", List.of("术前用药", "降压药", "降糖药", "抗凝")));
+all.add(entry("preop-items", "preop", "物品与着装",
+"取下义齿、首饰、隐形眼镜和指甲油，穿宽松病员服；贵重物品交家属保管。",
+EDU_SOURCE, "edu-v1", List.of("义齿", "首饰", "隐形眼镜", "指甲油", "病员服")));
+all.add(entry("day-waiting", "day", "手术当天",
+"在病房等待接台通知，勿擅自离院；急诊手术可能临时调台，请保持手机畅通。",
+EDU_SOURCE, "edu-v1", List.of("接台", "调台", "手术当天", "等待")));
+all.add(entry("day-family", "day", "家属等候",
+"家属请在等候区关注进度更新；预计结束时间可能随手术情况变化，以现场通知为准。",
+EDU_SOURCE, "edu-v1", List.of("家属", "等候区", "预计结束")));
+all.add(entry("postop-observation", "postop", "术后观察",
+"术后体位、饮食恢复以医嘱为准；伤口渗血、疼痛加重、发热或呼吸不适请及时呼叫护士。",
+EDU_SOURCE, "edu-v1", List.of("术后", "伤口", "渗血", "发热", "饮食恢复")));
+all.add(entry("postop-pain-activity", "postop", "疼痛与活动",
+"疼痛不必强忍，可告知护士评估；首次下床需陪同，活动量按医护指导逐步增加。",
+EDU_SOURCE, "edu-v1", List.of("疼痛", "下床", "活动")));
+// 功能指南（患者端）
+all.add(entry("guide-patient-home", "guide", "患者端首页与手术进度",
+"患者端底部导航为首页、手术、消息、我的。首页查看当前阶段、下一步和准备事项；「手术」查看安排，点击手术卡片查看进度时间轴，预计结束时间可能随手术情况变化。",
+GUIDE_SOURCE, "guide-v1", List.of("首页", "进度", "手术安排", "导航")));
+all.add(entry("guide-patient-family-share", "guide", "家属授权分享",
+"在「我的」或首页进入家属授权，选择手术、授权范围和有效期后生成分享链接发给家属；家属免登录只能看脱敏进度，看不到诊断和文书；可随时在授权列表撤销，过期自动失效。",
+GUIDE_SOURCE, "guide-v1", List.of("家属授权", "分享链接", "撤销授权")));
+all.add(entry("guide-patient-survey", "guide", "术后随访填写",
+"术后在随访页查看任务状态（待填写/已提交）和截止时间，填写疼痛、恶心、活动、睡眠等自报信息后提交；提交为患者自报，不替代医护评估，不适请及时联系医护。",
+GUIDE_SOURCE, "guide-v1", List.of("随访", "问卷", "填写")));
+all.add(entry("guide-patient-messages", "guide", "消息与已读",
+"「消息」查看排班、进度等通知，未读消息在首页置顶提示；点击消息标记已读并可跳转对应手术进度。",
+GUIDE_SOURCE, "guide-v1", List.of("消息", "通知", "未读", "已读")));
+// 功能指南（医护端）
+all.add(entry("guide-staff-workbench", "guide", "医护端工作台与排班",
+"医护端底部导航为工作台、排班、患者、消息、我的。工作台查看今日台次、进行中、待接、急诊并可点击筛选；排班可按日期、状态、手术间、关键词筛选，条件经链接参数保留。",
+GUIDE_SOURCE, "guide-v1", List.of("工作台", "排班", "筛选", "手术间")));
+all.add(entry("guide-staff-visits", "guide", "术后访视处理",
+"工作台快捷入口进入术后访视：查看待访视与问卷回收情况，分配责任人，填写访视记录并标记已访视或退回待访视；患者问卷为自报信息，与医护访视记录分开展示。",
+GUIDE_SOURCE, "guide-v1", List.of("术后访视", "访视记录", "问卷回收")));
+all.add(entry("guide-staff-stats", "guide", "质控统计口径",
+"质控页可切换近 7/14/30 天，指标均注明分子、分母与口径定义；分母为 0 时不显示比率。术前核查、随访回收、术后访视完成率为应用自有库口径，与 ORDB 文书口径分开标注。",
+GUIDE_SOURCE, "guide-v1", List.of("质控", "统计", "口径", "分母")));
+all.add(entry("guide-staff-summary", "guide", "摘要草稿审核",
+"患者详情可生成结构化摘要草稿：由手术、诊断、麻醉、阶段、文书、核查与问卷字段按模板拼装，缺失字段标注未记录；草稿必须经医护审核编辑后使用，不构成医疗结论。",
+GUIDE_SOURCE, "guide-v1", List.of("摘要草稿", "草稿审核")));
+return all;
+}
+
+private Map<String, Object> entry(String id, String stage, String title, String body,
+String source, String version, List<String> keywords) {
+Map<String, Object> m = new LinkedHashMap<>();
+m.put("id", id);
+m.put("title", title);
+m.put("body", body);
+m.put("stage", stage);
+m.put("source", source);
+m.put("version", version);
+m.put("updatedAt", UPDATED_AT);
+m.put("reviewed", false);
+m.put("keywords", keywords);
+return m;
+}
+}

@@ -4,6 +4,15 @@
     <div class="sub">只读聚合 · 手术麻醉系统</div>
   </div>
   <div class="content">
+    <div class="stats-days" role="group" aria-label="统计周期">
+      @for (opt of dayOptions; track opt.value) {
+        <button type="button" class="stats-day" [class.active]="days === opt.value"
+          [attr.aria-pressed]="days === opt.value" [disabled]="loading" (click)="setDays(opt.value)">
+          {{ opt.label }}
+        </button>
+      }
+    </div>
+
     @if (loading) {
       <div class="state-view" role="status">正在加载质控数据…</div>
     } @else if (error) {
@@ -13,8 +22,11 @@
       </div>
     } @else if (data) { @if (data; as d) {
       <section class="stats-meta" aria-label="统计口径">
-        <div><span>统计周期</span><strong>{{ d.meta?.period || '以接口返回口径为准' }}</strong></div>
+        <div><span>统计周期</span><strong class="num">{{ periodLabel() }}</strong></div>
         <div><span>数据来源</span><strong>{{ d.meta?.source || '手术麻醉系统（只读聚合）' }}</strong></div>
+        @if (d.meta?.timezone) {
+          <div><span>时区</span><strong>{{ d.meta?.timezone }}</strong></div>
+        }
         @if (d.meta?.generatedAt) {
           <div><span>生成时间</span><strong class="num">{{ d.meta?.generatedAt | date: 'yyyy-MM-dd HH:mm' }}</strong></div>
         }
@@ -28,22 +40,51 @@
         <div class="metric"><div class="n ok num">{{ d.todaySchedule }}</div><div class="l">今日排班</div></div>
       </div>
 
-      <div class="section-title">完成情况</div>
-      <div class="metrics">
-        <div class="metric">
-          <div class="n warn num">{{ ratePercent(d.urgentRate, d.urgentCount, d.operationTotal) }}</div>
-          <div class="l">急诊占比</div>
-          <div class="rate-detail">急诊手术 / 手术总数 = {{ rateDetail(d.urgentRate, d.urgentCount, d.operationTotal) }}</div>
+      @if (d.metrics?.length) {
+        <div class="section-title">质控指标</div>
+        <div class="metric-grid">
+          @for (m of d.metrics; track m.key) {
+            <div class="metric-card">
+              <div class="metric-value num">{{ metricPercent(m) }}</div>
+              <div class="metric-label">{{ m.label }}</div>
+              <div class="metric-fraction num">{{ metricFraction(m) }}</div>
+              @if (m.definition) {
+                <p class="metric-def">{{ m.definition }}</p>
+              }
+            </div>
+          }
         </div>
-        <div class="metric">
-          <div class="n ok num">{{ ratePercent(d.documentRate, d.mazuiDanTotal, d.operationTotal) }}</div>
-          <div class="l">文书完成率（麻醉单）</div>
-          <div class="rate-detail">麻醉单 / 手术总数 = {{ rateDetail(d.documentRate, d.mazuiDanTotal, d.operationTotal) }}</div>
+      } @else {
+        <div class="section-title">完成情况</div>
+        <div class="metrics">
+          <div class="metric">
+            <div class="n warn num">{{ ratePercent(d.urgentRate, d.urgentCount, d.operationTotal) }}</div>
+            <div class="l">急诊占比</div>
+            <div class="rate-detail">急诊手术 / 手术总数 = {{ rateDetail(d.urgentRate, d.urgentCount, d.operationTotal) }}</div>
+          </div>
+          <div class="metric">
+            <div class="n ok num">{{ ratePercent(d.documentRate, d.mazuiDanTotal, d.operationTotal) }}</div>
+            <div class="l">文书完成率（麻醉单）</div>
+            <div class="rate-detail">麻醉单 / 手术总数 = {{ rateDetail(d.documentRate, d.mazuiDanTotal, d.operationTotal) }}</div>
+          </div>
         </div>
-      </div>
-      <p class="source-note" style="margin: 0 20px">占比分母为统计周期内手术总数；正式质控口径需院方确认后固化。</p>
+      }
+      <p class="source-note" style="margin: 0 20px">占比分母为统计周期内符合条件的手术数；分母为 0 时不计算完成率。正式质控口径需院方确认后固化。</p>
 
-      <div class="section-title">近 14 天手术量</div>
+      @if (d.deptVolume?.length) {
+        <div class="section-title">科室手术量</div>
+        <div class="chart">
+          @for (row of d.deptVolume; track row.dept) {
+            <div class="bar-row dept-row">
+              <span class="dept-name">{{ row.dept || '（未填写科室）' }}</span>
+              <div class="bar-track"><div class="bar dept-bar" [style.width.%]="(row.count / maxDept()) * 100"></div></div>
+              <span class="cnt num">{{ row.count }}</span>
+            </div>
+          }
+        </div>
+      }
+
+      <div class="section-title">每日手术量</div>
       <div class="chart">
         @for (row of d.dailyVolume; track row.date) {
           <div class="bar-row">
@@ -52,13 +93,16 @@
             <span class="cnt num">{{ row.count }}</span>
           </div>
         } @empty {
-          <p class="muted">暂无近 14 天手术量数据。</p>
+          <p class="muted">暂无该周期手术量数据。</p>
         }
       </div>
 
       <div class="section-title">取消手术原因</div>
       @for (c of d.cancelReasons; track c.reason) {
-        <div class="reason-row"><span>{{ c.reason || '（未填写原因）' }}</span><span class="c num">{{ c.count }}</span></div>
+        <div class="reason-row">
+          <span>{{ c.reason || '（未填写原因）' }}</span>
+          <span class="c num">{{ c.count }} · {{ cancelPercent(c.rate, c.count) }}</span>
+        </div>
       } @empty {
         <div class="state-view"><p>暂无质控取消记录。</p></div>
       }

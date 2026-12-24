@@ -57,22 +57,72 @@ export type RateValue =
       total?: number;
     };
 
+export type StatsDays = 7 | 14 | 30;
+
+export interface StatsMetric {
+  key: string;
+  label: string;
+  numerator?: number;
+  denominator?: number;
+  /** 0-1 或百分比，分母为 0 时可能为 null/缺失。 */
+  rate?: number | null;
+  definition?: string;
+}
+
 export interface StatsData {
   operationTotal: number;
   mazuiDanTotal: number;
   urgentCount: number;
   todaySchedule: number;
-  cancelReasons: { reason: string; count: number }[];
+  cancelReasons: { reason: string; count: number; rate?: number | null }[];
   dailyVolume: { date: string; count: number }[];
   /** 急诊占比：数值（0-1 或百分比）或带分子/分母的对象，兼容后端演进。 */
   urgentRate?: RateValue;
   /** 文书完成率：同上。 */
   documentRate?: RateValue;
+  /** 第三阶段质控指标（带口径定义），旧后端可能缺失。 */
+  metrics?: StatsMetric[];
+  deptVolume?: { dept: string; count: number }[];
   meta?: {
     period?: string;
+    days?: number;
+    from?: string;
+    to?: string;
+    timezone?: string;
     source?: string;
     generatedAt?: string;
   };
+}
+
+export interface SummaryDraftSource {
+  label: string;
+  value?: string;
+}
+
+export interface SummaryDraftGenerated {
+  draft: string;
+  sources?: SummaryDraftSource[];
+  generatedAt?: string;
+  disclaimer?: string;
+}
+
+export interface SummaryDraftSaved {
+  content?: string;
+  savedBy?: string;
+  savedAt?: string;
+  status?: string;
+}
+
+export interface KnowledgeItem {
+  id: string;
+  title: string;
+  snippet?: string;
+  stage?: string;
+  source?: string;
+  version?: string;
+  updatedAt?: string;
+  reviewed?: boolean;
+  score?: number;
 }
 
 export interface NotificationItem {
@@ -206,8 +256,42 @@ export class ApiService {
     );
   }
 
-  stats(): Observable<ApiResponse<StatsData>> {
-    return this.http.get<ApiResponse<StatsData>>('/api/staff/stats');
+  stats(days?: StatsDays): Observable<ApiResponse<StatsData>> {
+    return this.http.get<ApiResponse<StatsData>>('/api/staff/stats', {
+      params: days ? { days } : {},
+    });
+  }
+
+  /** 生成摘要草稿（确定性拼装，需医护审核后使用）。 */
+  generateSummaryDraft(operId: string): Observable<ApiResponse<SummaryDraftGenerated>> {
+    return this.http.post<ApiResponse<SummaryDraftGenerated>>(
+      `/api/staff/patients/${encodeURIComponent(operId)}/summary-draft`,
+      {}
+    );
+  }
+
+  /** 读取已保存的摘要草稿；未保存时 content 为空。 */
+  summaryDraft(operId: string): Observable<ApiResponse<SummaryDraftSaved>> {
+    return this.http.get<ApiResponse<SummaryDraftSaved>>(
+      `/api/staff/patients/${encodeURIComponent(operId)}/summary-draft`
+    );
+  }
+
+  saveSummaryDraft(
+    operId: string,
+    content: string
+  ): Observable<ApiResponse<{ ok: boolean } & SummaryDraftSaved>> {
+    return this.http.post<ApiResponse<{ ok: boolean } & SummaryDraftSaved>>(
+      `/api/staff/patients/${encodeURIComponent(operId)}/summary-draft/save`,
+      { content }
+    );
+  }
+
+  knowledgeSearch(q: string): Observable<ApiResponse<{ list: KnowledgeItem[] }>> {
+    return this.http.get<ApiResponse<{ list: KnowledgeItem[] }>>(
+      '/api/staff/knowledge/search',
+      { params: { q } }
+    );
   }
 
   emergency(): Observable<ApiResponse<{ list: ScheduleRow[]; total: number }>> {

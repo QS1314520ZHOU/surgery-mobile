@@ -14,3 +14,26 @@ form { display: flex; gap: 8px; }
 input { min-width: 0; flex: 1; padding: 12px; border: 1px solid var(--line-strong); border-radius: 12px; font-size: 16px; }
 .send { background: var(--primary); color: white; border: 0; padding: 0 16px; border-radius: 12px; }
 .send:disabled { opacity: .5; }
+
+/* 第三阶段：来源引用 + 查宣教资料 */
+.sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line-strong); white-space: normal; }
+.sources-title { font-size: 12px; color: var(--ink-3); }
+.source-chip { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: baseline; background: var(--primary-soft); border: 1px solid var(--primary-line); color: var(--primary-deep); border-radius: 999px; padding: 4px 10px; font-size: 12px; line-height: 1.4; }
+.source-chip strong { font-weight: 600; }
+.source-chip em { font-style: normal; color: var(--ink-2); }
+.knowledge { margin-top: 26px; background: white; border: 1px solid var(--line); border-radius: 18px; padding: 16px; box-shadow: 0 4px 14px rgba(15,42,68,.04); }
+.knowledge h2 { font-size: 17px; color: var(--navy, var(--primary-deep)); }
+.knowledge-hint { font-size: 13px; color: var(--ink-2); margin: 6px 0 12px; }
+.k-state { margin-top: 14px; font-size: 14px; color: var(--ink-2); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.k-state a { color: var(--primary); }
+.k-state .retry { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--primary-line); background: var(--primary-soft); color: var(--primary-deep); cursor: pointer; }
+.k-list { display: grid; gap: 10px; margin-top: 14px; }
+.k-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.k-head { width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 10px; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.k-title { font-size: 15px; font-weight: 600; color: var(--ink); }
+.k-toggle { flex: none; font-size: 13px; color: var(--primary); }
+.k-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; color: var(--ink-3); margin: 2px 0 8px; }
+.k-meta .tag { background: var(--primary-soft); color: var(--primary-deep); border-radius: 999px; padding: 1px 8px; }
+.k-meta .pending { color: #9a6a00; }
+.k-snippet { font-size: 14px; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.k-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; color: var(--primary); text-decoration: none; }

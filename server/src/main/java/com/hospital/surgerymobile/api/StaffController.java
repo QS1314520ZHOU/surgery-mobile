@@ -2,6 +2,7 @@ package com.hospital.surgerymobile.api;
 
 import com.hospital.surgerymobile.model.ApiResponse;
 import com.hospital.surgerymobile.model.LoginRequest;
+import com.hospital.surgerymobile.service.KnowledgeService;
 import com.hospital.surgerymobile.service.StaffExtrasService;
 import com.hospital.surgerymobile.service.StaffService;
 import com.hospital.surgerymobile.service.StaffWorkbenchService;
@@ -23,12 +24,14 @@ public class StaffController {
     private final StaffService service;
     private final StaffWorkbenchService workbench;
     private final StaffExtrasService extras;
+    private final KnowledgeService knowledge;
 
     public StaffController(StaffService service, StaffWorkbenchService workbench,
-                           StaffExtrasService extras) {
+                           StaffExtrasService extras, KnowledgeService knowledge) {
         this.service = service;
         this.workbench = workbench;
         this.extras = extras;
+        this.knowledge = knowledge;
     }
 
     @PostMapping("/login")
@@ -188,12 +191,73 @@ public class StaffController {
 
     @GetMapping("/stats")
     public ApiResponse<Map<String, Object>> stats(
+            @RequestParam(value = "days", required = false) Integer days,
             @RequestHeader(value = "X-Token", required = false) String token,
             @RequestParam(value = "token", required = false) String queryToken) {
         try {
-            return ApiResponse.ok(service.stats(firstNonBlank(token, queryToken)));
+            return ApiResponse.ok(service.stats(firstNonBlank(token, queryToken), days));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @GetMapping("/knowledge/search")
+    public ApiResponse<Map<String, Object>> knowledgeSearch(
+            @RequestParam(value = "q", required = false) String q,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            service.requireStaff(firstNonBlank(token, queryToken));
+            return ApiResponse.ok(knowledge.search(q));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        }
+    }
+
+    @PostMapping("/patients/{operId}/summary-draft")
+    public ApiResponse<Map<String, Object>> summaryDraft(
+            @PathVariable("operId") String operId,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(extras.summaryDraft(firstNonBlank(token, queryToken), operId));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/patients/{operId}/summary-draft/save")
+    public ApiResponse<Map<String, Object>> saveSummaryDraft(
+            @PathVariable("operId") String operId,
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(extras.saveSummaryDraft(
+                    firstNonBlank(token, queryToken), operId, body));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @GetMapping("/patients/{operId}/summary-draft")
+    public ApiResponse<Map<String, Object>> savedSummaryDraft(
+            @PathVariable("operId") String operId,
+            @RequestHeader(value = "X-Token", required = false) String token,
+            @RequestParam(value = "token", required = false) String queryToken) {
+        try {
+            return ApiResponse.ok(extras.savedSummaryDraft(
+                    firstNonBlank(token, queryToken), operId));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
         }
     }
 
