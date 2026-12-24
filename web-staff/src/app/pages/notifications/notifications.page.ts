@@ -1,8 +1,15 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, NotificationItem } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
+import { TokenService } from '../../core/token.service';
+
+export type TodoStatus = 'pending' | 'processing' | 'processed';
+type StatusFilter = 'all' | TodoStatus;
+type SourceFilter = 'all' | 'emergency' | 'check' | 'visit' | 'handover' | 'other';
+type AssigneeFilter = 'all' | 'mine' | 'unassigned';
+type SortMode = 'newest' | 'oldest';
 
 @Component({
   selector: 'app-notifications',
@@ -12,6 +19,9 @@ import { BottomNavComponent } from '../../core/bottom-nav.component';
 })
 export class NotificationsPage implements OnInit {
   private api = inject(ApiService);
+  private tokens = inject(TokenService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
   list: NotificationItem[] = [];
   pendingCount: number | null = null;
@@ -21,7 +31,48 @@ export class NotificationsPage implements OnInit {
   processingId = '';
   private seq = 0;
 
+  statusFilter: StatusFilter = 'all';
+  sourceFilter: SourceFilter = 'all';
+  assigneeFilter: AssigneeFilter = 'all';
+  sortMode: SortMode = 'newest';
+  pinHigh = true;
+
+  readonly statusOptions: { value: StatusFilter; label: string }[] = [
+    { value: 'all', label: '全部' },
+    { value: 'pending', label: '待处理' },
+    { value: 'processing', label: '处理中' },
+    { value: 'processed', label: '已处理' },
+  ];
+  readonly sourceOptions: { value: SourceFilter; label: string }[] = [
+    { value: 'all', label: '全部来源' },
+    { value: 'emergency', label: '急诊' },
+    { value: 'check', label: '核查' },
+    { value: 'visit', label: '术后访视' },
+    { value: 'handover', label: '交接班' },
+    { value: 'other', label: '其他' },
+  ];
+  readonly assigneeOptions: { value: AssigneeFilter; label: string }[] = [
+    { value: 'all', label: '全部责任人' },
+    { value: 'mine', label: '与我相关' },
+    { value: 'unassigned', label: '未分配' },
+  ];
+
   ngOnInit(): void {
+    const qp = this.route.snapshot.queryParamMap;
+    const status = qp.get('status');
+    if (this.statusOptions.some((o) => o.value === status)) {
+      this.statusFilter = status as StatusFilter;
+    }
+    const source = qp.get('source');
+    if (this.sourceOptions.some((o) => o.value === source)) {
+      this.sourceFilter = source as SourceFilter;
+    }
+    const assignee = qp.get('assignee');
+    if (this.assigneeOptions.some((o) => o.value === assignee)) {
+      this.assigneeFilter = assignee as AssigneeFilter;
+    }
+    if (qp.get('sort') === 'oldest') this.sortMode = 'oldest';
+    if (qp.get('pin') === '0') this.pinHigh = false;
     this.load();
   }
 
@@ -50,16 +101,122 @@ export class NotificationsPage implements OnInit {
     });
   }
 
-  isPending(n: NotificationItem): boolean {
+  /** 顶部统计：待处理含处理中；高优先级只统计未办结，避免已处理的高优先级长期占数。 */
+  get stats(): { pending: number; high: number; processed: number } {
+    let pending = 0;
+    let high = 0;
+    let processed = 0;
+    for (const n of this.list) {
+      if (this.statusOf(n) === 'processed') {
+        processed += 1;
+      } else {
+        pending += 1;
+        if (this.isHigh(n)) high += 1;
+      }
+    }
+    return { pending, high, processed };
+  }
+
+  get visible(): NotificationItem[] {
+    const filtered = this.list.filter(
+      (n) =>
+        (this.statusFilter === 'all' || this.statusOf(n) === this.statusFilter) &&
+        (this.sourceFilter === 'all' || this.sourceCategory(n) === this.sourceFilter) &&
+        (this.assigneeFilter === 'all' ||
+          (this.assigneeFilter === 'mine' ? this.isMine(n) : !this.assigneeOf(n)))
+    );
+    const dir = this.sortMode === 'newest' ? -1 : 1;
+    return filtered.sort((a, b) => {
+      if (this.pinHigh) {
+        const pin = Number(this.isHigh(b)) - Number(this.isHigh(a));
+        if (pin !== 0) return pin;
+      }
+      return dir * (this.timeOf(a) - this.timeOf(b));
+    });
+  }
+
+  get hasActiveFilters(): boolean {
+    return (
+      this.statusFilter !== 'all' ||
+      this.sourceFilter !== 'all' ||
+      this.assigneeFilter !== 'all'
+    );
+  }
+
+  private syncQuery(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      replaceUrl: true,
+      queryParams: {
+        status: this.statusFilter !== 'all' ? this.statusFilter : null,
+        source: this.sourceFilter !== 'all' ? this.sourceFilter : null,
+        assignee: this.assigneeFilter !== 'all' ? this.assigneeFilter : null,
+        sort: this.sortMode !== 'newest' ? this.sortMode : null,
+        pin: this.pinHigh ? null : '0',
+      },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  setStatusFilter(v: StatusFilter): void {
+    this.statusFilter = v;
+    this.syncQuery();
+  }
+
+  setSourceFilter(v: SourceFilter): void {
+    this.sourceFilter = v;
+    this.syncQuery();
+  }
+
+  setAssigneeFilter(v: AssigneeFilter): void {
+    this.assigneeFilter = v;
+    this.syncQuery();
+  }
+
+  setSortMode(v: SortMode): void {
+    this.sortMode = v;
+    this.syncQuery();
+  }
+
+  togglePinHigh(): void {
+    this.pinHigh = !this.pinHigh;
+    this.syncQuery();
+  }
+
+  clearFilters(): void {
+    this.statusFilter = 'all';
+    this.sourceFilter = 'all';
+    this.assigneeFilter = 'all';
+    this.syncQuery();
+  }
+
+  statusOf(n: NotificationItem): TodoStatus {
     const s = (n.status || 'pending').toLowerCase();
-    return !['processed', 'done', 'completed', '已处理', '已完成'].includes(s);
+    if (['processed', 'done', 'completed', '已处理', '已完成'].includes(s)) {
+      return 'processed';
+    }
+    if (s === 'processing' || s === '处理中') return 'processing';
+    return 'pending';
+  }
+
+  isPending(n: NotificationItem): boolean {
+    return this.statusOf(n) !== 'processed';
   }
 
   statusLabel(n: NotificationItem): string {
-    if (!this.isPending(n)) return '已处理';
-    const s = (n.status || '').toLowerCase();
-    if (s === 'processing' || s === '处理中') return '处理中';
-    return '待处理';
+    switch (this.statusOf(n)) {
+      case 'processed':
+        return '已处理';
+      case 'processing':
+        return '处理中';
+      default:
+        return '待处理';
+    }
+  }
+
+  isHigh(n: NotificationItem): boolean {
+    const level = (n.level || '').toLowerCase();
+    return level === 'high' || level === 'urgent' || /高优先级|紧急/.test(n.levelLabel || '');
   }
 
   levelLabel(n: NotificationItem): string {
@@ -78,12 +235,46 @@ export class NotificationsPage implements OnInit {
     }
   }
 
+  /** 来源归类：优先看后端 source，缺失时用标题兜底。 */
+  sourceCategory(n: NotificationItem): Exclude<SourceFilter, 'all'> {
+    const fromSource = this.categorize(n.source || '');
+    if (fromSource) return fromSource;
+    return this.categorize(n.title || '') || 'other';
+  }
+
+  private categorize(text: string): Exclude<SourceFilter, 'all'> | null {
+    if (/交接/.test(text)) return 'handover';
+    if (/访视|随访|问卷/.test(text)) return 'visit';
+    if (/核查/.test(text)) return 'check';
+    if (/急诊/.test(text)) return 'emergency';
+    return null;
+  }
+
+  assigneeOf(n: NotificationItem): string {
+    return (n.assignee || '').trim();
+  }
+
+  /** 与我相关：责任人或处理人是当前登录医护（姓名或工号匹配）。 */
+  isMine(n: NotificationItem): boolean {
+    const user = this.tokens.user;
+    if (!user) return false;
+    const me = [user.trueName, user.loginName]
+      .map((v) => (v || '').trim())
+      .filter(Boolean);
+    return [n.assignee, n.processedBy].some((v) => me.includes((v || '').trim()));
+  }
+
+  private timeOf(n: NotificationItem): number {
+    const t = Date.parse(n.time || '');
+    return Number.isNaN(t) ? 0 : t;
+  }
+
   isVisit(n: NotificationItem): boolean {
-    return /访视|随访|问卷/.test(`${n.source || ''} ${n.title || ''}`);
+    return this.sourceCategory(n) === 'visit';
   }
 
   isHandover(n: NotificationItem): boolean {
-    return /交接/.test(`${n.source || ''} ${n.title || ''}`);
+    return this.sourceCategory(n) === 'handover';
   }
 
   process(n: NotificationItem): void {
@@ -95,6 +286,9 @@ export class NotificationsPage implements OnInit {
         this.processingId = '';
         if (res.code === 0) {
           n.status = res.data?.status || 'processed';
+          // 处理追踪：后端未回填时用当前医护与当前时间兜底展示。
+          if (!n.processedBy) n.processedBy = this.tokens.user?.trueName || '';
+          if (!n.processedAt) n.processedAt = new Date().toISOString();
           if (this.pendingCount !== null && this.pendingCount > 0) {
             this.pendingCount -= 1;
           }

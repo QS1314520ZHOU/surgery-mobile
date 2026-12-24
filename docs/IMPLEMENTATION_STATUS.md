@@ -102,4 +102,12 @@
 - 患者端、医护端均已 `npx ng build` 通过。
 - 后端已用 JDK 17 `javac --release 15` 对真实 Spring/Mongo/Jackson 依赖编译通过；Maven 中央仓库在本环境经代理 SSL 失败，未能跑完整 `mvn package`。
 - 第二、第三、第四阶段后端同样已用上述 javac 方式编译通过；知识检索逻辑另以独立小程序验证命中排序与医疗问题拦截。
+
+## 自动化测试（后端单元测试）
+
+- 位置：`server/src/test/java/com/hospital/surgerymobile/service/`，JUnit 5 + Mockito（由 `spring-boot-starter-test` 提供），纯单元测试：mock `MongoTemplate` 与协作 Service，不启动 Spring 上下文、不连真实 Mongo。
+- 覆盖（46 个用例）：`KnowledgeServiceTest`（检索排序/无结果/空查询/来源版本/医疗问题判定/引用/宣教条目）、`StaffHandoverServiceTest`（交接班参数校验、确认 404/403/幂等/成功）、`PatientExtrasServiceFamilyTest`（家属授权 active/expired/revoked 状态、脱敏字段白名单、scope 边界、创建校验与归属）、`StaffServiceStatsTest`（质控分母为 0 时 rate=null、每日量补零、旧比率口径、days 校验）、`PatientFlowServiceMessagesTest`（消息确定性 ID、阶段变更换 ID、未排班无排班通知、取消/急诊/术后消息、已读合并与未读计数）。
+- 正常环境运行：`cd server && mvn test`。
+- 本环境 Maven 中央仓库经代理 SSL 失败，改用等价方式实际运行并通过（46/46）：curl 下载 junit-platform-console-standalone 1.9.3、mockito-core 4.5.1、byte-buddy、objenesis 到本地 jars 目录（已有 spring/mongo/jackson），`javac -encoding UTF-8 --release 15 -cp 'jars/*'` 编译 main+test 后，用 junit-platform-console-standalone 以显式 jar 列表为 classpath 扫描运行（控制台不展开 classpath 通配符，需逐个列出 jar）。
+- 未覆盖：需真实 Mongo 的集成路径（绑定/随访落库、待办处理、访视/摘要保存、质控周期聚合的真实字段口径、交接班并发确认），后续在测试库或 Testcontainers 环境补集成测试，并与主流程联调一并验收。
 - 仍需在测试 Mongo 环境执行 `mvn -DskipTests package` 及主流程联调（绑定→消息已读→准备确认→随访去重→医护待办处理→核查→质控；家属授权创建→家属查看→撤销/过期→随访任务→医护访视分配/记录→质控周期指标→知识检索→摘要草稿生成/保存→交接班创建/确认/待办提醒）后方可验收。

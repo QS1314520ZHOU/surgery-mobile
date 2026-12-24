@@ -3,7 +3,11 @@ import { TokenService } from './token.service';
 import { UnreadService } from './unread.service';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, tap, throwError } from 'rxjs';
+import { TimeoutError, catchError, defer, retry, tap, throwError, timeout, timer } from 'rxjs';
+
+/** 弱网保护：GET 15 秒超时，网络错误/5xx/超时自动重试一次；POST 不重试，防重复提交。 */
+const GET_TIMEOUT_MS = 15000;
+const GET_RETRY_DELAY_MS = 800;
 
 export const tokenInterceptor: HttpInterceptorFn = (req, next) => {
   const tokens = inject(TokenService);
@@ -23,7 +27,25 @@ export const tokenInterceptor: HttpInterceptorFn = (req, next) => {
     if (!router.url.startsWith('/bind')) void router.navigateByUrl('/bind');
   };
 
-  return next(req).pipe(
+  // defer 保证重试时重新发起请求，而不是复用已失败的流。
+  let request$ = defer(() => next(req));
+  if (req.method === 'GET') {
+    request$ = request$.pipe(
+      timeout(GET_TIMEOUT_MS),
+      retry({
+        count: 1,
+        // 仅网络错误（status 0）/5xx/超时重试；4xx（含 401）直接抛错，
+        // 避免无意义请求与鉴权副作用。
+        delay: (err: unknown) => {
+          const retryable = err instanceof TimeoutError
+            || (err instanceof HttpErrorResponse && (err.status === 0 || err.status >= 500));
+          return retryable ? timer(GET_RETRY_DELAY_MS) : throwError(() => err);
+        }
+      })
+    );
+  }
+
+  return request$.pipe(
     tap(event => {
       if (event instanceof HttpResponse) {
         const body = event.body as { code?: number } | null;

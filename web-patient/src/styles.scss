@@ -1206,3 +1206,58 @@ html.large-text .bottom-nav a { font-size: 12.5px; }
 .task-tag { flex:0 0 auto; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:800; }
 .task-tag.pending { background:var(--amber-soft); color:var(--amber); }
 .task-tag.submitted { background:var(--mint-soft); color:#08745d; }
+
+/* ===== P0-3 弱网/真机体验：小屏（320px）与大字号防溢出 ===== */
+/* 网格列一律 minmax(0,1fr)，长文案换行而不是撑破卡片 */
+.stat-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.stat-grid a { min-width:0; overflow-wrap:anywhere; }
+.stat-grid span { display:block; line-height:1.4; overflow-wrap:anywhere; }
+.option-list, .confirm-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.option-list button { min-width:0; overflow-wrap:anywhere; }
+.kv > div { grid-template-columns:minmax(64px,84px) minmax(0,1fr); }
+.family-nodes .node { grid-template-columns:16px minmax(0,1fr) auto; }
+.family-nodes .lb, .family-nodes .tm { overflow-wrap:anywhere; }
+.bottom-nav a { min-width:0; overflow-wrap:anywhere; line-height:1.3; }
+.service-grid a { min-width:0; overflow-wrap:anywhere; line-height:1.35; text-align:center; }
+.service-icon { flex:0 0 auto; }
+.surgery-hero h2, .family-hero h1, .family-surgery { overflow-wrap:anywhere; }
+.hero-time, .next-step, .important-main strong { overflow-wrap:anywhere; }
+.msg-row .title, .msg-row .body { overflow-wrap:anywhere; }
+.msg-row .top { flex-wrap:wrap; gap:6px; }
+.share-top strong { min-width:0; overflow-wrap:anywhere; }
+.task-main { overflow-wrap:anywhere; }
+
+/* 大字号：关键卡片不截断——标题放开宽度、选项改单列、统计数字略收 */
+html.large-text .surgery-hero h2 { max-width:100%; font-size:24px; }
+html.large-text .family-hero h1 { font-size:30px; }
+html.large-text .service-grid a { font-size:13.5px; }
+html.large-text .stat-grid strong { font-size:22px; }
+html.large-text .stat-grid span { font-size:13.5px; }
+html.large-text .option-list { grid-template-columns:minmax(0,1fr); }
+html.large-text .important-main small { white-space:normal; }
+html.large-text .bottom-nav a { line-height:1.3; }
+
+/* 320px 小屏：收紧边距与字号，导航/网格/统计卡不溢出 */
+@media (max-width:340px) {
+  .home-content { padding-left:12px; padding-right:12px; }
+  .home-header { padding-left:14px; padding-right:14px; }
+  h1 { font-size:28px; }
+  .surgery-hero, .family-hero { padding:20px 16px 16px; border-radius:24px; }
+  .surgery-hero h2 { font-size:22px; max-width:100%; }
+  .family-hero h1 { font-size:28px; }
+  .service-grid { gap:8px; }
+  .service-grid a { padding:13px 2px 11px; font-size:11.5px; border-radius:17px; }
+  .service-icon { padding:9px; border-radius:14px; }
+  .service-icon ui-icon { width:20px; height:20px; }
+  .stat-grid { gap:8px; margin-left:12px; margin-right:12px; }
+  .stat-grid a { padding:13px 3px 11px; border-radius:16px; }
+  .stat-grid strong { font-size:21px; }
+  .bottom-nav { left:8px; right:8px; padding:5px; border-radius:21px; }
+  .bottom-nav a { font-size:10.5px; padding-left:1px; padding-right:1px; }
+  .state-view, .share-card, .task-banner, .privacy-note { margin-left:12px; margin-right:12px; }
+  .surgery-row { margin-left:12px; margin-right:12px; padding:15px 14px; }
+  .msg-button { width:calc(100% - 24px); }
+  .important-time { display:none; }
+  .prep-card, .other-row, .state { padding:15px; }
+  .confirm-actions { gap:8px; }
+}

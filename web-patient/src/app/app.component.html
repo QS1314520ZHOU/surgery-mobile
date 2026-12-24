@@ -1,1 +1,10 @@
+@if (!online()) {
+  <div class="network-banner offline" role="status" aria-live="polite">
+    当前无网络，显示的可能是旧数据
+  </div>
+} @else if (recovered()) {
+  <div class="network-banner recovered" role="status" aria-live="polite">
+    网络已恢复，可点击页面刷新按钮获取最新信息
+  </div>
+}
 <router-outlet />

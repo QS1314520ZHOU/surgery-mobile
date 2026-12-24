@@ -1557,3 +1557,99 @@ button.handover-new { cursor: pointer; }
   .handover-grid { grid-template-columns: 1fr; }
   .handover-grid .handover-field { margin-top: 0; }
 }
+
+/* ============================================================
+   医护端 P1：待办工作台 / 排班手术间视图（沿用 UI v4 token）
+   红色只给高优先级与计划间隔冲突提示
+   ============================================================ */
+
+/* 待办统计 */
+.todo-stats {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  margin: 0 16px 14px;
+}
+.todo-stat {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  min-height: 76px; padding: 14px 16px; border: 0; border-radius: 20px;
+  background: linear-gradient(145deg, var(--navy), #16406b);
+  color: #fff; box-shadow: var(--shadow); text-align: left;
+  font: inherit; cursor: pointer;
+}
+.todo-stat strong { font-size: 28px; line-height: 1.1; font-weight: 850; }
+.todo-stat span { font-size: 12px; color: rgba(255,255,255,.78); font-weight: 700; }
+.todo-stat.is-high { background: #fff; border: 1px solid #f5c6c0; color: var(--alert); }
+.todo-stat.is-high span { color: var(--alert); }
+.todo-stat.is-done { background: #fff; border: 1px solid rgba(207,218,228,.72); color: var(--navy); }
+.todo-stat.is-done span { color: var(--ink-3); }
+.todo-stat[aria-pressed="true"] { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* 待办筛选组 */
+.todo-filter-group {
+  display: flex; align-items: flex-start; gap: 10px; margin: 0 16px;
+}
+.todo-filter-label {
+  flex: 0 0 42px; padding-top: 13px;
+  font-size: 12px; font-weight: 800; color: var(--ink-3);
+}
+.todo-filters { flex: 1; min-width: 0; margin: 0 0 10px; }
+.todo-count {
+  margin: 2px 16px 12px; color: var(--ink-3); font-size: 12px; font-weight: 700;
+}
+.tag-chip.is-processing { background: var(--primary-soft); border-color: var(--primary-line); color: var(--primary); }
+.tag-chip.level.is-high { background: var(--alert-soft); border-color: #f5c6c0; color: var(--alert); }
+
+/* 排班视图切换 */
+.view-switch {
+  display: flex; gap: 8px; margin: 12px 0; padding: 4px;
+  background: #fff; border: 1px solid rgba(207,218,228,.72);
+  border-radius: 999px; box-shadow: var(--shadow);
+}
+.view-switch button {
+  flex: 1; min-height: 44px; border: 0; border-radius: 999px; background: none;
+  color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 750; cursor: pointer;
+}
+.view-switch button.active { background: var(--navy); color: #fff; }
+
+/* 按手术间分组时间轴 */
+.conflict-note {
+  margin: 0 0 14px; padding: 11px 14px; border-radius: 14px;
+  background: var(--amber-soft); border: 1px solid #f3ddae;
+  color: #7a4d08; font-size: 12px; line-height: 1.65;
+}
+.room-group { margin-bottom: 18px; }
+.room-group-head {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  margin-bottom: 10px; padding: 12px 16px; border-radius: 16px;
+  background: linear-gradient(145deg, var(--navy), #16406b); color: #fff;
+  box-shadow: var(--shadow);
+}
+.room-group-head strong { font-size: 16px; font-weight: 850; }
+.room-group-head span { font-size: 12px; color: rgba(255,255,255,.8); font-weight: 700; }
+.room-timeline {
+  position: relative; padding-left: 18px;
+}
+.room-timeline::before {
+  content: ''; position: absolute; left: 5px; top: 10px; bottom: 14px;
+  width: 2px; border-radius: 2px; background: var(--line-strong);
+}
+.room-timeline .case-card { position: relative; }
+.room-timeline .case-card::before {
+  content: ''; position: absolute; left: -18px; top: 24px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--mint); border: 2px solid #fff;
+  box-shadow: 0 0 0 2px var(--mint-soft);
+}
+.room-timeline .case-card.has-conflict {
+  box-shadow: inset 4px 0 0 var(--alert), var(--shadow);
+}
+.room-timeline .case-card.has-conflict::before { background: var(--alert); box-shadow: 0 0 0 2px var(--alert-soft); }
+.conflict-tag {
+  display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 999px;
+  background: var(--alert-soft); border: 1px solid #f5c6c0;
+  color: var(--alert); font-size: 11px; font-weight: 800; white-space: nowrap;
+}
+.room-group-head .conflict-tag { margin-left: auto; }
+.case-card .conflict-line {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin-top: 11px; color: var(--alert); font-size: 12px; font-weight: 700;
+}

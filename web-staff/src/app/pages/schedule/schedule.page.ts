@@ -1,7 +1,7 @@
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { AfterViewInit, Component, OnDestroy, OnInit, inject } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, ScheduleRow, TodaySummary } from '../../core/api.service';
@@ -9,7 +9,7 @@ import { TokenService } from '../../core/token.service';
 
 @Component({
   selector: 'app-schedule',
-  imports: [DatePipe, FormsModule, RouterLink, IconComponent, BottomNavComponent],
+  imports: [DatePipe, NgTemplateOutlet, FormsModule, RouterLink, IconComponent, BottomNavComponent],
   templateUrl: './schedule.page.html',
   styleUrl: './schedule.page.scss',
 })
@@ -21,6 +21,7 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
 
   filter = '全部';
   room = '';
+  view: 'list' | 'room' = 'list';
   query = '';
   readonly filters = ['全部', '进行中', '待接', '已完成', '急诊'];
 
@@ -78,12 +79,96 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  /**
+   * 按手术间分组（时间轴视图）：组内按计划时间排序，
+   * 无计划时间的排在组末。分组头统计台次与进行中数。
+   */
+  get grouped(): { room: string; rows: ScheduleRow[]; inProgress: number; conflicts: number }[] {
+    const map = new Map<string, ScheduleRow[]>();
+    for (const s of this.visible) {
+      const r = (s.operRoom ?? '').toString().trim() || '未分配';
+      const rows = map.get(r) || [];
+      rows.push(s);
+      map.set(r, rows);
+    }
+    return [...map.entries()]
+      .sort(([a], [b]) => a.localeCompare(b, 'zh-CN', { numeric: true }))
+      .map(([room, rows]) => {
+        const sorted = [...rows].sort((a, b) => this.planTimeOf(a) - this.planTimeOf(b));
+        return {
+          room,
+          rows: sorted,
+          inProgress: sorted.filter((s) => (s.phaseLabel || s.scheduleFlag) === '进行中').length,
+          conflicts: sorted.filter((s) => this.conflictNote(s)).length,
+        };
+      });
+  }
+
+  /**
+   * 计划冲突提示：同手术间与上一台未完成手术的计划时间差 < 30 分钟。
+   * 按全天排班（不受当前筛选影响）推算，仅提示人工核对，不下临床结论。
+   * 返回 operId -> 提示文案。
+   */
+  private conflictCache: { list: ScheduleRow[]; notes: Map<string, string> } | null = null;
+
+  private get conflictNotes(): Map<string, string> {
+    if (this.conflictCache?.list === this.list) return this.conflictCache.notes;
+    const notes = new Map<string, string>();
+    const byRoom = new Map<string, ScheduleRow[]>();
+    for (const s of this.list) {
+      if (this.isCancelled(s) || !s.planTime) continue;
+      const r = (s.operRoom ?? '').toString().trim();
+      if (!r) continue;
+      const rows = byRoom.get(r) || [];
+      rows.push(s);
+      byRoom.set(r, rows);
+    }
+    for (const rows of byRoom.values()) {
+      const sorted = [...rows].sort((a, b) => this.planTimeOf(a) - this.planTimeOf(b));
+      let lastUnfinished: ScheduleRow | null = null;
+      for (const s of sorted) {
+        if (lastUnfinished) {
+          const gapMin = Math.round((this.planTimeOf(s) - this.planTimeOf(lastUnfinished)) / 60000);
+          if (gapMin < 30) {
+            notes.set(
+              s.operId,
+              gapMin <= 0
+                ? '与上一台计划时间重叠'
+                : `与上一台计划间隔约 ${gapMin} 分钟`
+            );
+          }
+        }
+        if (!this.isDone(s)) lastUnfinished = s;
+      }
+    }
+    this.conflictCache = { list: this.list, notes };
+    return notes;
+  }
+
+  conflictNote(s: ScheduleRow): string {
+    return this.conflictNotes.get(s.operId) || '';
+  }
+
+  private planTimeOf(s: ScheduleRow): number {
+    const t = Date.parse(s.planTime || '');
+    return Number.isNaN(t) ? Number.MAX_SAFE_INTEGER : t;
+  }
+
+  private isDone(s: ScheduleRow): boolean {
+    return (s.phaseLabel || s.scheduleFlag || '') === '已完成';
+  }
+
+  private isCancelled(s: ScheduleRow): boolean {
+    return /取消/.test(`${s.phaseLabel || ''} ${s.scheduleFlag || ''}`);
+  }
+
   ngOnInit(): void {
     const qp = this.route.snapshot.queryParamMap;
     this.date = qp.get('date') || this.todayStr;
     const f = qp.get('filter');
     if (f && this.filters.includes(f)) this.filter = f;
     this.room = qp.get('room') || '';
+    if (qp.get('view') === 'room') this.view = 'room';
     this.query = qp.get('q') || '';
     this.load();
   }
@@ -114,6 +199,7 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
         date: this.date !== this.todayStr ? this.date : null,
         filter: this.filter !== '全部' ? this.filter : null,
         room: this.room || null,
+        view: this.view !== 'list' ? this.view : null,
         q: this.query.trim() || null,
       },
       queryParamsHandling: 'merge',
@@ -124,6 +210,11 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
     this.filter = f;
     this.syncQuery();
     if (scroll) this.scrollToSchedule();
+  }
+
+  setView(v: 'list' | 'room'): void {
+    this.view = v;
+    this.syncQuery();
   }
 
   setRoom(r: string): void {

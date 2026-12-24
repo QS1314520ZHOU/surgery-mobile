@@ -1,7 +1,7 @@
 <div class="page">
   <div class="page-header">
     <h1>消息与待办</h1>
-    <div class="sub">待办与提醒@if (pendingCount !== null) { · 待处理 {{ pendingCount }} 条 }</div>
+    <div class="sub">待办工作台@if (pendingCount !== null) { · 待处理 {{ pendingCount }} 条 }</div>
   </div>
   <div class="content">
     @if (processError) {
@@ -15,22 +15,82 @@
         <button type="button" class="retry-btn" (click)="load()">重试</button>
       </div>
     } @else {
-      @for (n of list; track n.id) {
-        <article class="note" [class.high]="n.level === 'high' || n.level === 'urgent'" [class.mid]="n.level === 'mid' || n.level === 'medium'" [class.is-done]="!isPending(n)">
+      <section class="todo-stats" aria-label="待办统计">
+        <button type="button" class="todo-stat" (click)="setStatusFilter('pending')"
+          [attr.aria-pressed]="statusFilter === 'pending'" aria-label="只看待处理">
+          <strong class="num">{{ stats.pending }}</strong><span>待处理</span>
+        </button>
+        <button type="button" class="todo-stat is-high" (click)="togglePinHigh()"
+          [attr.aria-pressed]="pinHigh" aria-label="高优先级置顶开关">
+          <strong class="num">{{ stats.high }}</strong><span>高优先级{{ pinHigh ? ' · 已置顶' : '' }}</span>
+        </button>
+        <button type="button" class="todo-stat is-done" (click)="setStatusFilter('processed')"
+          [attr.aria-pressed]="statusFilter === 'processed'" aria-label="只看已处理">
+          <strong class="num">{{ stats.processed }}</strong><span>已处理</span>
+        </button>
+      </section>
+
+      <div class="todo-filter-group">
+        <span class="todo-filter-label" id="todo-status-label">状态</span>
+        <div class="filters todo-filters" role="group" aria-labelledby="todo-status-label">
+          @for (o of statusOptions; track o.value) {
+            <button type="button" [class.active]="statusFilter === o.value"
+              [attr.aria-pressed]="statusFilter === o.value" (click)="setStatusFilter(o.value)">{{ o.label }}</button>
+          }
+        </div>
+      </div>
+      <div class="todo-filter-group">
+        <span class="todo-filter-label" id="todo-source-label">来源</span>
+        <div class="filters todo-filters" role="group" aria-labelledby="todo-source-label">
+          @for (o of sourceOptions; track o.value) {
+            <button type="button" [class.active]="sourceFilter === o.value"
+              [attr.aria-pressed]="sourceFilter === o.value" (click)="setSourceFilter(o.value)">{{ o.label }}</button>
+          }
+        </div>
+      </div>
+      <div class="todo-filter-group">
+        <span class="todo-filter-label" id="todo-assignee-label">责任人</span>
+        <div class="filters todo-filters" role="group" aria-labelledby="todo-assignee-label">
+          @for (o of assigneeOptions; track o.value) {
+            <button type="button" [class.active]="assigneeFilter === o.value"
+              [attr.aria-pressed]="assigneeFilter === o.value" (click)="setAssigneeFilter(o.value)">{{ o.label }}</button>
+          }
+        </div>
+      </div>
+      <div class="todo-filter-group">
+        <span class="todo-filter-label" id="todo-sort-label">排序</span>
+        <div class="filters todo-filters" role="group" aria-labelledby="todo-sort-label">
+          <button type="button" [class.active]="sortMode === 'newest'"
+            [attr.aria-pressed]="sortMode === 'newest'" (click)="setSortMode('newest')">最新优先</button>
+          <button type="button" [class.active]="sortMode === 'oldest'"
+            [attr.aria-pressed]="sortMode === 'oldest'" (click)="setSortMode('oldest')">最早优先</button>
+          <button type="button" [class.active]="pinHigh"
+            [attr.aria-pressed]="pinHigh" (click)="togglePinHigh()">高优先级置顶</button>
+        </div>
+      </div>
+
+      <p class="todo-count" role="status">共 {{ visible.length }} 条@if (hasActiveFilters) {（已筛选，全部 {{ list.length }} 条）}</p>
+
+      @for (n of visible; track n.id) {
+        <article class="note" [class.high]="isHigh(n)" [class.mid]="n.level === 'mid' || n.level === 'medium'" [class.is-done]="!isPending(n)">
           <div class="note-top">
             <span class="lb">{{ n.title }}</span>
             <span class="tm num">{{ n.time ? (n.time | date: 'MM-dd HH:mm') : '' }}</span>
           </div>
           <div class="note-tags">
-            <span class="tag-chip" [class.is-pending]="isPending(n)" [class.is-done]="!isPending(n)">{{ statusLabel(n) }}</span>
-            <span class="tag-chip level">{{ levelLabel(n) }}</span>
+            <span class="tag-chip" [class.is-pending]="statusOf(n) === 'pending'"
+              [class.is-processing]="statusOf(n) === 'processing'"
+              [class.is-done]="statusOf(n) === 'processed'">{{ statusLabel(n) }}</span>
+            <span class="tag-chip level" [class.is-high]="isHigh(n)">{{ levelLabel(n) }}</span>
             @if (n.source) { <span class="tag-chip">来源：{{ n.source }}</span> }
           </div>
           <div class="body">{{ n.body }}</div>
           <div class="note-meta">
-            @if (n.assignee) { <span>责任人：{{ n.assignee }}</span> }
-            @if (!isPending(n) && n.processedBy) { <span>处理人：{{ n.processedBy }}</span> }
-            @if (!isPending(n) && n.processedAt) { <span class="num">处理时间：{{ n.processedAt | date: 'MM-dd HH:mm' }}</span> }
+            <span>责任人：{{ assigneeOf(n) || '未分配' }}</span>
+            @if (!isPending(n)) {
+              <span>处理人：{{ n.processedBy || '未记录' }}</span>
+              @if (n.processedAt) { <span class="num">处理时间：{{ n.processedAt | date: 'MM-dd HH:mm' }}</span> }
+            }
           </div>
           <div class="note-actions">
             @if (isHandover(n)) {
@@ -50,7 +110,14 @@
           </div>
         </article>
       } @empty {
-        <div class="state-view"><p>暂无消息与待办。</p></div>
+        <div class="state-view">
+          @if (list.length) {
+            <p>没有符合当前筛选条件的待办。</p>
+            <button type="button" class="retry-btn" (click)="clearFilters()">清除筛选</button>
+          } @else {
+            <p>暂无消息与待办。</p>
+          }
+        </div>
       }
     }
   </div>

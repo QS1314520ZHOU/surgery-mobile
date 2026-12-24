@@ -1,0 +1,33 @@
+/* 全局离线/恢复横幅：悬浮提示，不阻断操作（pointer-events:none），
+   适配刘海安全区与 320px 小屏，文字可换行不截断。 */
+.network-banner {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  width: max-content;
+  max-width: calc(100vw - 28px);
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  box-shadow: 0 12px 30px rgba(15, 42, 68, .22);
+  backdrop-filter: blur(14px) saturate(1.25);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+}
+.network-banner.offline {
+  background: rgba(255, 244, 221, .96);
+  border: 1px solid #f3ddae;
+  color: #7a4d08;
+}
+.network-banner.recovered {
+  background: rgba(226, 247, 241, .96);
+  border: 1px solid #bfe9dc;
+  color: #08745d;
+}
+:host-context(html.large-text) .network-banner { font-size: 15px; }
