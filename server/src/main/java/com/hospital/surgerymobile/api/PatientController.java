@@ -50,9 +50,18 @@ public class PatientController {
         this.wechat = wechat;
     }
 
+    /**
+     * 发送绑定短信验证码 {visitID,name,idCardLast4,phone}：
+     * 真实通道（sms.provider）先核对住院记录再发送，成功返回脱敏号/有效期；
+     * 未配置 501、平台失败 502、超限流 429。限流键只用远端地址哈希，
+     * 不采信可伪造的 X-Forwarded-For。
+     */
     @PostMapping("/sms/send")
-    public ApiResponse<Map<String, Object>> sendSms(@RequestBody(required = false) BindRequest req) {
-        return ApiResponse.ok(service.sendSms(req));
+    public ApiResponse<Map<String, Object>> sendSms(
+            @RequestBody(required = false) BindRequest req,
+            javax.servlet.http.HttpServletRequest request) {
+        String clientKey = request == null ? null : request.getRemoteAddr();
+        return ApiResponse.ok(service.sendSms(req, clientKey));
     }
 
     @PostMapping("/bind")

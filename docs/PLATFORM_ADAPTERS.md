@@ -1,8 +1,10 @@
-# 企业微信 / 钉钉后端适配（医护端）
+# 平台后端适配（企业微信 / 钉钉 / 短信）
 
 医护端除微信小程序外，后端已支持嵌入企业微信 / 钉钉工作台：免登换医护会话、
-交接班消息推到应用消息 / 工作通知。患者端仍走微信小程序（见
-`docs/MINIPROGRAM.md`）。**未连真实企业微信/钉钉联调**，且医护 H5 前端
+交接班消息推到应用消息 / 工作通知。患者绑定短信验证码为可插拔适配层
+（阿里云 / 腾讯云 / 院内 HTTP，见 §6），不同医院按自有通道选一家配置。
+患者端仍走微信小程序（见 `docs/MINIPROGRAM.md`）。
+**未连真实企业微信/钉钉/短信平台联调**，且医护 H5 前端
 **尚未接免登跳转**（无企微/钉钉 code 获取与 `/api/platform/wecom|dingtalk/login`
 调用代码），参数就绪后仍需前端接线再联调；后端接口填环境变量即可测。
 
@@ -14,6 +16,7 @@
 | `POST /api/platform/wecom/login {code}` | 企业微信网页授权 code 换 userid：已绑定返回医护会话 token；未绑定返回 `{needBind:true, bindTicket, expiresInSeconds:600}`；未启用/缺参数 501，不伪造身份 |
 | `POST /api/platform/dingtalk/login {code}` | 钉钉免登 code 换 userid，语义同上 |
 | 医护 `POST /api/staff/login` 带 `bindTicket` | 口令登录成功后写 `platform_bindings`（先试企业微信/钉钉票据，不属于两平台再试微信票据），响应带 `platformBound/platform` 或 `wechatBound` |
+| `POST /api/patient/sms/send {visitID,name,idCardLast4,phone}` | 患者绑定短信验证码：`sms.provider=aliyun\|tencent\|hospital` 选通道，先核对住院记录再发送，成功返回 `{maskedPhone,expiresInSeconds,resendAfterSeconds,provider}` 不回验证码；未配置 501、平台失败 502、超限流 429。绑定 `POST /api/patient/bind` 带 `{phone,smsCode}` 校验（见 §6） |
 | `POST /api/platform/wechat/phone {code}` | 患者小程序手机号快速验证：`getPhoneNumber` 的 code 经 `wxa/business/getuserphonenumber` 换手机号（复用 `platform.wechat.patient` 配置与 access_token 缓存），返回手机号/脱敏号/一次性 `phoneTicket`；绑定带票据核销后免短信验证码，住院号/身份证后四位仍核对。未启用/缺密钥 501、errcode 502、限流 429。需企业认证主体、按次计费；H5 无此能力走原流程。详见 `docs/MINIPROGRAM.md` §3 |
 
 绑定与日志集合（自有库 `surgery_mobile`）：`platform_bindings`
@@ -107,3 +110,148 @@ platform:
 - [ ] 可信域名、可信 IP/白名单、可见范围与权限申请均已配置
 - [ ] 发送失败只记 `platform_send_logs`，主流程不受影响
 - [ ] 患者手机号快速验证：企业认证主体真机授权换号、免短信绑定、拒绝/未开通回退短信（见 MINIPROGRAM §3）
+- [ ] 短信验证码：选定 provider 真机/真号发送→绑定→错误/过期/限流/平台失败提示（见 §6）
+
+## 6. 短信验证码可插拔适配（患者绑定）
+
+不同医院短信通道不同，后端做成可插拔适配层，一套代码三家可选，
+切换只改环境变量不改代码：
+
+| `SMS_PROVIDER` | 适用 | 实现 |
+|---|---|---|
+| `aliyun` | 阿里云短信 | Dysmsapi `SendSms`（2017-05-25），RPC 签名 HMAC-SHA1 自行签名，不引 SDK；POST 表单，手机号/验证码不进 URL |
+| `tencent` | 腾讯云短信 | `SendSms`（2021-01-11），TC3-HMAC-SHA256 自行签名，不引 SDK；手机号 E.164（+86） |
+| `hospital` | 院内已有短信平台/网关 | 通用 HTTP POST 模板：URL/请求头/请求体模板/成功判定全配置化 |
+| `none`（默认） | 未开通 | 不发送，接口如实 501；本地演示码另走演示开关（真实 provider 优先于演示码） |
+
+### 6.1 统一口径（与 provider 无关）
+
+- 接口：`POST /api/patient/sms/send {visitID,name,idCardLast4,phone}` →
+  成功 `{maskedPhone,expiresInSeconds,resendAfterSeconds,provider}`，
+  **不回验证码**；绑定 `POST /api/patient/bind` 带 `{phone,smsCode}` 校验。
+  双端绑定页（患者小程序/H5）已接手机号输入；微信手机号一键验证仍可替代短信。
+- 发送前先核对住院号+姓名+身份证后四位与 ORDB 手术记录一致
+  （无身份证号存量记录以住院号+姓名为准），防任意号码被刷短信；
+  核对失败 401 且不调用平台、不产生费用。
+- 验证码 6 位数字，生成/存储/过期/限流/校验在自有库
+  `sms_verification_codes` 统一实现：只存 PBKDF2 哈希（随机盐）+
+  手机号 SHA-256 哈希与脱敏号，**验证码与手机号全文不落库、不进日志**；
+  默认 5 分钟过期、新码发送成功旧码作废、校验错误计次（默认 5 次作废）、
+  绑定成功后原子消费（身份核对失败不消费，改对可重试）。
+- 限流（按库内记录计数，多实例共享；发送失败也计数）：
+  重发间隔 60 秒、单号 5 次/小时与 10 次/天、单住院号 10 次/天、
+  单来源 60 次/小时、全局 1000 次/小时，超限 429 且不调用平台。
+  均可经环境变量调整：`SMS_CODE_TTL_MINUTES`、`SMS_RESEND_INTERVAL_SECONDS`、
+  `SMS_MAX_VERIFY_ATTEMPTS`、`SMS_MAX_PER_PHONE_PER_HOUR`、
+  `SMS_MAX_PER_PHONE_PER_DAY`、`SMS_MAX_PER_VISIT_PER_DAY`、
+  `SMS_MAX_PER_CLIENT_PER_HOUR`、`SMS_MAX_GLOBAL_PER_HOUR`、
+  `SMS_TIMEOUT_SECONDS`（默认值见 `application.yml` `sms:` 段）。
+  阿里云/腾讯云 endpoint 与地域一般不改，特殊接入点才设
+  `SMS_ALIYUN_ENDPOINT`/`SMS_ALIYUN_REGION_ID`/`SMS_TENCENT_ENDPOINT`。
+- 绑定口径：ORDB 有身份证号时后四位仍强制匹配，短信验证码是附加因子；
+  无身份证号存量记录可用已校验短信验证码兜底（与微信手机号同口径，
+  未与 ORDB 联系电话比对，字段口径待院方确认）。
+  院方要求双因子时设 `SMS_CODE_REQUIRED=true`，绑定不填验证码直接 400
+  （微信手机号已验证除外）。默认 `false` 保持现有身份证后四位口径。
+- 未配置（选了 provider 但缺必填参数）501 并列出缺失的环境变量名；
+  平台拒绝/网络失败 502 并带平台错误码与脱敏后原因，不伪造已发送；
+  平台回执号（BizId/SerialNo/院内 msgId）落库对账，记录过期 30 天后清理。
+- `GET /api/platform/config` 附 `sms{provider,enabled,configured,
+  codeRequired,codeTtlMinutes,resendIntervalSeconds}`，不含密钥/签名/模板值。
+
+### 6.2 阿里云短信开通与配置
+
+1. 阿里云控制台开通短信服务，完成企业实名认证并充值/开通按量付费。
+2. 短信服务控制台申请**签名**（如医院名，须与资质一致）与**验证码模板**
+   （如「您的验证码为 ${code}，5 分钟内有效，请勿泄露」），审核通过后
+   记录签名名称与模板 Code（`SMS_xxxx`）。
+3. RAM 访问控制建子账号，仅授权短信发送（`dysms:SendSms`），
+   创建 AccessKey；不要用主账号 AccessKey。
+4. 后端环境变量（密钥只走环境变量/密钥管理，不进仓库）：
+
+```bash
+SMS_PROVIDER=aliyun
+SMS_ALIYUN_ACCESS_KEY_ID=<RAM子账号AccessKeyId>
+SMS_ALIYUN_ACCESS_KEY_SECRET=<RAM子账号AccessKeySecret>
+SMS_ALIYUN_SIGN_NAME=<审核通过的签名>          # 或通用 SMS_SIGN_NAME
+SMS_ALIYUN_TEMPLATE_CODE=<审核通过的模板Code>  # 或通用 SMS_TEMPLATE_CODE
+# 模板变量名与默认 code 不同时调整；模板含有效期变量时填变量名
+SMS_ALIYUN_TEMPLATE_PARAM_CODE=code
+SMS_ALIYUN_TEMPLATE_PARAM_MINUTES=             # 如 minutes
+```
+
+5. 后端出口 IP 如需加白：在阿里云短信控制台/云防火墙按院方策略放行
+   `dysmsapi.aliyuncs.com` 出网。发送记录、回执与失败原因在短信控制台查；
+   常见错误 `isv.BUSINESS_LIMIT_CONTROL`（流控）、
+   `isv.SMS_SIGNATURE_ILLEGAL`（签名未审核/不匹配）、
+   `isv.TEMPLATE_MISSING_PARAMETERS`（模板变量对不上）会原样带回前端提示。
+
+### 6.3 腾讯云短信开通与配置
+
+1. 腾讯云控制台开通短信服务，完成企业实名认证并充值。
+2. 短信控制台创建**应用**（记录 SmsSdkAppId），申请**签名**与
+   **正文模板**（验证码类，如「{1}为您的验证码，{2}分钟内有效」），
+   审核通过后记录签名内容与模板 ID。
+3. CAM 访问管理建子账号，仅授权 `sms:SendSms`，创建 SecretId/SecretKey；
+   不要用主账号密钥。
+4. 后端环境变量：
+
+```bash
+SMS_PROVIDER=tencent
+SMS_TENCENT_SECRET_ID=<CAM子账号SecretId>
+SMS_TENCENT_SECRET_KEY=<CAM子账号SecretKey>
+SMS_TENCENT_SDK_APP_ID=<短信应用SdkAppId>
+SMS_TENCENT_SIGN_NAME=<审核通过的签名>        # 或通用 SMS_SIGN_NAME
+SMS_TENCENT_TEMPLATE_ID=<审核通过的模板ID>   # 或通用 SMS_TEMPLATE_CODE
+# 模板参数顺序，个数须与审核模板变量一致：单变量 code；双变量 code,minutes
+SMS_TENCENT_TEMPLATE_PARAMS=code
+SMS_TENCENT_REGION=ap-guangzhou
+```
+
+5. 后端出网放行 `sms.tencentcloudapi.com`。发送记录与回执在短信控制台查；
+   `AuthFailure.*` 多为密钥/签名问题，`LimitExceeded.*` 为平台流控，
+   错误码会原样带回前端提示。
+
+### 6.4 院内短信平台开通与配置
+
+向信息科/平台厂商拿到接口文档后，按文档填配置（无需改代码）：
+
+```bash
+SMS_PROVIDER=hospital
+SMS_HOSPITAL_URL=http://<院内短信网关地址>/send
+# 请求头 JSON（令牌只走环境变量）；无鉴权头可不填
+SMS_HOSPITAL_HEADERS_JSON='{"Authorization":"Bearer <院内令牌>"}'
+# 请求体模板，占位符 {{phone}} {{code}} {{signName}} {{templateCode}}
+# {{minutes}} {{purpose}}；不填用默认 JSON 体
+# {phone,code,signName,templateCode,expireMinutes,purpose}
+SMS_HOSPITAL_BODY_TEMPLATE='{"mobile":"{{phone}}","content":"您的验证码为{{code}}，{{minutes}}分钟内有效"}'
+SMS_HOSPITAL_CONTENT_TYPE=application/json; charset=utf-8
+SMS_HOSPITAL_SIGN_NAME=<院内签名>        # 或通用 SMS_SIGN_NAME
+SMS_HOSPITAL_TEMPLATE_CODE=<院内模板号>  # 或通用 SMS_TEMPLATE_CODE
+# 成功判定：响应 JSON 路径与期望值（如 {"code":0,...} 填 code / 0；
+# {"data":{"status":"SUCCESS"}} 填 data.status / SUCCESS；
+# 数组用 data[0].code）。不填只看 HTTP 2xx。
+SMS_HOSPITAL_SUCCESS_JSON_PATH=code
+SMS_HOSPITAL_SUCCESS_VALUE=0
+SMS_HOSPITAL_MESSAGE_JSON_PATH=msg       # 失败原因路径（可选）
+SMS_HOSPITAL_MESSAGE_ID_JSON_PATH=data.msgId  # 平台消息ID路径（可选，对账）
+```
+
+- 表单接口：`SMS_HOSPITAL_CONTENT_TYPE=application/x-www-form-urlencoded`，
+  请求体模板写 `mobile={{phone}}&code={{code}}`，填充值自动 URL 编码；
+  JSON 体自动转义。未知占位符报 501 不发送，防模板原文被当短信发出。
+- 令牌放请求头不要拼 URL（网关日志会留痕）；内网 http 须在院内网络内，
+  跨网段优先 https。
+- 覆盖边界：若院内平台要求请求签名算法（HMAC/国密）、XML 响应或
+  先取 token 再发送，本通用模板覆盖不了，需按接口文档再加专用 provider，
+  不要在配置里硬凑。
+
+### 6.5 联调验收（尚未实测）
+
+- [ ] 选定 provider 填参数后，绑定页填真实手机号收到验证码并绑定成功
+- [ ] 错误验证码/过期/重复使用/错误次数超限均被拒且提示明确
+- [ ] 60 秒内重发、单号超限被 429 拦下且平台无新增发送记录
+- [ ] 住院号/姓名/身份证后四位不匹配时不发送（平台无记录）
+- [ ] 平台侧停用签名/模板或填错密钥时接口如实 502，不伪造已发送
+- [ ] `SMS_PROVIDER=none` 时接口 501；演示码仅本地演示开关开启时可用
+- [ ] 发送记录在平台控制台可对账（BizId/SerialNo/院内 msgId 与自有库一致）

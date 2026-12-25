@@ -26,6 +26,8 @@
         <view wx:if="{{phoneVerified}}" class="phone-note">已免短信验证码，仍需填写身份证后四位。</view>
         <view wx:elif="{{phoneError}}" class="phone-note err-note">{{phoneError}}</view>
       </view>
+      <view wx:if="{{!phoneVerified}}" class="field"><label>接收验证码的手机号</label>
+        <input class="input {{errPhone ? 'err' : ''}}" data-k="smsPhone" value="{{smsPhone}}" bindinput="input" maxlength="11" type="number" placeholder="请输入 11 位手机号" placeholder-class="ph" confirm-type="next" disabled="{{sending || binding}}" /></view>
       <view wx:if="{{!phoneVerified}}" class="field"><label>短信验证码</label>
         <view class="sms-row">
           <input class="input sms-input {{errSms ? 'err' : ''}}" data-k="smsCode" bindinput="input" maxlength="10" type="number" placeholder="6 位数字验证码" placeholder-class="ph" confirm-type="done" bindconfirm="bind" disabled="{{binding}}" />

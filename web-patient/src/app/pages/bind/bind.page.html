@@ -30,6 +30,11 @@
         <div class="char-count" [class.over]="idCardLast4.trim().length > 4">{{ idCardLast4.trim().length }} / 4 位</div>
       </div>
       <div class="field">
+        <label for="bind-phone">接收验证码的手机号</label>
+        <input id="bind-phone" [(ngModel)]="phone" placeholder="11 位手机号" inputmode="tel"
+          maxlength="11" autocomplete="tel" [disabled]="loading" />
+      </div>
+      <div class="field">
         <label for="bind-sms">短信验证码</label>
         <div class="sms-row">
           <input id="bind-sms" [(ngModel)]="smsCode" placeholder="6 位数字" inputmode="numeric"
@@ -43,6 +48,9 @@
       </div>
       @if (demoCode) {
         <p class="demo-tip num" role="status">演示验证码 {{ demoCode }}（已自动填入）</p>
+      }
+      @if (smsHint) {
+        <p class="demo-tip" role="status">{{ smsHint }}</p>
       }
       @if (error) {
         <p class="error" role="alert">{{ error }}</p>

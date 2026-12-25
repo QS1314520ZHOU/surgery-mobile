@@ -119,6 +119,68 @@ platform:
   # 推送消息跳转链接前缀（医护 H5 备案 HTTPS 域名）；未配置时推送纯文本。
   notify-base-url: ${PLATFORM_NOTIFY_BASE_URL:}
 
+# 可插拔短信验证码通道：不同医院选不同 provider，全部参数走环境变量、
+# 密钥不进仓库。provider=none（默认）不发送，短信接口如实 501
+# （本地演示码另见 surgery.demo-sms-enabled，真实 provider 优先于演示码）。
+# 验证码生成/存储（只存哈希）/过期/限流/校验在自有库统一实现，
+# 发送失败如实 502 不伪造。开通与配置步骤见 docs/PLATFORM_ADAPTERS.md §6。
+sms:
+  provider: ${SMS_PROVIDER:none}          # aliyun | tencent | hospital | none
+  # 绑定是否强制短信验证码（微信手机号已验证除外）；默认 false 保持
+  # 身份证后四位口径，院方要求双因子时设 true。
+  code-required: ${SMS_CODE_REQUIRED:false}
+  code-ttl-minutes: ${SMS_CODE_TTL_MINUTES:5}
+  resend-interval-seconds: ${SMS_RESEND_INTERVAL_SECONDS:60}
+  max-verify-attempts: ${SMS_MAX_VERIFY_ATTEMPTS:5}
+  max-per-phone-per-hour: ${SMS_MAX_PER_PHONE_PER_HOUR:5}
+  max-per-phone-per-day: ${SMS_MAX_PER_PHONE_PER_DAY:10}
+  max-per-visit-per-day: ${SMS_MAX_PER_VISIT_PER_DAY:10}
+  max-per-client-per-hour: ${SMS_MAX_PER_CLIENT_PER_HOUR:60}
+  max-global-per-hour: ${SMS_MAX_GLOBAL_PER_HOUR:1000}
+  timeout-seconds: ${SMS_TIMEOUT_SECONDS:10}
+  # 通用签名/模板（各家未单独配置时回退到此）
+  sign-name: ${SMS_SIGN_NAME:}
+  template-code: ${SMS_TEMPLATE_CODE:}
+  # 阿里云短信 Dysmsapi SendSms（RAM 子账号仅授权 dysms 发送）
+  aliyun:
+    access-key-id: ${SMS_ALIYUN_ACCESS_KEY_ID:${ALIYUN_ACCESS_KEY_ID:}}
+    access-key-secret: ${SMS_ALIYUN_ACCESS_KEY_SECRET:${ALIYUN_ACCESS_KEY_SECRET:}}
+    sign-name: ${SMS_ALIYUN_SIGN_NAME:}
+    template-code: ${SMS_ALIYUN_TEMPLATE_CODE:}
+    endpoint: ${SMS_ALIYUN_ENDPOINT:https://dysmsapi.aliyuncs.com/}
+    region-id: ${SMS_ALIYUN_REGION_ID:cn-hangzhou}
+    # 模板变量名：验证码必填对应模板 ${code}；有效期变量可空
+    template-param-code: ${SMS_ALIYUN_TEMPLATE_PARAM_CODE:code}
+    template-param-minutes: ${SMS_ALIYUN_TEMPLATE_PARAM_MINUTES:}
+  # 腾讯云短信 SendSms 2021-01-11（CAM 子账号仅授权 sms:SendSms）
+  tencent:
+    secret-id: ${SMS_TENCENT_SECRET_ID:${TENCENTCLOUD_SECRET_ID:}}
+    secret-key: ${SMS_TENCENT_SECRET_KEY:${TENCENTCLOUD_SECRET_KEY:}}
+    sdk-app-id: ${SMS_TENCENT_SDK_APP_ID:}
+    sign-name: ${SMS_TENCENT_SIGN_NAME:}
+    template-id: ${SMS_TENCENT_TEMPLATE_ID:}
+    endpoint: ${SMS_TENCENT_ENDPOINT:https://sms.tencentcloudapi.com}
+    region: ${SMS_TENCENT_REGION:ap-guangzhou}
+    # 模板参数顺序（code/minutes 逗号分隔，个数须与审核模板变量一致）
+    template-params: ${SMS_TENCENT_TEMPLATE_PARAMS:code}
+  # 院内短信平台（通用 HTTP POST 模板，按院方接口文档配置）
+  hospital:
+    url: ${SMS_HOSPITAL_URL:}
+    # 请求头 JSON 对象（令牌等只走环境变量），如 {"Authorization":"Bearer ..."}
+    headers-json: ${SMS_HOSPITAL_HEADERS_JSON:}
+    # 请求体模板占位符 {{phone}} {{code}} {{signName}} {{templateCode}}
+    # {{minutes}} {{purpose}}；为空用默认 JSON 体
+    body-template: ${SMS_HOSPITAL_BODY_TEMPLATE:}
+    content-type: ${SMS_HOSPITAL_CONTENT_TYPE:application/json; charset=utf-8}
+    sign-name: ${SMS_HOSPITAL_SIGN_NAME:}
+    template-code: ${SMS_HOSPITAL_TEMPLATE_CODE:}
+    # 成功判定：响应 JSON 路径（如 code / data.status / data[0].code）与期望值；
+    # 路径为空只看 HTTP 2xx
+    success-json-path: ${SMS_HOSPITAL_SUCCESS_JSON_PATH:}
+    success-value: ${SMS_HOSPITAL_SUCCESS_VALUE:}
+    message-json-path: ${SMS_HOSPITAL_MESSAGE_JSON_PATH:}
+    message-id-json-path: ${SMS_HOSPITAL_MESSAGE_ID_JSON_PATH:}
+
 # 可选大模型层（A01 知识问答 / A02 摘要润色 / A03 工作汇总 / A04 意图解析）：
 # 默认关闭；未配置/调用失败自动回退检索、模板与固定映射，不伪造模型结果。
 # 数据边界：仅院方批准的本地/内网模型（如院内 Ollama/vLLM）；base-url 为

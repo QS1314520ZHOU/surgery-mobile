@@ -32,6 +32,7 @@ public class PatientService {
     private final KnowledgeService knowledge;
     private final String mockCode;
     private final boolean demoSmsEnabled;
+    private final SmsVerificationService sms;
     private final LoginThrottle throttle = new LoginThrottle();
 
     /** 患者绑定 token 有效期（小时），默认 30 天，院方确认后调整。 */
@@ -41,6 +42,7 @@ public class PatientService {
     @org.springframework.beans.factory.annotation.Autowired
     public PatientService(@Qualifier("ordbTemplate") MongoTemplate ordbTemplate, @Qualifier("appTemplate") MongoTemplate appTemplate,
                           ProgressService progress, KnowledgeService knowledge,
+                          SmsVerificationService sms,
                           @Value("${surgery.mock-sms-code:}") String mockCode,
                           @Value("${surgery.demo-sms-enabled:false}")
                           boolean demoSmsEnabled) {
@@ -48,8 +50,17 @@ public class PatientService {
         this.app = appTemplate;
         this.progress = progress;
         this.knowledge = knowledge;
+        this.sms = sms;
         this.mockCode = mockCode == null ? "" : mockCode.trim();
         this.demoSmsEnabled = demoSmsEnabled;
+    }
+
+    /** 兼容旧构造（测试/手工装配）：无真实短信通道。 */
+    public PatientService(@Qualifier("ordbTemplate") MongoTemplate ordbTemplate, @Qualifier("appTemplate") MongoTemplate appTemplate,
+                          ProgressService progress, KnowledgeService knowledge,
+                          String mockCode, boolean demoSmsEnabled) {
+        this(ordbTemplate, appTemplate, progress, knowledge, null,
+                mockCode, demoSmsEnabled);
     }
 
     /** 兼容旧构造（测试/手工装配）：演示验证码默认关闭。 */
@@ -64,14 +75,32 @@ public class PatientService {
         return demoSmsEnabled && !mockCode.isEmpty();
     }
 
-    /**
-     * 发送短信验证码。无真实短信通道：仅当显式开启演示开关
-     * （surgery.demo-sms-enabled=true 且配置 surgery.mock-sms-code，
-     * 仅限本地联调）才返回 demoCode；默认关闭时如实报 501，
-     * 不伪造已发送、不回任何验证码。
-     */
     public Map<String, Object> sendSms(BindRequest req) {
+        return sendSms(req, null);
+    }
+
+    /**
+     * 发送短信验证码。
+     *
+     * <p>选了真实 provider（sms.provider=aliyun/tencent/hospital）时走
+     * {@link SmsVerificationService}：先核对住院号/姓名/身份证后四位与
+     * ORDB 一致（防任意号码刷短信），再生成验证码落自有库并经平台发送；
+     * 缺配置如实 501、平台失败 502、超限流 429，不回退演示码。
+     * provider=none 时仅显式开启演示开关才返回 demoCode（本地联调），
+     * 默认关闭如实 501，不伪造已发送。</p>
+     *
+     * @param clientKey 来源标识（远端 IP），仅哈希后作限流键
+     */
+    public Map<String, Object> sendSms(BindRequest req, String clientKey) {
         validateBindIdentity(req);
+        if (sms != null && sms.hasSelectedProvider()) {
+            if (req.getPhone() == null || req.getPhone().isBlank()) {
+                throw new IllegalArgumentException("请输入手机号");
+            }
+            requireSmsIdentityMatch(req);
+            return sms.sendBindCode(req.getVisitID().trim(),
+                    req.getPhone(), clientKey);
+        }
         if (!demoSmsActive()) {
             throw new ApiException(501, "短信通道未配置，暂不能发送验证码");
         }
@@ -79,6 +108,39 @@ public class PatientService {
         m.put("maskedPhone", "1**********（演示环境不发送真实短信）");
         m.put("demoCode", mockCode);
         return m;
+    }
+
+    /**
+     * 真实短信发送前身份核对：住院号+姓名须匹配 ORDB 手术记录；
+     * 记录有身份证号时后四位必填且须匹配（与绑定口径一致），
+     * 无身份证号存量记录以住院号+姓名为准。只读 ORDB。
+     */
+    private void requireSmsIdentityMatch(BindRequest req) {
+        String visitID = req.getVisitID().trim();
+        throttle.check(visitID);
+        List<Document> ops = ordb.find(
+                new Query(Criteria.where("visitID").is(visitID)).limit(100),
+                Document.class, "operation");
+        String last4 = req.getIdCardLast4() == null
+                ? "" : req.getIdCardLast4().trim();
+        if (ops != null) {
+            for (Document op : ops) {
+                Document patient = op.get("patient", Document.class);
+                if (patient == null) continue;
+                if (!req.getName().trim().equals(patient.getString("name"))) {
+                    continue;
+                }
+                String socialId = patient.getString("socialId");
+                if (socialId == null || socialId.isBlank()) return;
+                if (!last4.isEmpty() && socialId.toUpperCase()
+                        .endsWith(last4.toUpperCase())) {
+                    return;
+                }
+            }
+        }
+        throttle.recordFailure(visitID);
+        throw new SecurityException(
+                "未找到匹配的住院手术记录，请核对住院号/姓名/身份证后四位");
     }
 
     /** 绑定身份字段校验：sendSms 与 bind 共用，空/超长直接 400。 */
@@ -101,6 +163,9 @@ public class PatientService {
         String last4 = req.getIdCardLast4() == null ? "" : req.getIdCardLast4().trim();
         if (!last4.isEmpty() && !last4.matches("[0-9]{3}[0-9Xx]")) {
             throw new IllegalArgumentException("身份证后四位不合法");
+        }
+        if (req.getPhone() != null && req.getPhone().trim().length() > 20) {
+            throw new IllegalArgumentException("手机号不合法");
         }
     }
 
@@ -126,17 +191,31 @@ public class PatientService {
             throw new IllegalArgumentException(
                     "已通过微信手机号验证，无需再填短信验证码");
         }
+        boolean realSms = sms != null && sms.hasSelectedProvider();
+        SmsVerificationService.Verification smsVerification = null;
+        if (realSms && !phoneVerified && sms.codeRequired()
+                && smsCode.isEmpty()) {
+            throw new IllegalArgumentException("请输入短信验证码");
+        }
         if (!smsCode.isEmpty()) {
-            if (!demoSmsActive()) {
+            if (realSms) {
+                // 真实通道：校验自有库验证码（绑定住院号+手机号、未过期、
+                // 错误计次）；校验通过不立即消费，绑定成功后原子消费，
+                // 身份核对失败改对信息可重试。演示码在此不生效。
+                if (req.getPhone() == null || req.getPhone().isBlank()) {
+                    throw new IllegalArgumentException("请输入手机号");
+                }
+                smsVerification = sms.verifyBindCode(
+                        req.getVisitID().trim(), req.getPhone(), smsCode);
+            } else if (!demoSmsActive()) {
                 // 无短信通道时不能校验验证码：如实 501，不接受任意验证码。
-                // 未传验证码时以身份证后四位为身份证明（见下方 idOk）；
-                // 生产接入短信通道后验证码应改为必填并校验，见审计报告。
+                // 未传验证码时以身份证后四位为身份证明（见下方 idOk）。
                 throw new ApiException(501, "短信通道未配置，暂不能校验验证码");
-            }
-            if (!smsCode.equals(mockCode)) {
+            } else if (!smsCode.equals(mockCode)) {
                 throw new SecurityException("验证码错误");
             }
         }
+        boolean smsVerified = smsVerification != null;
 
         String visitID = req.getVisitID().trim();
         throttle.check(visitID);
@@ -165,8 +244,9 @@ public class PatientService {
             boolean idOk = socialId != null && !socialId.isBlank()
                     ? !last4.isEmpty()
                             && socialId.toUpperCase().endsWith(last4.toUpperCase())
-                    : phoneVerified
-                            || (demoSmsActive() && !smsCode.isEmpty());
+                    : phoneVerified || smsVerified
+                            || (!realSms && demoSmsActive()
+                                    && !smsCode.isEmpty());
             if (nameOk && idOk) {
                 match = op;
                 break;
@@ -177,6 +257,10 @@ public class PatientService {
             throw new SecurityException("未找到匹配的住院手术记录，请核对住院号/姓名/身份证后四位");
         }
         throttle.recordSuccess(visitID);
+        if (smsVerification != null) {
+            // 身份核对通过后才消费验证码（失败不消费、可改对重试）。
+            sms.consume(smsVerification);
+        }
 
         Document patient = match.get("patient", Document.class);
         String token = UUID.randomUUID().toString().replace("-", "");
@@ -193,6 +277,9 @@ public class PatientService {
             // 只记脱敏号与验证方式，手机号全文不落库。
             binding.append("phoneVerifiedVia", "wechat")
                     .append("maskedPhone", wechatMaskedPhone.trim());
+        } else if (smsVerification != null) {
+            binding.append("phoneVerifiedVia", "sms")
+                    .append("maskedPhone", smsVerification.maskedPhone);
         }
         replaceBinding(visitID, token, binding);
 
@@ -202,6 +289,9 @@ public class PatientService {
         if (phoneVerified) {
             out.put("phoneVerified", true);
             out.put("maskedPhone", wechatMaskedPhone.trim());
+        } else if (smsVerification != null) {
+            out.put("smsVerified", true);
+            out.put("maskedPhone", smsVerification.maskedPhone);
         }
         return out;
     }

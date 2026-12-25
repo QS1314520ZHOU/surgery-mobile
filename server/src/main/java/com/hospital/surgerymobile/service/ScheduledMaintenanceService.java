@@ -39,6 +39,9 @@ public class ScheduledMaintenanceService {
             List.of("wechat_bind_tickets", "platform_bind_tickets",
                     "wechat_phone_tickets");
 
+    /** 短信验证码记录保留期：过期后 30 天（发送对账/限流追溯），之后清理。 */
+    static final long SMS_CODE_RETENTION_MILLIS = 30L * 24 * 3600 * 1000;
+
     private final MongoTemplate app;
 
     public ScheduledMaintenanceService(@Qualifier("appTemplate") MongoTemplate appTemplate) {
@@ -47,7 +50,28 @@ public class ScheduledMaintenanceService {
 
     @Scheduled(initialDelay = 5 * 60 * 1000L, fixedDelay = 3600 * 1000L)
     public void scheduledCleanup() {
-        cleanupExpiredTickets(System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        cleanupExpiredTickets(now);
+        cleanupExpiredSmsCodes(now);
+    }
+
+    /** 删除过期超过保留期的短信验证码记录（只存哈希/脱敏号，仍定期清理）。 */
+    long cleanupExpiredSmsCodes(long nowMillis) {
+        try {
+            DeleteResult result = app.getCollection("sms_verification_codes")
+                    .deleteMany(new Document("expiresAtMillis",
+                            new Document("$lt",
+                                    nowMillis - SMS_CODE_RETENTION_MILLIS)));
+            long count = result == null ? 0 : result.getDeletedCount();
+            if (count > 0) {
+                log.info("清理过期短信验证码记录: " + count + " 条");
+            }
+            return count;
+        } catch (Exception e) {
+            log.log(Level.WARNING, "清理过期短信验证码记录失败: "
+                    + e.getClass().getSimpleName());
+            return -1L;
+        }
     }
 
     /** 删除过期超过宽限期的绑定票据；单集合失败不影响另一个。 */
@@ -119,6 +143,10 @@ public class ScheduledMaintenanceService {
         def(defs, "wechat_bind_tickets", "expiresAtMillis");
         def(defs, "platform_bind_tickets", "expiresAtMillis");
         def(defs, "wechat_phone_tickets", "expiresAtMillis");
+        def(defs, "sms_verification_codes", "phoneHash", "createdAtMillis");
+        def(defs, "sms_verification_codes", "visitID", "createdAtMillis");
+        def(defs, "sms_verification_codes", "clientHash", "createdAtMillis");
+        def(defs, "sms_verification_codes", "expiresAtMillis");
         def(defs, "rehab_diary", "visitID", "createdAt");
         def(defs, "audit_logs", "createdAt");
         return defs;

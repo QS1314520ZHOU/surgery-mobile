@@ -23,7 +23,7 @@ surgery-mobile/
 
 ### 病人端
 - 绑定须填住院号 + 姓名 + **身份证后四位**：双端前端均必填；后端在 ORDB 有身份证号时强制后四位匹配，无身份证号的存量记录仅允许已校验验证码或微信已验证手机号兜底（演示码不算生产证明）。患者小程序支持微信手机号一键验证（`getPhoneNumber`，需企业认证主体）替代短信验证码，住院号/身份证后四位核对保留；H5 不支持此能力，保持短信流程。
-- 演示验证码默认关闭；仅本地联调时经环境变量开启：`SURGERY_DEMO_SMS_ENABLED=true` 且设置 `SURGERY_MOCK_SMS_CODE`（值只走环境变量）。关闭时短信接口如实报 501，不伪造已发送。生产需 HIS 实时取号 + 真实短信通道。
+- 短信验证码为可插拔适配层，不同医院选一家配置即可：`SMS_PROVIDER=aliyun|tencent|hospital|none`（阿里云短信/腾讯云短信/院内 HTTP 模板），签名、模板与密钥全部走环境变量（见 `docs/PLATFORM_ADAPTERS.md` §6 含各家开通步骤）。验证码生成/存储（只存哈希）/过期/限流/校验在自有库统一实现，发送前核对住院记录，失败如实 502、未配置 501。演示验证码默认关闭，仅本地联调经环境变量开启（`SURGERY_DEMO_SMS_ENABLED=true` + `SURGERY_MOCK_SMS_CODE`），真实 provider 优先于演示码。
 
 ## 本地启动
 
@@ -67,7 +67,7 @@ node node_modules/@angular/cli/bin/ng.js serve --port 4201 --host 127.0.0.1
 ## 数据说明（只读生产）
 
 - 手术/麻醉/文书/质控均只读查询 **ORDB**；进度节点映射 `operation.status` + `operFlowTimePojo` + `schedule.flag`。
-- 绑定校验：`visitID` + 姓名 + 身份证后四位（前端必填、ORDB 有身份证号时后端强制匹配）；演示验证码默认关闭，仅本地联调经环境变量开启（见「账号」）；生产需 HIS 实时取号 + 短信通道。
+- 绑定校验：`visitID` + 姓名 + 身份证后四位（前端必填、ORDB 有身份证号时后端强制匹配）+ 可选短信验证码/微信手机号（`SMS_CODE_REQUIRED=true` 可强制短信双因子）；短信通道按医院选阿里云/腾讯云/院内平台配置（见「账号」与 `docs/PLATFORM_ADAPTERS.md` §6）。
 - **口令复用**：`StaffService` 用 `HandAnesPassword.matches` 校验 `MD5(明文)` 大写 hex，与手麻 `account.pwd` 一致；演示密码通道默认关闭，仅本地联调经环境变量开启。
 - 不向生产库写入业务数据；ORDB/DataCenter 经代码层只读拦截（`ReadOnlyMongoTemplate`）且可经 `MONGO_ORDB_URI` 用只读账号、与自有库 `MONGO_APP_URI` 分离（上线仍须院方只读账号，不以代码拦截替代）。新增写入只进 `surgery_mobile`；自有库唯一/查询索引由后端启动与定时任务自动创建（可用 `surgery.mongo.indexes-enabled=false` 关闭、由 DBA 预建）。
 
@@ -81,7 +81,7 @@ cd ../web-staff && node node_modules/@angular/cli/bin/ng.js build
 
 ## 上线前（对接信息科）
 
-1. HIS 取号/短信接口、统一身份认证  
+1. 短信通道选型与参数（阿里云/腾讯云/院内平台，见 `docs/PLATFORM_ADAPTERS.md` §6）、HIS 取号、统一身份认证
 2. 医疗类目资质与域名备案（若转小程序/H5 上线）  
 3. 等保与审计、字段白名单复核  
 4. 状态变更延迟实测（决定推送轮询/变更流）

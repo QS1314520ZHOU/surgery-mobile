@@ -21,8 +21,10 @@ export class BindPage implements OnDestroy {
   visitID = '';
   name = '';
   idCardLast4 = '';
+  phone = '';
   smsCode = '';
   demoCode = '';
+  smsHint = '';
   error = '';
   loading = false;
   smsSending = false;
@@ -35,9 +37,9 @@ export class BindPage implements OnDestroy {
   /** 验证码已填写时须为 6 位数字（必填与否保持现状：可不填）。 */
   get smsCodeValid(): boolean { return /^\d{6}$/.test(this.smsCode.trim()); }
 
-  private startCountdown(): void {
+  private startCountdown(seconds = 60): void {
     this.stopCountdown();
-    this.countdown = 60;
+    this.countdown = seconds > 0 ? seconds : 60;
     this.countdownTimer = setInterval(() => {
       this.countdown--;
       if (this.countdown <= 0) this.stopCountdown();
@@ -57,15 +59,24 @@ export class BindPage implements OnDestroy {
       this.error = '请先填写住院号和姓名';
       return;
     }
+    if (!this.idCardValid) {
+      this.error = '请输入身份证后四位（末位可为 X）';
+      return;
+    }
+    if (!/^1[3-9]\d{9}$/.test(this.phone.trim())) {
+      this.error = '请输入正确的手机号';
+      return;
+    }
     this.smsSending = true;
-    this.api.sendSms({ visitID: this.visitID.trim(), name: this.name.trim() }).subscribe({
+    this.api.sendSms({ visitID: this.visitID.trim(), name: this.name.trim(), idCardLast4: this.idCardLast4.trim(), phone: this.phone.trim() }).subscribe({
       next: (res) => {
         this.smsSending = false;
         if (res.code === 0) {
           // 真实短信通道不回演示码：不覆盖患者已填验证码，也不把 undefined 写进表单。
           this.demoCode = res.data.demoCode || '';
           if (this.demoCode) this.smsCode = this.demoCode;
-          this.startCountdown();
+          this.smsHint = this.demoCode ? '' : '验证码已发送至 ' + (res.data.maskedPhone || '您的手机');
+          this.startCountdown(res.data.resendAfterSeconds || 60);
         } else {
           this.error = res.message;
         }
@@ -90,6 +101,10 @@ export class BindPage implements OnDestroy {
       this.error = '请输入身份证后四位（末位可为 X）';
       return;
     }
+    if (this.smsCode.trim() && !/^1[3-9]\d{9}$/.test(this.phone.trim())) {
+      this.error = '请输入接收验证码的手机号';
+      return;
+    }
     if (this.smsCode.trim() && !this.smsCodeValid) {
       this.error = '验证码须为 6 位数字';
       return;
@@ -100,6 +115,7 @@ export class BindPage implements OnDestroy {
         visitID: this.visitID.trim(),
         name: this.name.trim(),
         idCardLast4: this.idCardLast4.trim(),
+        phone: this.smsCode.trim() ? this.phone.trim() : undefined,
         smsCode: this.smsCode.trim() || undefined,
       })
       .subscribe({

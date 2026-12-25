@@ -16,7 +16,7 @@ export function withIdem<T extends object>(body: T): T & { idempotencyKey: strin
 }
 
 export interface ApiResponse<T> { code:number; message:string; data:T; }
-export interface BindReq { visitID:string; name:string; idCardLast4:string; smsCode?:string; }
+export interface BindReq { visitID:string; name:string; idCardLast4:string; phone?:string; smsCode?:string; }
 export interface SurgerySummary {
   operId:string; name?:string; operName?:string; srcDeptName?:string; planTime?:string;
   operRoom?:string; operIndex?:string; scheduleFlag?:string; urgent?:boolean;
@@ -167,7 +167,7 @@ export class ApiService {
   private http=inject(HttpClient);
   private unread=inject(UnreadService);
 
-  sendSms(req:Pick<BindReq,'visitID'|'name'>){ return this.http.post<ApiResponse<{demoCode:string;maskedPhone:string}>>('/api/patient/sms/send',req); }
+  sendSms(req:Pick<BindReq,'visitID'|'name'|'idCardLast4'|'phone'>){ return this.http.post<ApiResponse<{demoCode?:string;maskedPhone:string;expiresInSeconds?:number;resendAfterSeconds?:number}>>('/api/patient/sms/send',req); }
   bind(req:BindReq){ return this.http.post<ApiResponse<{token:string;profile:Record<string,unknown>}>>('/api/patient/bind',req); }
   surgeries(){ return this.http.get<ApiResponse<SurgerySummary[]>>('/api/patient/surgeries'); }
   progress(operId:string){ return this.http.get<ApiResponse<Progress>>('/api/patient/surgeries/progress',{params:{operId}}); }

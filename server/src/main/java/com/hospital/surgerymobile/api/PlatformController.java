@@ -4,6 +4,7 @@ import com.hospital.surgerymobile.model.ApiException;
 import com.hospital.surgerymobile.model.ApiResponse;
 import com.hospital.surgerymobile.service.DingtalkService;
 import com.hospital.surgerymobile.service.PlatformNotifyService;
+import com.hospital.surgerymobile.service.SmsVerificationService;
 import com.hospital.surgerymobile.service.WechatService;
 import com.hospital.surgerymobile.service.WecomService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,14 +30,17 @@ public class PlatformController {
     private final WecomService wecom;
     private final DingtalkService dingtalk;
     private final PlatformNotifyService platforms;
+    private final SmsVerificationService sms;
 
     public PlatformController(WechatService wechat, WecomService wecom,
                               DingtalkService dingtalk,
-                              PlatformNotifyService platforms) {
+                              PlatformNotifyService platforms,
+                              SmsVerificationService sms) {
         this.wechat = wechat;
         this.wecom = wecom;
         this.dingtalk = dingtalk;
         this.platforms = platforms;
+        this.sms = sms;
     }
 
     /** GET /api/platform/config?app=patient|staff（默认 patient，兼容旧调用）。 */
@@ -47,6 +51,8 @@ public class PlatformController {
             Map<String, Object> out = wechat.publicConfig(app);
             // 企业微信/钉钉启用状态（不含密钥；corpId/agentId 为公开标识）。
             out.putAll(platforms.publicStatuses());
+            // 短信通道状态（provider/是否配置齐全/验证码是否必填，不含密钥）。
+            out.put("sms", sms.publicStatus());
             return ApiResponse.ok(out);
         } catch (IllegalArgumentException e) {
             return ApiResponse.error(400, e.getMessage());

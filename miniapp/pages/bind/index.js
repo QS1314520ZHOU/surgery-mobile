@@ -3,7 +3,7 @@ const prefs = require('../../utils/prefs');
 const wechat = require('../../utils/wechat');
 Page({
   data: { visitID: '', name: '', idCardLast4: '', smsCode: '', sending: false, binding: false, hint: '', fontClass: '',
-    formError: '', errVisitID: false, errName: false, errIdCard: false, errSms: false, countdown: 0,
+    formError: '', errVisitID: false, errName: false, errIdCard: false, errSms: false, errPhone: false, countdown: 0, smsPhone: '',
     // 微信手机号快速验证：全文只留页面内存不落本地存储，界面显脱敏号；
     // 绑定只带一次性 phoneTicket，服务端核销才算已验证。
     phoneNumber: '', maskedPhone: '', phoneTicket: '', phoneVerified: false,
@@ -24,9 +24,9 @@ Page({
   onUnload() { this.stopCountdown(); },
   stopCountdown() { if (this._cdTimer) { clearInterval(this._cdTimer); this._cdTimer = null; } },
   // 发送成功后 60 秒倒计时，期间不可重复发送
-  startCountdown() {
+  startCountdown(seconds) {
     this.stopCountdown();
-    this.setData({ countdown: 60 });
+    this.setData({ countdown: Number(seconds) > 0 ? Number(seconds) : 60 });
     this._cdTimer = setInterval(() => {
       const n = this.data.countdown - 1;
       if (n <= 0) { this.stopCountdown(); this.setData({ countdown: 0 }); }
@@ -39,6 +39,7 @@ Page({
     if (k === 'name') patch.errName = false;
     if (k === 'idCardLast4') patch.errIdCard = false;
     if (k === 'smsCode') patch.errSms = false;
+    if (k === 'smsPhone') patch.errPhone = false;
     this.setData(patch); },
   // 微信手机号快速验证：用户授权后拿一次性 code 换手机号+票据。
   // 未开通（501）/未企业认证/用户拒绝/换取失败：如实提示，短信表单保持可用。
@@ -61,7 +62,7 @@ Page({
       }
       this._phoneTicketExpiresAt = Date.now()
         + (Number(r.expiresInSeconds) || 600) * 1000;
-      this.setData({ phoneNumber: r.phoneNumber || '', maskedPhone: r.maskedPhone,
+      this.setData({ phoneNumber: r.phoneNumber || '', smsPhone: r.phoneNumber || this.data.smsPhone, maskedPhone: r.maskedPhone,
         phoneTicket: r.phoneTicket, phoneVerified: true,
         smsCode: '', errSms: false, hint: '' });
       this.stopCountdown();
@@ -81,8 +82,8 @@ Page({
     this.setData({ phoneNumber: '', maskedPhone: '', phoneTicket: '',
       phoneVerified: false, phoneError: '' });
   },
-  // forSms=true 时只校验住院号+姓名（与后端 sendSms/H5 一致），
-  // 不要求先填身份证后四位才能获取验证码。
+  // forSms=true 时校验住院号+姓名+身份证后四位+手机号：
+  // 真实短信通道发送前后端核对住院记录，防任意号码刷短信。
   validate(forSms) {
     const visitID = (this.data.visitID || '').trim();
     const name = (this.data.name || '').trim();
@@ -94,8 +95,19 @@ Page({
       return null;
     }
     if (forSms) {
-      this.setData({ errVisitID: false, errName: false, formError: '' });
-      return { visitID, name };
+      if (!/^[0-9]{3}[0-9Xx]$/.test(id4)) {
+        this.setData({ errIdCard: true, formError: '请输入身份证后四位（末位可为 X）' });
+        wx.showToast({ title: '请输入身份证后四位', icon: 'none', duration: 2500 });
+        return null;
+      }
+      const phone = (this.data.smsPhone || '').trim();
+      if (!/^1[3-9]\d{9}$/.test(phone)) {
+        this.setData({ errPhone: true, formError: '请输入正确的手机号' });
+        wx.showToast({ title: '请输入正确的手机号', icon: 'none', duration: 2500 });
+        return null;
+      }
+      this.setData({ errVisitID: false, errName: false, errIdCard: false, errPhone: false, formError: '' });
+      return { visitID, name, idCardLast4: id4, phone };
     }
     if (!/^[0-9]{3}[0-9Xx]$/.test(id4)) {
       this.setData({ errIdCard: true, formError: '请输入身份证后四位（末位可为 X）' });
@@ -113,8 +125,9 @@ Page({
     try {
       const r = await api.sendSms(v);
       // 演示环境后端可能返回 demoCode；正式短信通道上线后不再返回
-      this.setData({ hint: r && r.demoCode ? '演示验证码：' + r.demoCode : '验证码已发送' });
-      this.startCountdown();
+      this.setData({ hint: r && r.demoCode ? '演示验证码：' + r.demoCode
+        : '验证码已发送' + (r && r.maskedPhone ? '至 ' + r.maskedPhone : '') });
+      this.startCountdown(r && r.resendAfterSeconds);
     } catch (e) { wx.showToast({ title: e.message || '发送失败', icon: 'none', duration: 2500 }); }
     this.setData({ sending: false });
   },
@@ -131,6 +144,12 @@ Page({
       return;
     }
     const sms = this.data.phoneVerified ? '' : (this.data.smsCode || '').trim();
+    const smsPhone = (this.data.smsPhone || '').trim();
+    if (sms && !/^1[3-9]\d{9}$/.test(smsPhone)) {
+      this.setData({ errPhone: true, formError: '请输入接收验证码的手机号' });
+      wx.showToast({ title: '请输入接收验证码的手机号', icon: 'none', duration: 2500 });
+      return;
+    }
     if (sms && !/^\d{6}$/.test(sms)) {
       this.setData({ errSms: true, formError: '短信验证码应为 6 位数字' });
       wx.showToast({ title: '短信验证码应为 6 位数字', icon: 'none', duration: 2500 });
@@ -140,7 +159,7 @@ Page({
     try {
       const bindTicket = wechat.pendingBindTicket();
       const r = await api.bind(Object.assign({}, v,
-        { smsCode: sms },
+        { smsCode: sms, phone: sms ? smsPhone : undefined },
         bindTicket ? { bindTicket } : {},
         this.data.phoneVerified && this.data.phoneTicket
           ? { phoneTicket: this.data.phoneTicket } : {}));
