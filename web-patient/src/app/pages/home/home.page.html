@@ -142,9 +142,12 @@
             </button>
           }
           <div class="ack-box">
-            @if (p.acknowledgedAt) {
+            @if (!prepAckNeeded && p.acknowledgedAt) {
               <p class="ack-done">✓ 已阅读确认 · {{ p.acknowledgedAt | fmtDate:'list' }}</p>
             } @else {
+              @if (p.publishedAckStatus==='pending' && p.acknowledgedAt) {
+                <p class="ack-done">医护发布了新的准备事项，请阅读后再次确认</p>
+              }
               <button type="button" class="btn ack-btn" [disabled]="ackBusy" (click)="acknowledge()">
                 {{ ackBusy ? '提交中…' : '我已阅读确认' }}</button>
             }

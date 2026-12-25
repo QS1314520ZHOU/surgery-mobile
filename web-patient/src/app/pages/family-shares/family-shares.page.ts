@@ -20,6 +20,7 @@ export class FamilySharesPage implements OnInit {
   confirmRevokeToken=''; revokingToken=''; revokeError='';
   private pageCache=inject(PageCacheService);
   private loadSeq=0;
+  private idemKey=''; private idemSig='';
 
   ngOnInit(){
     const cached=this.pageCache.get<{surgeries:SurgerySummary[];shares:FamilyShare[];operId:string}>('family-shares');
@@ -40,7 +41,7 @@ export class FamilySharesPage implements OnInit {
         if(seq!==this.loadSeq) return;
         if(res.code===0){
           this.surgeries=res.data||[];
-          const primary=this.surgeries.find(s=>s.phase!=='done'&&s.scheduleFlag!=='已完成')??this.surgeries[0];
+          const primary=this.surgeries.find(s=>s.phase!=='done'&&s.phase!=='cancelled'&&s.scheduleFlag!=='已完成')??this.surgeries[0];
           if(primary && !this.surgeries.some(s=>s.operId===this.operId)) this.operId=primary.operId;
           this.saveCache();
         } else if(!failed){ failed=true; this.loadError=res.message||'手术信息加载失败'; }
@@ -64,7 +65,12 @@ export class FamilySharesPage implements OnInit {
   create(){
     if(this.creating||!this.operId) return;
     this.creating=true; this.createError=''; this.shareMessage=''; this.copyFailed=false; this.shareFeedbackLink='';
-    this.api.createFamilyShare({operId:this.operId,scope:this.scope,expiresInHours:this.expiresInHours}).subscribe({
+    const req={operId:this.operId,scope:this.scope,expiresInHours:this.expiresInHours};
+    const sig=JSON.stringify(req);
+    if(sig!==this.idemSig){ this.idemSig=sig;
+      this.idemKey=globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID()
+        : 'fs-'+Date.now()+'-'+Math.random().toString(36).slice(2,12); }
+    this.api.createFamilyShare(req,this.idemKey).subscribe({
       next:res=>{
         this.creating=false;
         if(res.code===0 && res.data?.shareToken){
@@ -72,6 +78,7 @@ export class FamilySharesPage implements OnInit {
           const created:FamilyShare={...res.data,operId:res.data.operId||this.operId,
             scope:res.data.scope||this.scope,status:res.data.status||'active',
             createdAt:res.data.createdAt||new Date().toISOString()};
+          this.idemKey=''; this.idemSig='';
           this.shares=[created,...this.shares.filter(s=>s.shareToken!==created.shareToken)];
           this.saveCache();
         } else this.createError=res.message||'创建授权失败，请重试';

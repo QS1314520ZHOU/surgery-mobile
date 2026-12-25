@@ -26,5 +26,12 @@
       </view>
       <view wx:if="{{updatedText}}" class="time foot">最近刷新 {{updatedText}}</view>
     </view>
+    <view class="card">
+      <view class="card-head"><text class="ico b">☰</text><view class="h2">相关服务</view></view>
+      <view hover-class="tap-hover" hover-stay-time="80" class="list-row" bindtap="goPrep"><text class="ico b">✓</text><view class="main"><view class="t">术前准备</view><view class="s">禁食提醒与准备清单确认</view></view><text class="chev">›</text></view>
+      <view hover-class="tap-hover" hover-stay-time="80" class="list-row" data-url="/pages/questionnaire/index" bindtap="goPage"><text class="ico a">✎</text><view class="main"><view class="t">术前问卷</view><view class="s">健康情况自报与审核反馈</view></view><text class="chev">›</text></view>
+      <view hover-class="tap-hover" hover-stay-time="80" class="list-row" data-url="/pages/followup/index" bindtap="goPage"><text class="ico p">◷</text><view class="main"><view class="t">术后随访</view><view class="s">疼痛与恢复情况填写</view></view><text class="chev">›</text></view>
+      <view hover-class="tap-hover" hover-stay-time="80" class="list-row" data-url="/pages/family-manage/index" bindtap="goPage"><text class="ico g">♡</text><view class="main"><view class="t">家属授权</view><view class="s">家属免登录查看脱敏进度</view></view><text class="chev">›</text></view>
+    </view>
   </block>
 </view>

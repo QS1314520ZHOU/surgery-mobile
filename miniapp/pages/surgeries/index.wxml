@@ -34,7 +34,7 @@
           <view class="s">{{current.operName || current.name || '手术'}} · {{current.phaseLabel || '已排班'}}</view></view>
         <text class="chev">›</text>
       </view>
-      <view hover-class="tap-hover" hover-stay-time="80" class="list-row" data-url="/pages/prep/index" bindtap="goPage">
+      <view hover-class="tap-hover" hover-stay-time="80" class="list-row" bindtap="goPrep">
         <text class="ico g">✓</text>
         <view class="main"><view class="t">术前准备</view>
           <view class="s">禁食提醒与准备清单</view></view>

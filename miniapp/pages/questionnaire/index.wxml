@@ -20,8 +20,8 @@
       <view wx:for="{{fields}}" wx:key="key" class="field form-block q-field">
         <view class="q-head"><text class="num-badge">{{index + 1}}</text><label class="q-label">{{item.label}}<text wx:if="{{item.required}}" class="req"> *</text></label></view>
         <textarea class="input area {{item.isMissing ? 'err' : ''}}" value="{{item.answer}}" data-key="{{item.key}}"
-          bindinput="input" maxlength="1000" placeholder="{{item.ph}}" placeholder-class="ph" disabled="{{!canEdit || submitting}}" />
-        <view class="len-hint {{item.len > 500 ? 'over' : ''}}">{{item.len}}/500</view>
+          bindinput="input" maxlength="{{item.max}}" placeholder="{{item.ph}}" placeholder-class="ph" disabled="{{!canEdit || submitting}}" />
+        <view class="len-hint {{item.len > item.max ? 'over' : ''}}">{{item.len}}/{{item.max}}</view>
       </view>
       <view wx:if="{{formError}}" class="form-error"><text class="form-error-text">{{formError}}</text></view>
       <button hover-class="btn-hover" hover-stay-time="80" wx:if="{{canEdit}}" class="btn submit" loading="{{submitting}}" disabled="{{submitting}}"

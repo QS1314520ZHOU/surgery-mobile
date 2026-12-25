@@ -16,6 +16,9 @@ Page({
         .map(x => Object.assign({}, x, { label: (x.operName || x.name || '手术') + ' · ' + fmt.fmtList(x.planTime, '待定') }));
       // 返回页面保留已选手术
       let idx = surgeries.findIndex(x => x.operId === this.data.operId);
+      // 默认选术后手术（与后端 isPostopPhase 一致），不默认落到术前/已取消手术。
+      if (idx < 0) idx = surgeries.findIndex(x => ['done', 'outRoom', 'anesEnd', 'operEnd'].includes(x.phase));
+      if (idx < 0) idx = surgeries.findIndex(x => x.phase !== 'cancelled');
       if (idx < 0) idx = 0;
       const operId = surgeries[idx] ? surgeries[idx].operId : '';
       // 日记按手术查询（后端必填 operId）；失败保留旧记录并提示，不误报「暂无日记」
@@ -27,7 +30,7 @@ Page({
           list = entries.map(x => Object.assign({}, x, {
             timeText: fmt.fmtDetail(x.createdAt || x.submittedAt, ''),
             painText: fmt.fmtPain(x.pain) }));
-        } catch (e) { staleText = '日记记录刷新失败，以下为此前记录'; }
+        } catch (e) { staleText = list.length ? '日记记录刷新失败，以下为此前记录' : '日记记录刷新失败，请下拉重试'; }
       } else list = [];
       if (seq !== this._seq) return;
       this._loaded = true;
@@ -53,12 +56,19 @@ Page({
   async submit() {
     if (this.data.submitting) return;
     if (!this.data.operId) { wx.showToast({ title: '暂无手术记录', icon: 'none', duration: 2500 }); return; }
-    if ((this.data.note || '').length > 500) { this.setData({ errNote: true });
-      wx.showToast({ title: '备注不能超过 500 字（当前 ' + this.data.note.length + ' 字）', icon: 'none', duration: 2500 }); return; }
+    if ((this.data.note || '').length > 1000) { this.setData({ errNote: true });
+      wx.showToast({ title: '备注不能超过 1000 字（当前 ' + this.data.note.length + ' 字）', icon: 'none', duration: 2500 }); return; }
     this.setData({ submitting: true });
     try {
-      await api.submitRehabDiary({ operId: this.data.operId, pain: this.data.pain,
-        activity: this.data.activity, note: this.data.note });
+      const entry = { operId: this.data.operId, pain: this.data.pain,
+        activity: this.data.activity, note: this.data.note };
+      const sig = JSON.stringify(entry);
+      if (sig !== this._idemSig) {
+        this._idemSig = sig;
+        this._idemKey = 'mp-rd-' + Date.now() + '-' + Math.random().toString(36).slice(2, 12);
+      }
+      await api.submitRehabDiary(Object.assign({}, entry, { idempotencyKey: this._idemKey }));
+      this._idemKey = ''; this._idemSig = '';
       this.setData({ note: '' });
       wx.showToast({ title: '日记已记录' });
       await this.load();

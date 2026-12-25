@@ -44,10 +44,14 @@ export interface PreopAnswers {
   allergy:string; medication:string; fasting:string;
   smoking:string; chronic:string; note?:string;
 }
-export type PreopReviewStatus='pending'|'approved'|'need_more'|string;
+export type PreopReviewStatus='pending'|'reviewed'|'approved'|'need_more'|string;
 export interface PreopQuestionnaire {
   id?:string; operId?:string; answers?:PreopAnswers;
+  /** 后端无问卷时返回 {submitted:false,answers:null,reviewStatus:null}，不是已提交。 */
+  submitted?:boolean;
   reviewStatus?:PreopReviewStatus; reviewComment?:string;
+  /** 后端审核意见字段名为 comment（reviewComment 为前端归一化名）。 */
+  comment?:string|null;
   reviewedBy?:string; reviewedAt?:string;
   submittedAt?:string; createdAt?:string; updatedAt?:string;
 }
@@ -67,6 +71,9 @@ export interface Prep {
   checklist:PrepChecklistItem[];
   /** 医护针对本台手术发布的准备事项，与通用清单区分 */
   publishedItems?:PublishedPrepItem[]; publishedBy?:string; publishedAt?:string;
+  /** 医护发布版本与患者对该版本的确认状态（与通用清单 acknowledgedAt 独立）。 */
+  publishedVersion?:number|null; publishedAckAt?:string|null;
+  publishedAckStatus?:'pending'|'acknowledged'|string|null;
   postOp?:{ hasAnalgesiaPump?:boolean; analgesiaMethod?:string|null; tips:string[]; };
   operName?:string; operRoom?:string; urgent?:boolean; patient?:Record<string,unknown>;
 }
@@ -103,6 +110,8 @@ export interface FamilyView {
   roomName?:string; planTime?:string; estimatedEndTime?:string;
   updatedAt?:string; scope?:FamilyShareScope|string; expiresAt?:string;
   nodes:FamilyViewNode[]; status?:FamilyShareStatus;
+  /** scope=progress_waiting 时后端返回的等候提示。 */
+  waitingTip?:string;
 }
 export interface SurveyTask {
   operId:string; surgeryName?:string; planTime?:string;
@@ -110,7 +119,7 @@ export interface SurveyTask {
 }
 export interface AppHelpSource {
   id?:string; title:string; version?:string|number; updatedAt?:string;
-  reviewed?:boolean; source?:string;
+  reviewed?:boolean; reviewStatus?:string; source?:string;
 }
 export interface AppHelpData {
   mode:string; model?:string; answer:string; sources?:AppHelpSource[];
@@ -118,7 +127,7 @@ export interface AppHelpData {
 export interface KnowledgeItem {
   id:string; title:string; snippet:string; body?:string; stage?:string;
   source?:string; version?:string|number; updatedAt?:string;
-  reviewed?:boolean; score?:number;
+  reviewed?:boolean; reviewStatus?:string; score?:number;
 }
 export interface PlatformConfig {
   wechatMiniEnabled?:boolean;
@@ -144,7 +153,8 @@ export interface RealtimeEvent {
   [key:string]:unknown;
 }
 export interface PatientEventsData {
-  serverTime?:string; events?:RealtimeEvent[]; unreadCount?:number;
+  /** 后端 serverTime 为 epoch 毫秒数，下次轮询原样作 since 传回。 */
+  serverTime?:number; events?:RealtimeEvent[]; unreadCount?:number;
 }
 export interface ConsultInfo {
   operId:string; patient?:Record<string,unknown>; operName?:string; diagnosis?:string;
@@ -162,8 +172,11 @@ export class ApiService {
   surgeries(){ return this.http.get<ApiResponse<SurgerySummary[]>>('/api/patient/surgeries'); }
   progress(operId:string){ return this.http.get<ApiResponse<Progress>>('/api/patient/surgeries/progress',{params:{operId}}); }
   prep(operId:string){ return this.http.get<ApiResponse<Prep>>('/api/patient/surgeries/prep',{params:{operId}}); }
-  ackPrep(operId:string, contentVersion?:string|number){
-    return this.http.post<ApiResponse<{ok:boolean;acknowledgedAt?:string}>>('/api/patient/surgeries/prep/ack',{operId,contentVersion});
+  ackPrep(operId:string, contentVersion?:string|number, publishedVersion?:number|null){
+    // 显式带上所见发布版本：确认期间医护发新版时，不把未见过的新版记为已确认。
+    return this.http.post<ApiResponse<{ok:boolean;acknowledgedAt?:string;publishedVersion?:number|null}>>(
+      '/api/patient/surgeries/prep/ack',
+      publishedVersion==null ? {operId,contentVersion} : {operId,contentVersion,publishedVersion});
   }
   education(stage:EducationStage='all'){
     return this.http.get<ApiResponse<{items:EducationItem[]}>>('/api/patient/education',{params:{stage}});
@@ -188,17 +201,17 @@ export class ApiService {
     return this.http.get<ApiResponse<PreopQuestionnaire|{list:PreopQuestionnaire[]}|null>>(
       '/api/patient/preop-questionnaire',{params:operId?{operId}:{}});
   }
-  submitPreopQuestionnaire(operId:string, answers:PreopAnswers){
+  submitPreopQuestionnaire(operId:string, answers:PreopAnswers, idempotencyKey?:string){
     return this.http.post<ApiResponse<PreopQuestionnaire>>(
-      '/api/patient/preop-questionnaire',withIdem({operId,answers}));
+      '/api/patient/preop-questionnaire',withIdem({operId,answers,idempotencyKey}));
   }
   /** 后端 operId 必填（无参 400），调用方须先定 operId 再调。 */
   rehabDiary(operId:string){
     return this.http.get<ApiResponse<{list:RehabDiaryEntry[]}|RehabDiaryEntry[]>>(
       '/api/patient/rehab-diary',{params:{operId}});
   }
-  submitRehabDiary(entry:{operId:string;pain:number;activity:string;note?:string}){
-    return this.http.post<ApiResponse<RehabDiaryEntry>>('/api/patient/rehab-diary',withIdem(entry));
+  submitRehabDiary(entry:{operId:string;pain:number;activity:string;note?:string}, idempotencyKey?:string){
+    return this.http.post<ApiResponse<RehabDiaryEntry>>('/api/patient/rehab-diary',withIdem({...entry,idempotencyKey}));
   }
   profile(){
     return this.http.get<ApiResponse<Profile>>('/api/patient/profile').pipe(
@@ -220,15 +233,15 @@ export class ApiService {
   consultMessages(){
     return this.http.get<ApiResponse<ConsultMessagesData|ConsultMessage[]>>('/api/patient/consult-messages');
   }
-  submitConsultMessage(content:string, operId?:string){
+  submitConsultMessage(content:string, operId?:string, idempotencyKey?:string){
     return this.http.post<ApiResponse<ConsultMessage>>('/api/patient/consult-messages',
-      withIdem(operId ? {operId,content} : {content}));
+      withIdem(operId ? {operId,content,idempotencyKey} : {content,idempotencyKey}));
   }
   familyShares(){
     return this.http.get<ApiResponse<{list:FamilyShare[]}>>('/api/patient/family-shares');
   }
-  createFamilyShare(req:CreateFamilyShareReq){
-    return this.http.post<ApiResponse<FamilyShare>>('/api/patient/family-shares',withIdem(req));
+  createFamilyShare(req:CreateFamilyShareReq, idempotencyKey?:string){
+    return this.http.post<ApiResponse<FamilyShare>>('/api/patient/family-shares',withIdem({...req,idempotencyKey}));
   }
   revokeFamilyShare(shareToken:string){
     return this.http.post<ApiResponse<{ok:boolean;status?:string}>>(
@@ -247,7 +260,7 @@ export class ApiService {
     return this.http.get<ApiResponse<{list:KnowledgeItem[]}>>('/api/patient/knowledge/search',{params:{q}});
   }
   /** 实时事件增量轮询：since 为上次 serverTime，首次不传只建立基线。 */
-  events(since?:string){
+  events(since?:number){
     return this.http.get<ApiResponse<PatientEventsData>>('/api/patient/events',
       {params: since ? {since} : {}});
   }

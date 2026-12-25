@@ -18,9 +18,9 @@
   <view wx:if="{{sending}}" class="msg-row"><text class="ico p msg-ico">?</text>
     <view class="bubble sending">正在查询…</view></view>
   <view class="askbar">
-    <input class="input ask-input {{errQuestion ? 'err' : ''}}" value="{{question}}" bindinput="input" maxlength="400"
-      placeholder="输入您的问题（200字以内）" placeholder-class="ph" confirm-type="send" bindconfirm="send" />
+    <input class="input ask-input {{errQuestion ? 'err' : ''}}" value="{{question}}" bindinput="input" maxlength="300"
+      placeholder="输入您的问题（300字以内）" placeholder-class="ph" confirm-type="send" bindconfirm="send" />
     <button hover-class="btn-hover" hover-stay-time="80" class="btn ask-btn" loading="{{sending}}" disabled="{{sending}}" bindtap="send">提问</button>
-    <view class="len-hint ask-len {{question.length > 200 ? 'over' : ''}}">{{question.length}}/200</view>
+    <view class="len-hint ask-len {{question.length > 300 ? 'over' : ''}}">{{question.length}}/300</view>
   </view>
 </view>

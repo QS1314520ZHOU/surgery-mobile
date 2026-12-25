@@ -8,6 +8,7 @@ Page({
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   setStage(e) { this.setData({ stage: e.currentTarget.dataset.k }); this.load(); },
+  // loadedStage：列表实际所属阶段，切换失败时页签回退，避免标签与内容不一致
   async load() {
     // 筛选请求序号：快速切换阶段时旧响应不覆盖新筛选结果
     const seq = (this._seq = (this._seq || 0) + 1);
@@ -19,10 +20,10 @@ Page({
         title: fmt.fmtText(it.title), body: fmt.fmtText(it.body),
         stageLabel: fmt.stageLabel(it.stage), updatedText: it.updatedAt ? fmt.fmtList(it.updatedAt, '') : ''
       }));
-      this._loaded = true;
+      this._loaded = true; this._loadedStage = this.data.stage;
       this.setData({ loading: false, error: '', list: Array.isArray(list) ? list : [] });
     } catch (e) { if (seq !== this._seq) return;
-      if (this._loaded) this.setData({ loading: false }); // 保留旧列表
+      if (this._loaded) this.setData({ loading: false, stage: this._loadedStage || this.data.stage }); // 保留旧列表且页签回退
       else this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
   readAloud(e) {

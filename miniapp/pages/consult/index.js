@@ -23,7 +23,7 @@ Page({
         else if (n === 0) wx.removeTabBarBadge({ index: 2 });
         if (first) return; // 首次只建基线，避免把近24h旧回复误报为新回复
         const evts = (r && r.events) || [];
-        if (evts.some(e => e.type === 'consult_reply' || e.type === 'consult')) {
+        if (evts.some(e => e.type === 'consult_reply' || e.type === 'consult' || e.type === 'consult_transfer')) {
           wx.showToast({ title: '医护有新回复', icon: 'none', duration: 2500 });
           this.load();
         }
@@ -43,11 +43,14 @@ Page({
           .map(x => Object.assign({}, x, { label: (x.operName || x.name || '手术') + ' · ' + fmt.fmtList(x.planTime, '待定') }));
         if (surgeries.length) {
           let idx = surgeries.findIndex(x => x.operId === this.data.operId);
+          if (idx < 0) idx = surgeries.findIndex(x => x.phase !== 'done' && x.phase !== 'cancelled');
           if (idx < 0) idx = 0;
           this.setData({ surgeries, staleText: '',
             surgeryIndex: idx,
             surgeryLabel: surgeries[idx].label || '',
-            operId: this.data.operId || surgeries[0].operId });
+            // operId 必须与所选标签一致：已选手术不在列表时回退到当前选项，
+            // 不能标签显示 A 台、留言却关联已失效的旧 operId。
+            operId: surgeries[idx].operId });
         } }
       catch (e) { this.setData({ staleText: '手术列表刷新失败，留言仍可提交' }); }
       if (!this.data.content) { try { const draft = wx.getStorageSync('consult_draft');
@@ -80,7 +83,13 @@ Page({
     if (this.data.sending) return;
     this.setData({ sending: true });
     try {
-      await api.submitConsultMessage(content, this.data.operId || undefined);
+      const sig = (this.data.operId || '') + '|' + content;
+      if (sig !== this._idemSig) {
+        this._idemSig = sig;
+        this._idemKey = 'mp-cm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 12);
+      }
+      await api.submitConsultMessage(content, this.data.operId || undefined, this._idemKey);
+      this._idemKey = ''; this._idemSig = '';
       this.setData({ content: '' }); try { wx.removeStorageSync('consult_draft'); } catch (e) {}
       wx.showToast({ title: '留言已提交' });
       await this.load();

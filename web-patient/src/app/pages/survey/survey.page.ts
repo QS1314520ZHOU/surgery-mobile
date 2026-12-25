@@ -64,13 +64,21 @@ export class SurveyPage implements OnInit {
     if(!pending) return;
     const match=this.surgeries.find(s=>s.operId===pending.operId);
     if(match && !this.eligible.some(s=>s.operId===match.operId)) this.eligible=[match,...this.eligible];
-    if(match) this.operId=pending.operId;
+    // 任务手术不在手术列表内（两接口上限不同）时用任务信息合成选项，
+    // 否则有待填任务却显示「暂无待填随访」、表单不可达。
+    if(!match && !this.eligible.some(s=>s.operId===pending.operId))
+      this.eligible=[{operId:pending.operId,operName:pending.surgeryName,planTime:pending.planTime},...this.eligible];
+    // 仅在当前选择不是待填任务时才切换，避免异步任务返回打断已选/确认中表单。
+    const currentPending=this.tasks.some(t=>t.operId===this.operId&&t.status==='pending');
+    if(!currentPending && !this.confirmSubmit && !this.submitting) this.operId=pending.operId;
   }
   get pendingCount(){ return this.tasks.filter(t=>t.status==='pending').length; }
   private isPostOp(s:SurgerySummary){
     const phase=(s.phase||'').toLowerCase();
-    return ['done','completed','complete','postop','post_op','finished'].includes(phase)
-      || ['已完成','术后','手术结束','返回病房'].some(k=>(s.scheduleFlag||'').includes(k)||(s.phaseLabel||'').includes(k));
+    // 与后端 ProgressService.isPostopPhase 一致：done/outRoom/anesEnd/operEnd
+    // （phase 已小写化，故用小写形；anesEnd 标签「复苏中」也须算术后）。
+    return ['done','outroom','anesend','operend','completed','complete','postop','post_op','finished'].includes(phase)
+      || ['已完成','术后','手术结束','返回病房','复苏中'].some(k=>(s.scheduleFlag||'').includes(k)||(s.phaseLabel||'').includes(k));
   }
   loadHistory(){
     this.historyError='';

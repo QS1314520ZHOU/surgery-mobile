@@ -54,7 +54,8 @@ export class BottomNavComponent implements OnInit, OnDestroy {
   isActive(path:string){
     const url=this.url.split('?')[0];
     if(path==='/') return url==='/';
-    if(path==='/surgeries') return url.startsWith('/surgeries')||url.startsWith('/progress')||url.startsWith('/consult')||url.startsWith('/waiting');
+    // /consult-messages 是咨询留言（归「我的」服务区），不能误亮「手术」页签。
+    if(path==='/surgeries') return url.startsWith('/surgeries')||url.startsWith('/progress/')||url.startsWith('/consult/')||url.startsWith('/waiting/');
     return url.startsWith(path);
   }
 }

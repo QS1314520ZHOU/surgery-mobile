@@ -30,6 +30,7 @@
             @if (f.planTime) { <span class="meta-chip">计划 {{ f.planTime | fmtDate:'list' }}</span> }
           </div>
         }
+        @if (f.waitingTip) { <p class="family-eta">{{ f.waitingTip | fmtText }}</p> }
         @if (f.estimatedEndTime) {
           <p class="family-eta num">预计结束 {{ f.estimatedEndTime | fmtDate:'list' }}
             <span>预计时间可能随手术情况变化</span></p>

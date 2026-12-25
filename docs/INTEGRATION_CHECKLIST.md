@@ -3,9 +3,9 @@
 目的：在能连 ORDB / 测试 Mongo 的环境，把双端主流程逐项验一遍。每项记录结果与报错截图/日志，失败项回传开发修复，不要直接改生产数据。新增写入只应落自有库 `surgery_mobile`，联调后核对 ORDB 无写入。
 
 ## 0. 环境准备
-- [ ] JDK 17 + Maven，`cd server && mvn test` 全绿，`mvn -DskipTests package` 成功
-- [ ] 配置 Mongo 连接（ORDB 只读账号、自有库独立账号），密钥走环境变量，不进仓库
-- [ ] 启动后端，`GET /api/health` 正常；双端 `npm ci && npx ng serve`（或构建部署）可访问
+- [ ] JDK 17 或更新 + Maven，`cd server && mvn test` 全绿（当前 249 个 `@Test` 用例），`mvn -DskipTests package` 成功
+- [ ] 配置 Mongo 连接（`MONGO_ORDB_URI` 只读账号、`MONGO_APP_URI` 自有库独立账号，未配回退 `MONGO_URI`），密钥走环境变量，不进仓库；确认自有库唯一索引自动创建无重复数据告警（或 `surgery.mongo.indexes-enabled=false` 由 DBA 预建）
+- [ ] 启动后端，`GET /api/health` 正常；患者 H5 4200、医护 H5 4201（`ng serve --port` 指定，避免双端默认 4200 冲突）可访问；本地联调演示通道环境变量已按需开启（见 README「账号」），正式环境确认关闭
 - [ ] 准备测试患者（有今日/明日排班、有一台已完成手术）、两个医护账号（交接班用）
 
 ## 1. 患者端主流程
@@ -17,7 +17,7 @@
 - [ ] 消息：类型、未读数、点击已读并跳转，刷新后已读保留
 - [ ] 家属授权：创建（范围/有效期）→ 复制链接 → 无痕窗口打开脱敏页 → 撤销后链接失效；过期链接失效
 - [ ] 随访：任务待填/截止时间，提交后历史完整，重复提交不产生两条
-- [ ] 助手：知识检索命中带来源；问用药/诊断被引导联系医护
+- [ ] 助手：知识检索命中带来源/审核状态；问用药/诊断被引导联系医护
 - [ ] 个人中心：绑定状态、历史入口、大字号、解绑二次确认，解绑后回绑定页
 - [ ] 弱网：飞行模式出现离线横幅，恢复后提示刷新；小屏（320px）与大字号无溢出
 
@@ -31,14 +31,15 @@
 - [ ] 质控：7/14/30 天指标分子分母与手工抽查一致，科室分布合理
 - [ ] 摘要草稿：生成、编辑、保存、重进详情仍在，免责提示可见
 - [ ] 交接班：A 建交接给 B → B 待办出现提醒 → B 确认 → A 在“我发出的”看到已确认；非接收人不能确认
-- [ ] 助手知识检索带来源/版本
+- [ ] 助手知识检索带来源/版本；A03 工作汇总、A04 自然语言统计口径与条件正确
+- [ ] 6 项 AI 草稿（H5 与医护小程序各验一遍）：术前核查清单状态与真实核查/文书一致、交接草稿计数不重复、咨询回复草稿含医护补充占位且不自动发送、质控分析无异常/无数据如实表述、访视结构化不编造未提及项、排班解释重叠/短间隔/缺失时间判定；默认模板模式，开启 `AI_*` 模型时失败回退模板
 
 ## 3. 数据与安全核对
-- [ ] 自有库新集合有数据：patient_message_reads、prep_acknowledgements、family_shares、patient_surveys、staff_task_processes、staff_visit_records、staff_summary_drafts、staff_handovers、audit_logs
+- [ ] 自有库集合有数据（按实际操作核对）：bindings、staff_sessions、patient_message_reads、patient_message_acks、prep_acknowledgements、prep_publications、family_shares、patient_surveys、preop_checks、preop_questionnaires、rehab_diary、consult_messages、quality_issues、knowledge_entries、staff_task_processes、staff_visit_records、staff_summary_drafts、staff_handovers、audit_logs；平台联调时另核 wechat_bindings/wechat_bind_tickets/wechat_send_logs、platform_bindings/platform_bind_tickets/platform_send_logs
 - [ ] ORDB 无任何写入（查审计/时间戳）
 - [ ] 家属页不含诊断、住院号、完整姓名、文书
-- [ ] 建议唯一索引已建（见 IMPLEMENTATION_STATUS.md）
-- [ ] 演示通道在正式环境关闭清单已确认（短信、演示口令）
+- [ ] 自有库唯一/查询索引已自动创建且启动无重复数据告警（见 IMPLEMENTATION_STATUS.md 阻断项第 4 条）；会话过期（医护 12h/患者 720h 默认）与单会话后到者胜已抽查
+- [ ] 演示通道在正式环境关闭清单已确认（`SURGERY_DEMO_SMS_ENABLED`、`SURGERY_STAFF_DEMO_ENABLED` 均未开启，演示码/演示密码未设置）
 
 ## 4. 记录
 - 联调人/日期/环境：

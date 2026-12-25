@@ -1,6 +1,6 @@
 # 微信小程序适配准备（第四阶段）
 
-更新：2026-12-24。微信登录与订阅消息发送**后端已实现**（配置驱动），
+更新：2026-12-25。微信登录与订阅消息发送**后端已实现**（配置驱动），
 但尚未用真实 AppID/AppSecret/模板联调：未配置前登录接口返回业务码 501，
 不调用微信接口、不伪造 openid、不伪造发送成功。填入院方参数后按 §8 联调。
 既有建设背景见 `docs/手术麻醉双端小程序计划.md`。
@@ -13,7 +13,7 @@
 | 后端业务接口（患者/医护/家属/交接班） | 已有，移动网页与小程序共用同一套 `/api/**` |
 | `GET /api/platform/config?app=patient\|staff` | 已实现：按端返回 `wechatMiniEnabled/enabled`（开关且密钥齐全才为 true）、`configured`、`subscribeTemplates`、`note`，不返回 AppSecret/AppID |
 | `POST /api/platform/wechat/login {code,app}` | 已实现：`jscode2session` 换 openid 查 `wechat_bindings`，已绑定返回现有会话 token，未绑定返回 `needBind+bindTicket`（10 分钟一次性）；未启用/缺密钥返回 501，微信 errcode 返回 502 |
-| 小程序前端工程 | 患者端原生工程已建 `miniapp/`、医护端原生工程已建 `miniapp-staff/`（均为 touristappid 占位，未在开发者工具/真机实测） |
+| 小程序前端工程 | 患者端原生工程已建 `miniapp/`（15 页）、医护端原生工程已建 `miniapp-staff/`（12 页）；患者端 `project.config.json` 当前填一个 AppID、医护端为 `touristappid`（两处描述均注明占位、导入后替换为院方双端各自 AppID），未在开发者工具/真机实测 |
 | 订阅消息发送 | 后端已实现（access_token 缓存、发送、失败记 `wechat_send_logs`）；留言回复已接入触发，排班变更/随访为服务方法待模板字段确认后接触发；真实送达待模板与真机联调 |
 | 微信支付/医保等 | 不在本项目范围 |
 
@@ -29,7 +29,7 @@
 | `WECHAT_PATIENT_TEMPLATE_CONSULT_REPLY` | 留言回复模板 ID |
 | `WECHAT_PATIENT_TEMPLATE_SCHEDULE_CHANGE` | 排班变更模板 ID |
 | `WECHAT_PATIENT_TEMPLATE_FOLLOWUP` | 随访提醒模板 ID |
-| （医护端同名 `WECHAT_STAFF_TEMPLATE_*`） | 预留 |
+| `WECHAT_STAFF_TEMPLATE_CONSULT_REPLY` / `WECHAT_STAFF_TEMPLATE_SCHEDULE_CHANGE` / `WECHAT_STAFF_TEMPLATE_FOLLOWUP` | 医护端分场景模板 ID（配置已读入，当前无医护端订阅发送触发点） |
 
 模板字段名映射集中在后端 `WechatTemplates`（thing1/time2 等为占位口径），
 **必须按院方实际选用模板的字段逐项核对后调整**，否则微信返回 errcode 47003。
@@ -41,20 +41,24 @@
 
 ### 患者端小程序
 
-| 现有路由（web-patient） | 小程序页面（建议路径） | tabBar | 说明 |
+| 现有路由（web-patient） | 小程序页面（实际路径） | tabBar | 说明 |
 |---|---|---|---|
-| `/bind` | `pages/bind/index` | 否 | 绑定住院号；小程序登录后仍需绑定校验（见 §3） |
+| `/bind` | `pages/bind/index` | 否 | 绑定住院号+姓名+身份证后四位；小程序登录后仍需绑定校验（见 §3） |
 | `/` 首页 | `pages/home/index` | 是（首页） | 当前阶段/下一步/未读置顶 |
 | `/surgeries` | `pages/surgeries/index` | 是（手术） | 手术列表 |
 | `/progress/:operId` | `pages/progress/index?operId=` | 否 | 进度时间轴，onShow 刷新 |
-| `/consult/:operId` | `pages/consult/index?operId=` | 否 | 术前访视摘要 |
-| `/waiting/:operId` | `pages/waiting/index?operId=` | 否 | 家属等候（本人视角） |
-| `/messages` | `pages/messages/index` | 是（消息） | 已读/未读，tabBar 角标用未读数 |
-| `/settings` | `pages/settings/index` | 是（我的） | 绑定状态/大字号/解绑 |
-| `/education` | `pages/education/index` | 否 | 分阶段宣教，从首页快捷入口进 |
-| `/survey` | `pages/survey/index` | 否 | 随访任务与问卷 |
-| `/assistant` | `pages/assistant/index` | 否 | 知识检索与来源引用 |
-| `/family-shares` | `pages/family-shares/index` | 否 | 家属授权管理（创建/撤销） |
+| `/consult/:operId`（术前访视摘要） | 无独立页 | 否 | 小程序 `pages/consult/index` 是咨询留言（对应 H5 `/consult-messages`），勿混淆 |
+| `/waiting/:operId`（家属等候） | 无独立页 | 否 | 由进度页/家属页覆盖 |
+| `/messages` | `pages/messages/index` | 是（消息） | 已读/未读与确认回执，tabBar 角标用未读数 |
+| `/settings` | `pages/profile/index` | 是（我的） | 绑定状态/大字号（标准/大字/特大字）/订阅入口/解绑 |
+| `/education` | `pages/education/index` | 否 | 分阶段宣教 |
+| （H5 首页准备区） | `pages/prep/index` | 否 | 术前准备确认 |
+| `/preop-questionnaire` | `pages/questionnaire/index` | 否 | 术前问卷自报 |
+| `/survey` | `pages/followup/index` | 否 | 随访任务与问卷 |
+| `/rehab-diary` | `pages/diary/index` | 否 | 康复日记 |
+| `/consult-messages` | `pages/consult/index` | 否 | 咨询留言（非急诊通道） |
+| `/assistant` | `pages/assistant/index` | 否 | 智能问答与来源引用 |
+| `/family-shares` | `pages/family-manage/index` | 否 | 家属授权管理（创建/撤销） |
 | `/family/:token` | `pages/family/index?token=` | 否 | 家属脱敏只读，分享卡片落地页，免绑定 |
 
 ### 医护端小程序（已建 `miniapp-staff/`，见 §10）
@@ -63,18 +67,21 @@
 |---|---|---|---|
 | `/login` | `pages/login/index` | 否 | 统一认证接入前沿用现有登录；小程序内不保存口令 |
 | `/` 工作台 | `pages/dashboard/index` | 是（工作台） | 今日概览/下一台/待办数/快捷入口 |
-| `/schedule` | `pages/schedule/index` | 是（排班） | 手术间分组、时间轴简化版、重叠/间隔提示 |
+| `/schedule` | `pages/schedule/index` | 是（排班） | 手术间分组、时间轴简化版、重叠/间隔提示 + AI 排班冲突解释 |
 | `/patients` | `pages/patients/index` | 是（患者） | 患者查询 |
-| `/patients/:operId` | `pages/patient-detail/index?operId=` | 否 | 基本信息/完整性/核查/文书/问卷审核/摘要草稿审核 |
+| `/patients/:operId` | `pages/patient-detail/index?operId=` | 否 | 基本信息/完整性/核查/文书/问卷审核/摘要草稿审核 + AI 术前核查清单、AI 访视结构化 |
+| `/emergency`、`/my-cases` | 无独立页 | 否 | 由工作台覆盖（后端 `/api/staff/emergency`、`/api/staff/my-cases` 已有） |
 | `/notifications` | `pages/tasks/index` | 是（消息） | 统一待办筛选/认领/转交/处理，tabBar 角标用 pendingCount |
 | `/visits` | `pages/visits/index` | 否 | 随访任务与访视记录（分配/记录/完成/退回） |
-| 交接班 | `pages/handover/index` | 否 | 收到的/发出的/全部、新建、逐项确认 |
-| 咨询留言 | `pages/consult/index` | 否 | 咨询回复（非急诊通道提示） |
-| `/stats` | `pages/quality/index` | 否 | 质控指标（分子/分母）与整改登记/复核 |
+| `/handover` | `pages/handover/index` | 否 | 收到的/发出的/全部、新建、逐项确认 + AI 交接班草稿 |
+| `/consult-messages` | `pages/consult/index` | 否 | 咨询回复（非急诊通道提示）+ AI 回复草稿 |
+| `/stats` | `pages/quality/index` | 否 | 质控指标（分子/分母）、整改登记/复核 + AI 质控分析 |
 | `/assistant` | `pages/assistant/index` | 否 | 知识检索引用、新建条目、审核 |
 | 我的 | `pages/profile/index` | 是（我的） | 账号信息/快捷入口/退出登录 |
 
-## 3. 登录流程（后端已实现，待真实参数联调）
+## 3. 登录流程（后端已实现、前端未接线，待真实参数联调）
+
+现状：双端小程序前端**尚未调用** `wx.login()` / `POST /api/platform/wechat/login`，当前仍走住院号绑定（患者）与工号口令登录（医护）；患者端「我的」页已有订阅授权入口（按 `/api/platform/config?app=patient` 判断开通状态），医护端无订阅入口。以下为后端已实现、前端待接的流程。
 
 ### 患者端
 
@@ -125,7 +132,7 @@
 | 筛选条件 queryParams 保留 | 页面 data + `wx.setStorageSync` 恢复（排班日期/状态/手术间、质控周期、访视筛选） |
 | localStorage 存 token/大字号/未读缓存 | `wx.getStorageSync/setStorageSync`；token 不进分享参数、不打日志 |
 | 401 清 token 跳绑定页 | 统一请求封装拦截业务码 401 → 清会话 → `reLaunch` 绑定/登录页；家属页与 `/api/family/**` 除外 |
-| 悬浮胶囊底部导航 | 原生 tabBar（患者：首页/手术/消息/我的；医护：工作台/排班/患者/消息/我的），角标 `setTabBarBadge` |
+| H5 底部导航 | 原生 tabBar（患者：首页/手术/消息/我的；医护：工作台/排班/患者/消息/我的），角标 `setTabBarBadge` |
 | 大字号开关 | 全局 class + rpx 字号档位，存本地；触控目标 ≥ 88rpx |
 | 下拉刷新 | `enablePullDownRefresh` + `onPullDownRefresh` 停动画；失败保留旧数据并提示 |
 
@@ -142,7 +149,7 @@
 
 - AppSecret 只存服务端环境变量/密钥管理，不进仓库、不进小程序包体、不下发前端。
 - `session_key` 不下发；openid 不作为患者身份凭证，绑定仍需住院号 + 短信/统一认证校验。
-- token：落地过期与吊销（实施状态阻断项第 3 条）后小程序同步；存储用小程序本地存储，不拼 URL。
+- token：已有过期（医护默认 12 小时、患者绑定默认 720 小时，环境变量可调）与单会话策略，401 清会话跳绑定/登录页；设备绑定与异常吊销待院方定版。存储用小程序本地存储，不拼 URL。
 - 家属 shareToken 出现在分享路径中：保持安全随机、有效期与撤销（已实现），分享标题脱敏；
   评估访问频率限制与家属查看审计（待院方确认）。
 - 隐私协议与用户信息授权弹窗按微信审核要求准备；类目与医疗资质材料由院方提供。
@@ -176,8 +183,10 @@
 
 工程位置：仓库根目录 `miniapp/`，原生结构（app.js/app.json/app.wxss、
 project.config.json、sitemap.json、utils/api.js、utils/format.js、utils/config.js）。
-页面：home / surgeries / progress / messages / education / family（家属脱敏只读，
-分享路径 `pages/family/index?token=`）/ bind / profile / consult；
+页面（15）：home 首页 / surgeries 我的手术 / progress 手术进度 / messages 消息 /
+education 健康宣教 / family 家属脱敏只读（分享路径带 shareToken 参数）/ bind 绑定 / profile 我的 / consult 咨询留言 / prep 术前准备 /
+questionnaire 术前问卷 / followup 术后随访 / diary 康复日记 / assistant 智能问答 /
+family-manage 家属授权；
 tabBar 为首页/手术/消息/我的。对接现有 `/api/patient/*`、`/api/family/{token}`、
 `/api/platform/config`，token 存本地存储并以 `X-Token` 头发送，401 清会话跳绑定页
 （家属公开接口除外）。订阅消息入口在「我的」页，按 platform/config 判断，
@@ -185,7 +194,7 @@ tabBar 为首页/手术/消息/我的。对接现有 `/api/patient/*`、`/api/fa
 
 ### 导入微信开发者工具步骤
 1. 打开微信开发者工具 → 导入项目 → 选择仓库 `miniapp/` 目录。
-2. AppID：`project.config.json` 中为占位 `touristappid`，替换为院方小程序 AppID
+2. AppID：`project.config.json` 当前填的 AppID 描述注明为占位，替换为院方患者端小程序 AppID
    （无 AppID 时可用测试号/游客模式看界面，但订阅消息、真机分享等能力受限）。
 3. 接口地址：改 `utils/config.js` 的 `baseUrl` 为院方备案 HTTPS 域名（BFF）；
    本地联调可在开发者工具勾选「不校验合法域名、web-view 域名、TLS 版本以及 HTTPS 证书」，
@@ -214,13 +223,13 @@ tabBar 为首页/手术/消息/我的。对接现有 `/api/patient/*`、`/api/fa
 - [ ] 真机（iOS/Android 各一台）预览全流程，体验版连测试环境不连生产
 
 明确：本工程仅做 JS 语法与 JSON 合法性静态校验，**未在微信开发者工具编译、
-未真机预览、未连后端联调**；微信登录（jscode2session）与订阅消息发送仍待
-院方 AppID/AppSecret/模板就绪后接入。
+未真机预览、未连后端联调**；微信登录前端未接线（后端 jscode2session 已实现）、订阅消息发送仍待
+院方 AppID/AppSecret/模板就绪后联调。
 
 ## 10. 医护端原生工程（miniapp-staff/，本轮新增）
 
 工程位置：仓库根目录 `miniapp-staff/`，与患者端 `miniapp/` 共用同一套后端
-`/api/staff/**`，但为**独立小程序**（独立 AppID），避免医护功能暴露给患者包体。
+`/api/staff/**`，但为**独立小程序**（正式应独立 AppID；当前 `project.config.json` 为占位 `touristappid`），避免医护功能暴露给患者包体。
 原生结构：app.js/app.json/app.wxss、project.config.json、sitemap.json、
 utils/api.js（wx.request 封装、token 本地存储 + `X-Token` 头、401 清会话跳登录页）、
 utils/format.js、utils/config.js（baseUrl 占位，与患者端共用 BFF 域名）。
@@ -228,22 +237,22 @@ utils/format.js、utils/config.js（baseUrl 占位，与患者端共用 BFF 域�
 页面（12，每页 js/wxml/wxss/json 四件套）：login 医护登录 / dashboard 工作台
 （今日概览、待办数、下一台）/ tasks 统一待办（状态与超时筛选、认领/转交/处理、
 超时标红）/ schedule 排班（手术间分组、时间轴简化版、重叠标红与间隔提示，
-注明计划推算需人工核对）/ patients 患者查询 / patient-detail 患者详情
+注明计划推算需人工核对、AI 排班冲突解释）/ patients 患者查询 / patient-detail 患者详情
 （基本信息与进度节点、资料完整性、术前核查勾选、麻醉及相关文书只读查询、
-术前问卷审核、AI 摘要草稿生成/保存/审核并展示来源字段）/ visits 术后访视
+术前问卷审核、AI 摘要草稿生成/保存/审核并展示来源字段、AI 术前核查清单、AI 访视记录结构化）/ visits 术后访视
 （分配、记录、完成/退回）/ handover 交接班（收到的/发出的/全部、新建、
-逐项确认、整单确认）/ consult 咨询回复（非急诊提示）/ quality 质控统计与整改
-（7/14/30 天指标分子分母、分母为零不画假率、取消原因分布、整改登记/整改/复核）
+逐项确认、整单确认、AI 交接班草稿）/ consult 咨询回复（非急诊提示、AI 回复草稿）/ quality 质控统计与整改
+（7/14/30 天指标分子分母、分母为零不画假率、取消原因分布、整改登记/整改/复核、AI 质控分析）
 / assistant 知识检索与知识库管理（检索引用来源与审核状态、新建条目待审核、
 审核通过/退回、种子条目只读）/ profile 我的（退出登录）。
 tabBar：工作台 / 排班 / 患者 / 消息（待办）/ 我的，待办数以 pendingCount 显示角标。
-视觉沿用深海军蓝 + 临床蓝 + 薄荷绿，红色只给急诊/超时/高优先级；
+视觉统一宿主系统配色（宝蓝 `#1e6fd9` 顶栏、彩色图标块、状态胶囊、白卡柔和阴影，无渐变无薄荷绿），红色只给急诊/超时/高优先级；
 rpx 适配、安全区、加载/空/失败重试、onShow 与下拉刷新齐全；字段可选兼容，
-缺失显示「未记录」不推断。AI 仅检索与整理，医疗判断由医护负责。
+缺失显示「未记录」不推断。AI 仅检索与整理草稿（新增 6 项与 H5 同接口、默认模板、可选模型润色），不自动发送/保存，医疗判断由医护负责。
 
 ### 导入微信开发者工具步骤
 1. 打开微信开发者工具 → 导入项目 → 选择仓库 `miniapp-staff/` 目录。
-2. AppID：`project.config.json` 中为占位 `touristappid`，替换为院方**医护端**
+2. AppID：`project.config.json` 当前为占位 `touristappid`，替换为院方**医护端**
    小程序 AppID（与患者端分开；无 AppID 时可用测试号/游客模式看界面）。
 3. 接口地址：改 `utils/config.js` 的 `baseUrl` 为院方备案 HTTPS 域名（BFF，
    与患者端共用）；本地联调可勾选「不校验合法域名」或用本地存储
@@ -269,6 +278,7 @@ rpx 适配、安全区、加载/空/失败重试、onShow 与下拉刷新齐全�
 - [ ] 患者查询与详情：完整性、核查勾选回滚、文书缺失状态、问卷审核、摘要审核
 - [ ] 访视分配/记录/退回、交接班新建与逐项确认（仅接收人）、咨询回复
 - [ ] 质控周期切换与分子分母、整改登记→整改→复核闭环
+- [ ] 6 项 AI 草稿入口（核查清单/交接/咨询回复/质控分析/访视结构化/排班解释）生成、编辑、走现有接口保存/发送，不自动落库
 - [ ] 知识检索引用、新建条目待审核不对外、审核通过/退回、种子只读
 - [ ] onShow 刷新、下拉刷新、弱网失败重试、安全区与小屏排版
 - [ ] 真机（iOS/Android 各一台）预览全流程，体验版连测试环境不连生产

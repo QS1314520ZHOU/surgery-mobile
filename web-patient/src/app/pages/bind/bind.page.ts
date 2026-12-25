@@ -62,8 +62,9 @@ export class BindPage implements OnDestroy {
       next: (res) => {
         this.smsSending = false;
         if (res.code === 0) {
-          this.demoCode = res.data.demoCode;
-          this.smsCode = res.data.demoCode;
+          // 真实短信通道不回演示码：不覆盖患者已填验证码，也不把 undefined 写进表单。
+          this.demoCode = res.data.demoCode || '';
+          if (this.demoCode) this.smsCode = this.demoCode;
           this.startCountdown();
         } else {
           this.error = res.message;
@@ -79,6 +80,7 @@ export class BindPage implements OnDestroy {
   get idCardValid(): boolean { return /^[0-9]{3}[0-9Xx]$/.test(this.idCardLast4.trim()); }
 
   submit(): void {
+    if (this.loading || this.smsSending) return;
     this.error = '';
     if (!this.visitID.trim() || !this.name.trim()) {
       this.error = '请输入住院号和姓名';
@@ -103,13 +105,13 @@ export class BindPage implements OnDestroy {
       .subscribe({
         next: (res) => {
           this.loading = false;
-          if (res.code === 0) {
+          if (res.code === 0 && res.data?.token) {
             this.pageCache.clear();
             this.tokens.clear();
             this.tokens.token = res.data.token;
             this.router.navigateByUrl('/');
           } else {
-            this.error = res.message;
+            this.error = res.code === 0 ? '绑定未完成，请重试' : res.message;
           }
         },
         error: (err) => {

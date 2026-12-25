@@ -34,7 +34,8 @@ Page({
           roomText: fmt.fmtRoom(s.operRoom) }));
       let savedId = ''; try { savedId = wx.getStorageSync('home_oper_id') || ''; } catch (e) {}
       const surgery = surgeries.find(s => s.operId === savedId)
-        || surgeries.find(s => s.phase !== 'done') || surgeries[0] || null;
+        || surgeries.find(s => s.phase !== 'done' && s.phase !== 'cancelled')
+        || surgeries[0] || null;
       // 部分请求失败保留此前数据并提示，不清零成「无消息/无待办」
       let partialFail = false;
       let prep = this.data.prep;
@@ -58,7 +59,7 @@ Page({
       let pendingFollowup = this.data.pendingFollowup;
       const tr = await tasksP;
       if (tr) pendingFollowup = ((tr.t && (tr.t.list || tr.t.tasks)) || [])
-        .filter(x => x.status !== 'submitted').length;
+        .filter(x => x.status === 'pending').length;
       else partialFail = true;
       if (prep) { prep.stageTitle = fmt.fmtText(prep.stageTitle);
         (prep.publishedItems || []).forEach(it => { it.title = fmt.fmtText(it.title);
@@ -95,11 +96,15 @@ Page({
   },
   goShortcut(e) {
     const item = this.data.shortcuts[e.currentTarget.dataset.index];
+    if (item.key === 'prep') { this.goPrep(); return; }
     if (item.tab) wx.switchTab({ url: item.url });
     else wx.navigateTo({ url: item.url });
   },
   goPage(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); },
-  goPrep() { wx.navigateTo({ url: '/pages/prep/index' }); },
+  goPrep() {
+    const s = this.data.surgery;
+    wx.navigateTo({ url: '/pages/prep/index' + (s ? '?operId=' + encodeURIComponent(s.operId) : '') });
+  },
   goBind() { wx.navigateTo({ url: '/pages/bind/index' }); },
   async ackNeed() {
     const m = this.data.needAck;

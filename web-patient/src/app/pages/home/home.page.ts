@@ -6,6 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ApiService, SurgerySummary, Prep, MessageItem } from '../../core/api.service';
 import { SpeechService } from '../../core/speech.service';
 import { PageCacheService } from '../../core/page-cache.service';
+import { UnreadService } from '../../core/unread.service';
 
 @Component({selector:'app-home',imports:[FmtDatePipe,FmtTextPipe, OperRoomPipe,RouterLink,IconComponent,BottomNavComponent],
 templateUrl:'./home.page.html',styleUrl:'./home.page.scss'})
@@ -13,6 +14,7 @@ export class HomePage implements OnInit, OnDestroy {
   private api=inject(ApiService); private router=inject(Router);
   speech=inject(SpeechService);
   private pageCache=inject(PageCacheService);
+  private unreadSvc=inject(UnreadService);
   list:SurgerySummary[]=[]; prep:Prep|null=null; primary:SurgerySummary|null=null;
   loading=true; error=''; prepLoading=false; prepError='';
   checked:Record<string,boolean>={};
@@ -49,7 +51,7 @@ export class HomePage implements OnInit, OnDestroy {
         this.loading=false;
         if(res.code!==0){ this.error=res.message||'加载失败'; return; }
         this.list=res.data||[];
-        this.primary=this.list.find(s=>s.phase!=='done'&&s.scheduleFlag!=='已完成')??this.list[0]??null;
+        this.primary=this.list.find(s=>s.phase!=='done'&&s.phase!=='cancelled'&&s.scheduleFlag!=='已完成')??this.list[0]??null;
         if(this.primary){
           try{ this.checked=JSON.parse(localStorage.getItem('prep-notes:'+this.primary.operId)||'{}'); }catch{ this.checked={}; }
           if(this.prep && this.prep.operId!==this.primary.operId) this.prep=null;
@@ -78,7 +80,8 @@ export class HomePage implements OnInit, OnDestroy {
     this.api.ackMessage(m.id).subscribe({
       next:res=>{
         this.msgAckingId='';
-        if(res.code===0){ m.ackedAt=res.data?.ackedAt||new Date().toISOString(); m.read=true; this.saveCache(); }
+        if(res.code===0){ const wasUnread=!m.read; m.ackedAt=res.data?.ackedAt||new Date().toISOString(); m.read=true;
+          if(wasUnread) this.unreadSvc.decrement(); this.saveCache(); }
         else this.msgAckError=res.message||'确认失败，请重试';
       },
       error:err=>{ this.msgAckingId=''; this.msgAckError=err?.error?.message||'确认失败，请重试'; }
@@ -113,13 +116,19 @@ export class HomePage implements OnInit, OnDestroy {
     this.checked[id]=!this.checked[id];
     localStorage.setItem('prep-notes:'+this.primary.operId,JSON.stringify(this.checked));
   }
+  /** 通用清单已确认但医护新发布版本未确认时，仍须可再次确认。 */
+  get prepAckNeeded(){ return !!this.prep && (!this.prep.acknowledgedAt || this.prep.publishedAckStatus==='pending'); }
   acknowledge(){
-    if(!this.primary||!this.prep||this.ackBusy||this.prep.acknowledgedAt) return;
+    if(!this.primary||!this.prep||this.ackBusy||!this.prepAckNeeded) return;
     this.ackBusy=true; this.ackError='';
-    this.api.ackPrep(this.primary.operId,this.prep.contentVersion).subscribe({
+    this.api.ackPrep(this.primary.operId,this.prep.contentVersion,this.prep.publishedVersion).subscribe({
       next:res=>{
         this.ackBusy=false;
-        if(res.code===0 && this.prep){ this.prep={...this.prep,acknowledgedAt:res.data?.acknowledgedAt||new Date().toISOString()}; this.saveCache(); }
+        if(res.code===0 && this.prep){ const at=res.data?.acknowledgedAt||new Date().toISOString();
+          this.prep={...this.prep,acknowledgedAt:this.prep.acknowledgedAt||at,
+            publishedAckAt:this.prep.publishedVersion!=null?at:this.prep.publishedAckAt,
+            publishedAckStatus:this.prep.publishedVersion!=null?'acknowledged':this.prep.publishedAckStatus};
+          this.saveCache(); }
         else this.ackError=res.message||'确认失败，请重试';
       },
       error:err=>{ this.ackBusy=false; this.ackError=err?.error?.message||'确认失败，请重试'; }

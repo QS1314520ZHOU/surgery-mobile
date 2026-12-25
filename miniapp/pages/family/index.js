@@ -4,7 +4,13 @@ const prefs = require('../../utils/prefs');
 Page({
   data: { loading: true, error: '', invalid: '', view: null, token: '', fontClass: '' },
   onLoad(q) { this.setData({ token: (q && q.token) || '' }); },
-  onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
+  onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load();
+    // 家属等候页 60 秒自动刷新（与 H5 家属页/小程序进度页一致），失效后停止。
+    this.stopTimer();
+    this._timer = setInterval(() => { if (!this.data.invalid) this.load(); }, 60000); },
+  onHide() { this.stopTimer(); },
+  onUnload() { this.stopTimer(); },
+  stopTimer() { if (this._timer) { clearInterval(this._timer); this._timer = null; } },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
     const seq = (this._seq = (this._seq || 0) + 1);

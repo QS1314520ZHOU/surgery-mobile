@@ -1,9 +1,22 @@
 const api = require('../../utils/api');
 const prefs = require('../../utils/prefs');
+const wechat = require('../../utils/wechat');
 Page({
   data: { visitID: '', name: '', idCardLast4: '', smsCode: '', sending: false, binding: false, hint: '', fontClass: '',
     formError: '', errVisitID: false, errName: false, errIdCard: false, errSms: false, countdown: 0 },
+  onLoad() { this.tryWechat(); },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); },
+  // 已微信绑定的患者免住院号绑定直接进首页；未绑定则存 bindTicket，
+  // 随本次住院号绑定一并提交。微信未开通时静默走原绑定表单。
+  async tryWechat() {
+    if (api.getToken() || this._wxTried) return;
+    this._wxTried = true;
+    const r = await wechat.tryWechatLogin();
+    if (r && r.token) {
+      prefs.clearPatientLocal();
+      if (api.setToken(r.token)) wx.switchTab({ url: '/pages/home/index' });
+    }
+  },
   onUnload() { this.stopCountdown(); },
   stopCountdown() { if (this._cdTimer) { clearInterval(this._cdTimer); this._cdTimer = null; } },
   // 发送成功后 60 秒倒计时，期间不可重复发送
@@ -23,7 +36,9 @@ Page({
     if (k === 'idCardLast4') patch.errIdCard = false;
     if (k === 'smsCode') patch.errSms = false;
     this.setData(patch); },
-  validate() {
+  // forSms=true 时只校验住院号+姓名（与后端 sendSms/H5 一致），
+  // 不要求先填身份证后四位才能获取验证码。
+  validate(forSms) {
     const visitID = (this.data.visitID || '').trim();
     const name = (this.data.name || '').trim();
     const id4 = (this.data.idCardLast4 || '').trim();
@@ -32,6 +47,10 @@ Page({
         formError: '请填写住院号和姓名' });
       wx.showToast({ title: '请填写住院号和姓名', icon: 'none', duration: 2500 });
       return null;
+    }
+    if (forSms) {
+      this.setData({ errVisitID: false, errName: false, formError: '' });
+      return { visitID, name };
     }
     if (!/^[0-9]{3}[0-9Xx]$/.test(id4)) {
       this.setData({ errIdCard: true, formError: '请输入身份证后四位（末位可为 X）' });
@@ -43,7 +62,7 @@ Page({
   },
   async sendSms() {
     if (this.data.sending || this.data.binding || this.data.countdown > 0) return;
-    const v = this.validate(); if (!v) return;
+    const v = this.validate(true); if (!v) return;
     this.setData({ sending: true });
     try {
       const r = await api.sendSms(v);
@@ -65,9 +84,14 @@ Page({
     }
     this.setData({ binding: true });
     try {
+      const bindTicket = wechat.pendingBindTicket();
       const r = await api.bind(Object.assign({}, v,
-        { smsCode: (this.data.smsCode || '').trim() }));
-      if (r && r.token && !api.setToken(r.token)) throw new Error('绑定信息保存失败，请重试');
+        { smsCode: (this.data.smsCode || '').trim() },
+        bindTicket ? { bindTicket } : {}));
+      if (!r || !r.token) throw new Error('绑定未完成，请重试');
+      // 新会话开始前清掉本机上一位患者数据（草稿/备忘/所选手术）。
+      prefs.clearPatientLocal();
+      if (!api.setToken(r.token)) throw new Error('绑定信息保存失败，请重试');
       wx.showToast({ title: '绑定成功' });
       wx.switchTab({ url: '/pages/home/index' });
     } catch (e) { wx.showToast({ title: e.message || '绑定失败', icon: 'none', duration: 2500 }); }

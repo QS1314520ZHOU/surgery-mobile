@@ -21,10 +21,11 @@ export class EducationPage implements OnInit, OnDestroy {
   ngOnInit(){
     // 返回保留上次阶段与列表，后台刷新不整页闪 loading。
     const cached=this.pageCache.get<{stage:EducationStage;items:EducationItem[]}>('education');
-    if(cached){ this.stage=cached.stage; this.items=cached.items||[]; this.openId=this.items[0]?.id||''; }
+    if(cached){ this.stage=cached.stage; this.loadedStage=cached.stage; this.items=cached.items||[]; this.openId=this.items[0]?.id||''; }
     this.load();
   }
   ngOnDestroy(){ if(this.speech.speakingId.startsWith('edu:')) this.speech.stop(); }
+  private loadedStage:EducationStage='all';
   setStage(s:EducationStage){ if(this.stage===s) return; this.stage=s; this.load(); }
   load(){
     if(!this.items.length) this.loading=true;
@@ -34,15 +35,18 @@ export class EducationPage implements OnInit, OnDestroy {
       next:res=>{
         if(seq!==this.loadSeq) return;
         this.loading=false;
-        if(res.code!==0){ this.error=res.message||'加载失败'; return; }
+        if(res.code!==0){ this.error=res.message||'加载失败';
+          if(this.items.length) this.stage=this.loadedStage; return; }
         let items=res.data.items||[];
         // 兼容旧后端未返回 stage 时不误过滤
         if(this.stage!=='all' && items.some(i=>i.stage)) items=items.filter(i=>i.stage===this.stage);
-        this.items=items;
+        this.items=items; this.loadedStage=this.stage;
         this.openId=this.items[0]?.id||'';
         this.pageCache.set('education',{stage:this.stage,items:this.items});
       },
-      error:err=>{ if(seq!==this.loadSeq) return; this.loading=false; this.error=err?.error?.message||'加载失败，请检查网络后重试'; }
+      error:err=>{ if(seq!==this.loadSeq) return; this.loading=false; this.error=err?.error?.message||'加载失败，请检查网络后重试';
+        // 切换阶段失败时页签回退到列表实际所属阶段，避免标签与内容不一致。
+        if(this.items.length) this.stage=this.loadedStage; }
     });
   }
   toggle(id:string){ this.openId=this.openId===id?'':id; if(this.openId!==id) this.speech.stop(); }

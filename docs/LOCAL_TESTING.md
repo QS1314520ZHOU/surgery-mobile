@@ -6,13 +6,15 @@
 ## 1. 准备
 
 - 微信开发者工具：https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html （免费，个人微信扫码登录）
-- 本地 MongoDB（已有 ORDB 演示库即可）与后端：`cd server && mvn spring-boot:run`（端口 8080）
-- 测试数据：`server/seed_test_data.js` 写入联调数据，`server/cleanup_test_data.js` 默认 dry-run 清理
+- 本地 MongoDB（已有 ORDB 演示库即可；连接可经 `MONGO_URI` / `MONGO_ORDB_URI` / `MONGO_APP_URI` 指定）与后端（JDK 17 或更新）：`cd server && mvn spring-boot:run`（端口 8080）
+- 本地绑定/登录需先开演示通道（默认关闭，生产禁止）：启动后端前设置 `SURGERY_DEMO_SMS_ENABLED=true` + `SURGERY_MOCK_SMS_CODE=<自定演示码>`（患者绑定）、`SURGERY_STAFF_DEMO_ENABLED=true` + `SURGERY_STAFF_DEMO_PASSWORD=<自定演示密码>`（医护登录，仍须是 ORDB `account` 中可登录的工号/登录名）。不开演示通道时短信接口如实报 501、医护只能用手麻原口令。绑定还须填身份证后四位并与 ORDB 记录匹配。
+- AI 功能本地默认模板/检索运行，无需模型即可测 6 项医护 AI 草稿与助手；如需测模型润色，另设 `AI_ENABLED=true` 等 `AI_*` 环境变量连本地 Ollama（见 README）。
+- 测试数据：`server/seed_test_data.js` 与 `server/cleanup_test_data.js` **默认均为 dry-run**（只打印将写入/删除的数量）；真写/真删须显式 `APPLY=true`，且 seed 会直写 ORDB「联调」前缀数据，**禁止在生产库执行**
 
 ## 2. 导入小程序
 
 1. 开发者工具「导入项目」，目录选仓库的 `miniapp/`（患者端）或 `miniapp-staff/`（医护端）
-2. AppID 选「测试号」或使用占位 `touristappid`，不需要医院 AppID
+2. AppID：患者端 `project.config.json` 当前填一个 AppID、医护端为 `touristappid`（描述均注明占位、导入后替换为院方双端各自 AppID）。本地测试可改选「测试号」/游客模式，不需要医院 AppID；不要把本地改的 AppID 提交进仓库
 3. 详情 → 本地设置 → 勾选「不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书」
 4. 把 `utils/config.js` 的 `baseUrl` 临时改成 `http://127.0.0.1:8080`
    （或在调试器 Console 执行 `wx.setStorageSync('api_base_url','http://127.0.0.1:8080')` 后重新编译，不要把本地地址提交进仓库）
@@ -31,11 +33,11 @@
 
 ## 4. 不装开发者工具的替代
 
-- H5 双端：`web-patient` / `web-staff` 本地 `npm start`，业务功能与小程序共用后端，可先验业务
+- H5 双端：患者端 `cd web-patient && npm start`（默认 4200）；医护端须指定端口避免与患者端冲突：`cd web-staff && node node_modules/@angular/cli/bin/ng.js serve --port 4201 --host 127.0.0.1`。业务功能与小程序共用后端（`/api` 代理到 8080），可先验业务
 - 后端单测：`cd server && mvn test`（微信/企微/钉钉均为 mock，不连外网）
 - 接口脚本：`server/flow_verify.ps1` 等联调脚本
 
 ## 5. 报错发回
 
 开发者工具 Console 报错截图、Network 请求/响应、页面截图发回即可定位；
-常见问题：域名校验未关、baseUrl 未改、后端未启动、Mongo 未连。
+常见问题：域名校验未关、baseUrl 未改、后端未启动、Mongo 未连、演示通道环境变量未开（短信 501/医护演示密码不生效）、绑定身份证后四位与演示库记录不匹配。

@@ -24,7 +24,7 @@ export class RealtimeService {
   /** 新事件批次，供消息/留言页自动刷新。 */
   readonly events$ = new Subject<RealtimeEvent[]>();
 
-  private since = '';
+  private since = 0;
   private baselined = false;
   private delay = 30000;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -104,6 +104,8 @@ export class RealtimeService {
   private routeOf(e: RealtimeEvent): string {
     const t = (e.type || '').toLowerCase();
     if (/consult|reply|留言/.test(t)) return '/consult-messages';
+    if (/questionnaire|问卷/.test(t)) return '/preop-questionnaire';
+    if (/prep|准备/.test(t)) return e.operId ? `/progress/${e.operId}` : '/';
     if (/survey|随访/.test(t)) return '/survey';
     if (/progress|进度/.test(t) && e.operId) return `/progress/${e.operId}`;
     return '/messages';
@@ -112,6 +114,8 @@ export class RealtimeService {
   private defaultTitle(e: RealtimeEvent): string {
     const t = (e.type || '').toLowerCase();
     if (/consult|reply/.test(t)) return '医护已回复您的留言';
+    if (/questionnaire/.test(t)) return '术前问卷审核有更新';
+    if (/prep/.test(t)) return '医护发布了新的准备事项';
     if (/schedule|change/.test(t)) return '手术安排有更新，请查看确认';
     return '您有新的消息';
   }

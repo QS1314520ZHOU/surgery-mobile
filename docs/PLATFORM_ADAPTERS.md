@@ -1,9 +1,10 @@
 # 企业微信 / 钉钉后端适配（医护端）
 
-医护端除微信小程序外，支持嵌入企业微信 / 钉钉工作台：免登进医护 H5、
-待办类消息推到应用消息 / 工作通知。患者端仍走微信小程序（见
-`docs/MINIPROGRAM.md`）。后端已实现，**未连真实企业微信/钉钉联调**，
-参数由院方管理员提供后填环境变量即可联调。
+医护端除微信小程序外，后端已支持嵌入企业微信 / 钉钉工作台：免登换医护会话、
+交接班消息推到应用消息 / 工作通知。患者端仍走微信小程序（见
+`docs/MINIPROGRAM.md`）。**未连真实企业微信/钉钉联调**，且医护 H5 前端
+**尚未接免登跳转**（无企微/钉钉 code 获取与 `/api/platform/wecom|dingtalk/login`
+调用代码），参数就绪后仍需前端接线再联调；后端接口填环境变量即可测。
 
 ## 1. 接口
 
@@ -17,8 +18,9 @@
 绑定与日志集合（自有库 `surgery_mobile`）：`platform_bindings`
 （platform+externalId+staffId，防串号）、`platform_bind_tickets`
 （一次性票据只存 SHA-256 哈希，带 platform 字段）、`platform_send_logs`
-（externalId 脱敏，不记 secret/token 全文与消息正文）。建议唯一索引：
-`platform_bindings(platform, externalId)`、`platform_bindings(platform, staffId)`。
+（externalId 脱敏，不记 secret/token 全文与消息正文）。唯一索引 `platform_bindings(platform, externalId)`、`platform_bindings(platform, staffId)`
+已由后端 `AppIndexInitializer` 启动时自动创建（`surgery.mongo.indexes-enabled=false`
+可关、由 DBA 预建）；过期 `platform_bind_tickets` 由定时任务清理（过期后保留 24 小时）。
 
 ## 2. 配置（application.yml + 环境变量，密钥不进仓库）
 
@@ -97,6 +99,7 @@ platform:
 - [ ] 企业微信：交接班创建后接收人收到应用消息，卡片跳转正常
 - [ ] 钉钉：填参数后工作台打开 → 免登 → 首次绑定 → 再次免登直达
 - [ ] 钉钉：交接班创建后接收人收到工作通知，OA 卡片跳转正常
+- [ ] 医护 H5 前端免登跳转已接线（企微网页授权/钉钉免登 code 获取 → login 接口 → needBind 时口令绑定）
 - [ ] 未绑定/未启用时接口如实返回 needBind/501，不伪造身份
 - [ ] 可信域名、可信 IP/白名单、可见范围与权限申请均已配置
 - [ ] 发送失败只记 `platform_send_logs`，主流程不受影响

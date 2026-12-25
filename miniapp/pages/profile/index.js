@@ -18,11 +18,15 @@ Page({
       let shares = this.data.shares, sharesFail = false;
       try {
         const s = await api.familyShares();
-        shares = ((s && s.list) || []).map(x => Object.assign({}, x, {
+        shares = ((s && s.list) || []).map(x => {
+          const status = x.status === 'active' && x.expiresAt
+            && new Date(x.expiresAt).getTime() <= Date.now() ? 'expired' : x.status;
+          return Object.assign({}, x, {
           expiresText: x.expiresAt ? fmt.fmtList(x.expiresAt, '') : '',
-          statusLabel: { active: '生效中', expired: '已过期', revoked: '已撤销' }[x.status] || x.status,
+          status,
+          statusLabel: { active: '生效中', expired: '已过期', revoked: '已撤销' }[status] || status,
           scopeLabel: x.scope === 'progress' ? '仅进度' : '进度+等候提示'
-        }));
+        }); });
       } catch (e) { sharesFail = true; } // 保留旧授权记录，不误报「暂无授权」
       if (seq !== this._seq) return;
       this._loaded = true;
@@ -61,7 +65,15 @@ Page({
       const surgeries = Array.isArray(list) ? list : (list && list.list) || [];
       if (!surgeries.length) { wx.showToast({ title: '暂无手术可授权', icon: 'none', duration: 2500 });
         this.setData({ creating: false }); return; }
-      const r = await api.createFamilyShare({ operId: surgeries[0].operId, scope: 'progress_waiting', expiresInHours: 72 });
+      const primary = surgeries.find(x => x.phase !== 'done' && x.phase !== 'cancelled') || surgeries[0];
+      const req = { operId: primary.operId, scope: 'progress_waiting', expiresInHours: 72 };
+      const sig = JSON.stringify(req);
+      if (sig !== this._idemSig) {
+        this._idemSig = sig;
+        this._idemKey = 'mp-fs-' + Date.now() + '-' + Math.random().toString(36).slice(2, 12);
+      }
+      const r = await api.createFamilyShare(Object.assign({}, req, { idempotencyKey: this._idemKey }));
+      this._idemKey = ''; this._idemSig = '';
       this.setData({ sharePath: '/pages/family/index?token=' + encodeURIComponent(r.shareToken) });
       wx.showToast({ title: '授权已创建' });
       await this.load();
@@ -118,8 +130,15 @@ Page({
           subscribeNote: '订阅消息已开通但模板待配置，请联系医院管理员。' });
         return;
       }
-      wx.requestSubscribeMessage({ tmplIds: templates.slice(0, 3),
-        success: () => this.setData({ subscribing: false, subscribeNote: '订阅授权已提交' }),
+      const tmplIds = templates.slice(0, 3);
+      wx.requestSubscribeMessage({ tmplIds,
+        success: res => {
+          // success 只表示调起完成，须看每个模板的 accept/reject 结果。
+          const accepted = tmplIds.some(id => res && res[id] === 'accept');
+          this.setData({ subscribing: false,
+            subscribeNote: accepted ? '已开启订阅提醒，手术进度变化时将通过微信通知您'
+              : '未开启订阅提醒，可稍后再试；站内消息仍可查看' });
+        },
         fail: () => this.setData({ subscribing: false, subscribeNote: '未开启订阅，可稍后再试' }) });
     } catch (e) {
       this.setData({ subscribing: false,
@@ -139,6 +158,7 @@ Page({
         wx.showToast({ title: e.message || '解除绑定失败，请重试', icon: 'none', duration: 2500 }); return; }
     }
     api.clearToken();
+    prefs.clearPatientLocal();
     wx.reLaunch({ url: '/pages/bind/index',
       fail: () => this.setData({ unbinding: false }) });
   }

@@ -23,6 +23,7 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
   submitting=false; error=''; submitted=false;
   private pageCache=inject(PageCacheService);
   private loadSeq=0;
+  private idemKey=''; private idemSig='';
 
   ngOnInit(){
     const cached=this.pageCache.get<{surgeries:SurgerySummary[];messages:ConsultMessage[];disclaimer:string}>('consult-messages');
@@ -43,7 +44,9 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
     const seq=++this.loadSeq;
     // 关联手术可选：加载失败不阻断留言，仍可不关联手术提交。
     this.api.surgeries().subscribe({
-      next:res=>{ if(seq!==this.loadSeq) return; if(res.code===0){ this.surgeries=res.data||[]; this.saveCache(); } },
+      next:res=>{ if(seq!==this.loadSeq) return; if(res.code===0){ this.surgeries=res.data||[];
+          if(this.operId && !this.surgeries.some(s=>s.operId===this.operId)) this.operId='';
+          this.saveCache(); } },
       error:()=>{ /* 静默降级为不关联手术 */ }
     });
     this.api.consultMessages().subscribe({
@@ -84,11 +87,15 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
     if(!text){ this.error='请填写留言内容'; return; }
     if(text.length>this.maxLength){ this.error=`留言不能超过 ${this.maxLength} 字`; return; }
     this.submitting=true;
-    this.api.submitConsultMessage(text,this.operId||undefined).subscribe({
+    const sig=(this.operId||'')+'|'+text;
+    if(sig!==this.idemSig){ this.idemSig=sig;
+      this.idemKey=globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID()
+        : 'cm-'+Date.now()+'-'+Math.random().toString(36).slice(2,12); }
+    this.api.submitConsultMessage(text,this.operId||undefined,this.idemKey).subscribe({
       next:res=>{
         this.submitting=false;
         if(res.code===0){
-          this.submitted=true; this.content='';
+          this.submitted=true; this.content=''; this.idemKey=''; this.idemSig='';
           if(res.data?.content){ this.messages=[res.data,...this.messages]; this.saveCache(); }
           else this.load();
         } else this.error=res.message||'提交失败，请重试';

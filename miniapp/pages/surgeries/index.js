@@ -27,5 +27,9 @@ Page({
   goPage(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); },
   goProgress(e) {
     wx.navigateTo({ url: '/pages/progress/index?operId=' + encodeURIComponent(e.currentTarget.dataset.id) });
+  },
+  goPrep() {
+    const c = this.data.current;
+    wx.navigateTo({ url: '/pages/prep/index' + (c ? '?operId=' + encodeURIComponent(c.operId) : '') });
   }
 });

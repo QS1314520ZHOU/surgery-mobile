@@ -18,6 +18,7 @@ export class RehabDiaryPage implements OnInit {
   submitting=false; error=''; submitted=false;
   private pageCache=inject(PageCacheService);
   private loadSeq=0; private historySeq=0;
+  private idemKey=''; private idemSig='';
   private historyOperId=''; // 已请求历史的 operId，避免 surgeries 返回后对同一台重复请求
   private entriesOperId=''; // 当前 entries 所属 operId，换台时清掉避免串台显示
 
@@ -64,8 +65,10 @@ export class RehabDiaryPage implements OnInit {
   }
   private isPostOp(s:SurgerySummary){
     const phase=(s.phase||'').toLowerCase();
-    return ['done','completed','complete','postop','post_op','finished'].includes(phase)
-      || ['已完成','术后','手术结束','返回病房'].some(k=>(s.scheduleFlag||'').includes(k)||(s.phaseLabel||'').includes(k));
+    // 与后端 ProgressService.isPostopPhase 一致：done/outRoom/anesEnd/operEnd
+    // （phase 已小写化，故用小写形；anesEnd 标签「复苏中」也须算术后）。
+    return ['done','outroom','anesend','operend','completed','complete','postop','post_op','finished'].includes(phase)
+      || ['已完成','术后','手术结束','返回病房','复苏中'].some(k=>(s.scheduleFlag||'').includes(k)||(s.phaseLabel||'').includes(k));
   }
   loadHistory(){
     if(!this.operId){ this.historyLoading=false; return; } // 无手术不调接口（operId 必填）
@@ -99,10 +102,15 @@ export class RehabDiaryPage implements OnInit {
     this.error=''; this.submitted=false;
     if(this.note.trim().length>1000){ this.error='备注不能超过 1000 字'; return; }
     this.submitting=true;
-    this.api.submitRehabDiary({operId:this.operId,pain:this.pain,activity:this.activity,note:this.note}).subscribe({
+    const entry={operId:this.operId,pain:this.pain,activity:this.activity,note:this.note};
+    const sig=JSON.stringify(entry);
+    if(sig!==this.idemSig){ this.idemSig=sig;
+      this.idemKey=globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID()
+        : 'rd-'+Date.now()+'-'+Math.random().toString(36).slice(2,12); }
+    this.api.submitRehabDiary(entry,this.idemKey).subscribe({
       next:res=>{
         this.submitting=false;
-        if(res.code===0){ this.submitted=true; this.note=''; this.loadHistory(); }
+        if(res.code===0){ this.submitted=true; this.note=''; this.idemKey=''; this.idemSig=''; this.loadHistory(); }
         else this.error=res.message||'保存失败，请重试';
       },
       error:err=>{ this.submitting=false; this.error=err?.error?.message||'保存失败，请重试'; }

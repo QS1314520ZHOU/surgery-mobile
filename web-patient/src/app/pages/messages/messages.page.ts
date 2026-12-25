@@ -7,11 +7,13 @@ import { FmtDatePipe, FmtTextPipe } from '../../core/format.pipe';
 import { Router } from '@angular/router';
 import { ApiService, MessageItem } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
+import { UnreadService } from '../../core/unread.service';
 
 @Component({selector:'app-messages',imports:[IconComponent,FmtDatePipe,FmtTextPipe,BottomNavComponent],
 templateUrl:'./messages.page.html',styleUrl:'./messages.page.scss'})
 export class MessagesPage implements OnInit, OnDestroy {
   private api=inject(ApiService); private router=inject(Router);
+  private unreadSvc=inject(UnreadService);
   private realtime=inject(RealtimeService); private subs=new Subscription();
   list:MessageItem[]=[]; unreadCount=0; loading=true; error=''; markingId='';
   ackingId=''; ackError='';
@@ -43,11 +45,14 @@ export class MessagesPage implements OnInit, OnDestroy {
   }
   typeLabel(t?:string){
     return ({schedule:'排班通知',schedule_change:'排班变更',change:'排班变更',
-      progress:'进度提醒',prep:'术前准备',education:'宣教',
+      progress:'进度提醒',prep:'术前准备',education:'宣教',postop:'术后提醒',info:'通知',
       survey:'术后随访',urgent:'重要通知',system:'系统通知',notice:'通知'} as Record<string,string>)[t||'']||'通知';
   }
   open(m:MessageItem){
-    const go=()=>{ if(m.operId) void this.router.navigate(['/progress',m.operId]); };
+    const go=()=>{
+      if(m.type==='postop') void this.router.navigateByUrl('/survey');
+      else if(m.operId) void this.router.navigate(['/progress',m.operId]);
+    };
     if(m.read){ go(); return; }
     if(this.markingId) return;
     this.markingId=m.id;
@@ -69,7 +74,7 @@ export class MessagesPage implements OnInit, OnDestroy {
         this.ackingId='';
         if(res.code===0){
           m.ackedAt=res.data?.ackedAt||new Date().toISOString();
-          if(!m.read){ m.read=true; this.unreadCount=Math.max(0,this.unreadCount-1); }
+          if(!m.read){ m.read=true; this.unreadCount=Math.max(0,this.unreadCount-1); this.unreadSvc.set(this.unreadCount); }
         } else this.ackError=res.message||'确认失败，请重试';
       },
       error:err=>{ this.ackingId=''; this.ackError=err?.error?.message||'确认失败，请重试'; }

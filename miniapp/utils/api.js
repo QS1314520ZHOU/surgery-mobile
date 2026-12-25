@@ -5,11 +5,14 @@ const TOKEN_KEY = 'patient_token';
 
 function baseUrl() {
   try {
-    const override = wx.getStorageSync('api_base_url') || '';
+    const override = String(wx.getStorageSync('api_base_url') || '').trim().replace(/\/+$/, '');
     // 开发覆盖仅接受 https 或本机 http，拒绝把 token 发往明文/任意地址
-    if (/^https:\/\//.test(override) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(override)) return override;
+    if (/^https:\/\/[^\s/]+/.test(override) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(override)) return override;
   } catch (e) { /* 存储不可用时用默认地址 */ }
-  return config.baseUrl;
+  const configured = String(config.baseUrl || '').trim().replace(/\/+$/, '');
+  // 未配置或仍是占位域名时返回空，request 如实报错，不向占位地址发请求
+  if (!configured || /example\.com/i.test(configured)) return '';
+  return configured;
 }
 function getToken() { try { return wx.getStorageSync(TOKEN_KEY) || ''; } catch (e) { return ''; } }
 function setToken(t) { try { wx.setStorageSync(TOKEN_KEY, t || ''); return true; } catch (e) { return false; } }
@@ -47,11 +50,18 @@ function request(method, path, data, opts) {
   const auth = opts.auth !== false;
   const isFamilyPublic = path.indexOf('/api/family/') === 0;
   return new Promise((resolve, reject) => {
+    const base = baseUrl();
+    if (!base) {
+      const err = new Error('服务地址未配置，请联系管理员');
+      err.code = 'BASE_URL_NOT_CONFIGURED';
+      reject(err);
+      return;
+    }
     const header = { 'content-type': 'application/json' };
     const token = getToken();
     if (auth && token && !isFamilyPublic) header['X-Token'] = token;
     wx.request({
-      url: baseUrl() + path,
+      url: base + path,
       method,
       data: data || {},
       header,
@@ -89,7 +99,8 @@ module.exports = {
   surgeries: () => get('/api/patient/surgeries'),
   progress: (operId) => get('/api/patient/surgeries/progress', { operId }),
   prep: (operId) => get('/api/patient/surgeries/prep', { operId }),
-  ackPrep: (operId, contentVersion) => post('/api/patient/surgeries/prep/ack', { operId, contentVersion }),
+  ackPrep: (operId, contentVersion, publishedVersion) => post('/api/patient/surgeries/prep/ack',
+    publishedVersion == null ? { operId, contentVersion } : { operId, contentVersion, publishedVersion }),
   // 宣教与知识
   education: (stage) => get('/api/patient/education', { stage: stage || 'all' }),
   // 消息
@@ -103,10 +114,10 @@ module.exports = {
   familyView: (shareToken) => get('/api/family/' + encodeURIComponent(shareToken), {}, { auth: false, silent401: true }),
   // 咨询留言
   consultMessages: () => get('/api/patient/consult-messages'),
-  submitConsultMessage: (content, operId) => post('/api/patient/consult-messages', withIdem(operId ? { content, operId } : { content })),
+  submitConsultMessage: (content, operId, idempotencyKey) => post('/api/patient/consult-messages', withIdem(operId ? { content, operId, idempotencyKey } : { content, idempotencyKey })),
   // 术前问卷 / 随访 / 康复日记 / 知识问答
   preopQuestionnaire: (operId) => get('/api/patient/preop-questionnaire', operId ? { operId } : {}),
-  submitPreopQuestionnaire: (operId, answers) => post('/api/patient/preop-questionnaire', withIdem({ operId, answers })),
+  submitPreopQuestionnaire: (operId, answers, idempotencyKey) => post('/api/patient/preop-questionnaire', withIdem({ operId, answers, idempotencyKey })),
   surveyTasks: () => get('/api/patient/surveys/tasks'),
   surveys: () => get('/api/patient/surveys'),
   submitSurvey: (payload) => post('/api/patient/surveys', withIdem(payload)),

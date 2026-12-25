@@ -14,6 +14,8 @@ export class PreopQuestionnairePage implements OnInit {
   answers:PreopAnswers={allergy:'',medication:'',fasting:'',smoking:'',chronic:'',note:''};
   existing:PreopQuestionnaire|null=null;
   loading=true; loadError=''; submitting=false; error=''; submitted=false; confirmSubmit=false;
+  existingError='';
+  private idemKey=''; private idemSig='';
   private pageCache=inject(PageCacheService);
   private loadSeq=0; private existingSeq=0;
   /** 与后端问卷字段长度上限一致。 */
@@ -24,8 +26,8 @@ export class PreopQuestionnairePage implements OnInit {
     const cached=this.pageCache.get<{surgeries:SurgerySummary[];operId:string;existing:PreopQuestionnaire|null}>('preop-questionnaire');
     if(cached){
       this.surgeries=cached.surgeries||[]; this.operId=cached.operId||'';
-      this.existing=cached.existing||null;
-      if(this.existing?.answers) this.answers={...this.answers,...this.existing.answers};
+      this.existing=this.normalizeExisting(cached.existing);
+      if(this.existing?.answers) this.answers={...this.blankAnswers(),...this.existing.answers};
     }
     this.load();
   }
@@ -43,9 +45,9 @@ export class PreopQuestionnairePage implements OnInit {
         if(res.code!==0){ this.loadError=res.message||'加载失败'; return; }
         this.surgeries=res.data||[];
         if(!this.surgeries.some(s=>s.operId===this.operId)){
-          const primary=this.surgeries.find(s=>s.phase!=='done'&&s.scheduleFlag!=='已完成')??this.surgeries[0];
+          const primary=this.surgeries.find(s=>s.phase!=='done'&&s.phase!=='cancelled'&&s.scheduleFlag!=='已完成')??this.surgeries[0];
           this.operId=primary?.operId||'';
-          this.existing=null;
+          this.existing=null; this.answers=this.blankAnswers();
         }
         this.saveCache();
         if(this.operId) this.loadExisting();
@@ -53,29 +55,44 @@ export class PreopQuestionnairePage implements OnInit {
       error:err=>{ if(seq!==this.loadSeq) return; this.loading=false; this.loadError=err?.error?.message||'加载失败，请检查网络后重试'; }
     });
   }
-  onSurgeryChange(){ this.existing=null; this.submitted=false; this.error=''; this.confirmSubmit=false; this.saveCache(); this.loadExisting(); }
+  private blankAnswers():PreopAnswers{ return {allergy:'',medication:'',fasting:'',smoking:'',chronic:'',note:''}; }
+  /** 后端无问卷返回 submitted:false 的空视图，绝不能当已提交锁死表单；审核意见字段 comment 归一化。 */
+  private normalizeExisting(q:PreopQuestionnaire|null|undefined):PreopQuestionnaire|null{
+    if(!q || q.submitted===false || (!q.answers && !q.submittedAt && !q.reviewStatus)) return null;
+    return {...q,reviewComment:q.reviewComment||q.comment||undefined};
+  }
+  onSurgeryChange(){
+    // 换台必须清掉上一台答卷，避免把 A 台答案提交到 B 台。
+    this.existing=null; this.answers=this.blankAnswers();
+    this.submitted=false; this.error=''; this.existingError=''; this.confirmSubmit=false;
+    this.saveCache(); this.loadExisting();
+  }
   loadExisting(){
     if(!this.operId) return;
     const operId=this.operId;
     const seq=++this.existingSeq;
+    this.existingError='';
     this.api.preopQuestionnaire(operId).subscribe({
       next:res=>{
         if(seq!==this.existingSeq || operId!==this.operId) return;
-        if(res.code!==0) return;
+        if(res.code!==0){ this.existingError='已填问卷加载失败，请重试后再填写，避免覆盖已提交内容'; return; }
         const data=res.data as PreopQuestionnaire|{list:PreopQuestionnaire[]}|null;
         const list=Array.isArray((data as {list?:PreopQuestionnaire[]})?.list)
           ? (data as {list:PreopQuestionnaire[]}).list : (data?[data as PreopQuestionnaire]:[]);
-        this.existing=list.find(q=>!q.operId||q.operId===operId)??list[0]??null;
-        if(this.existing?.answers) this.answers={...this.answers,...this.existing.answers};
+        this.existing=this.normalizeExisting(list.find(q=>!q.operId||q.operId===operId)??list[0]??null);
+        this.answers=this.existing?.answers
+          ? {...this.blankAnswers(),...this.existing.answers} : this.blankAnswers();
         this.saveCache();
       },
-      error:()=>{ /* 尚无问卷或接口未就绪：保留空白表单可填写 */ }
+      // 加载失败时禁止按空白问卷提交覆盖已审核答卷（与小程序口径一致）。
+      error:()=>{ if(seq===this.existingSeq && operId===this.operId)
+        this.existingError='已填问卷加载失败，请重试后再填写，避免覆盖已提交内容'; }
     });
   }
   get reviewStatus(){ return this.existing?.reviewStatus||''; }
-  get canEdit(){ return !this.existing || this.reviewStatus==='need_more'; }
+  get canEdit(){ return !this.existingError && (!this.existing || this.reviewStatus==='need_more'); }
   reviewLabel(){
-    return ({pending:'待医护审核',approved:'医护已审核',need_more:'需补充信息'} as Record<string,string>)[this.reviewStatus]||'已提交';
+    return ({pending:'待医护审核',reviewed:'医护已审核',approved:'医护已审核',need_more:'需补充信息'} as Record<string,string>)[this.reviewStatus]||'已提交';
   }
   private validate():boolean{
     const labels:Record<keyof PreopAnswers,string>={
@@ -101,11 +118,16 @@ export class PreopQuestionnairePage implements OnInit {
     this.error=''; this.submitted=false;
     if(!this.validate()){ this.confirmSubmit=false; return; }
     this.submitting=true;
-    this.api.submitPreopQuestionnaire(this.operId,{...this.answers}).subscribe({
+    // 同一答卷重试复用幂等键（超时重试不重复落库）；改了内容才换新键。
+    const sig=this.operId+'|'+JSON.stringify(this.answers);
+    if(sig!==this.idemSig){ this.idemSig=sig;
+      this.idemKey=globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID()
+        : 'pq-'+Date.now()+'-'+Math.random().toString(36).slice(2,12); }
+    this.api.submitPreopQuestionnaire(this.operId,{...this.answers},this.idemKey).subscribe({
       next:res=>{
         this.submitting=false;
         if(res.code===0){
-          this.submitted=true; this.confirmSubmit=false;
+          this.submitted=true; this.confirmSubmit=false; this.idemKey=''; this.idemSig='';
           this.existing={...(res.data||{}),operId:this.operId,answers:{...this.answers},
             reviewStatus:res.data?.reviewStatus||'pending',
             submittedAt:res.data?.submittedAt||new Date().toISOString()};

@@ -16,14 +16,23 @@ Page({
       const [s, sh] = await Promise.all([api.surgeries(), api.familyShares().catch(() => null)]);
       const surgeries = (Array.isArray(s) ? s : (s && s.list) || [])
         .map(x => Object.assign({}, x, { label: (x.operName || x.name || '手术') + ' · ' + fmt.fmtList(x.planTime, '待定') }));
-      const shares = sh ? ((sh.list) || []).map(x => Object.assign({}, x, {
+      const shares = sh ? ((sh.list) || []).map(x => {
+        // 缓存旧列表时按到期时间复核状态，不把已过期显示为生效中。
+        const status = x.status === 'active' && x.expiresAt
+          && new Date(x.expiresAt).getTime() <= Date.now() ? 'expired' : x.status;
+        return Object.assign({}, x, {
         expiresText: x.expiresAt ? fmt.fmtList(x.expiresAt, '') : '',
         createdText: x.createdAt ? fmt.fmtList(x.createdAt, '') : '',
-        statusLabel: { active: '生效中', expired: '已过期', revoked: '已撤销' }[x.status] || x.status,
-        scopeLabel: x.scope === 'progress' ? '仅进度' : '进度+等候提示' })) : this.data.shares;
+        status,
+        statusLabel: { active: '生效中', expired: '已过期', revoked: '已撤销' }[status] || status,
+        scopeLabel: x.scope === 'progress' ? '仅进度' : '进度+等候提示' }); }) : this.data.shares;
       if (seq !== this._seq) return;
       this._loaded = true;
-      const sIdx = Math.min(this.data.surgeryIndex, Math.max(surgeries.length - 1, 0));
+      // 按 operId 保留已选手术（列表顺序变化时不静默换台）；首次默认非取消/非完成。
+      let sIdx = surgeries.findIndex(x => x.operId === this._operId);
+      if (sIdx < 0) sIdx = surgeries.findIndex(x => x.phase !== 'done' && x.phase !== 'cancelled');
+      if (sIdx < 0) sIdx = 0;
+      this._operId = surgeries[sIdx] ? surgeries[sIdx].operId : '';
       this.setData({ loading: false, error: '', surgeries, shares,
         staleText: sh ? '' : '授权记录刷新失败，以下为此前记录',
         surgeryIndex: sIdx,
@@ -33,6 +42,7 @@ Page({
       else this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
   pickSurgery(e) { const idx = Number(e.detail.value);
+    this._operId = this.data.surgeries[idx] ? this.data.surgeries[idx].operId : '';
     this.setData({ surgeryIndex: idx,
       surgeryLabel: (this.data.surgeries[idx] && this.data.surgeries[idx].label) || '' }); },
   chip(e) { if (this.data.creating) return;
@@ -43,8 +53,15 @@ Page({
     if (!surgery) { wx.showToast({ title: '暂无手术可授权', icon: 'none', duration: 2500 }); return; }
     this.setData({ creating: true });
     try {
-      const r = await api.createFamilyShare({ operId: surgery.operId,
-        scope: this.data.scope, expiresInHours: Number(this.data.hours) });
+      const req = { operId: surgery.operId,
+        scope: this.data.scope, expiresInHours: Number(this.data.hours) };
+      const sig = JSON.stringify(req);
+      if (sig !== this._idemSig) {
+        this._idemSig = sig;
+        this._idemKey = 'mp-fs-' + Date.now() + '-' + Math.random().toString(36).slice(2, 12);
+      }
+      const r = await api.createFamilyShare(Object.assign({}, req, { idempotencyKey: this._idemKey }));
+      this._idemKey = ''; this._idemSig = '';
       this.setData({ sharePath: '/pages/family/index?token=' + encodeURIComponent(r.shareToken) });
       wx.showToast({ title: '授权已创建' });
       await this.load();

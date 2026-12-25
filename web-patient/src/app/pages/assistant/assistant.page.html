@@ -76,7 +76,7 @@
                 @if (item.source) { <span>{{ item.source }}</span> }
                 @if (item.version !== undefined && item.version !== null && item.version !== '') { <span>{{ item.version | versionLabel }}</span> }
                 @if (item.updatedAt) { <span>更新 {{ item.updatedAt | fmtDate:'list' }}</span> }
-                @if (reviewedLabel(item.reviewed)) { <span [class.pending]="item.reviewed === false">{{ reviewedLabel(item.reviewed) }}</span> }
+                @if (reviewedLabel(item.reviewed, item.reviewStatus)) { <span [class.pending]="item.reviewed === false || item.reviewStatus === 'pending'">{{ reviewedLabel(item.reviewed, item.reviewStatus) }}</span> }
               </div>
               <p class="k-snippet">{{ (expandedId === item.id ? (item.body || item.snippet) : item.snippet) | fmtText }}</p>
               @if (expandedId === item.id) {

@@ -71,7 +71,35 @@
         }
       </div>
 
+      @if (prepError && !prep) {
+        <div class="panel"><p class="empty-inline" role="alert">准备事项加载失败：{{ prepError }}
+          <button type="button" class="retry-btn" (click)="load()">重试</button></p></div>
+      }
       @if (prep; as p2) {
+        @if (p2.publishedItems && p2.publishedItems.length) {
+          <div class="panel">
+            <div class="card-head"><span class="ico-block mint" aria-hidden="true"><ui-icon name="book" /></span><span class="card-head-main"><strong>医护发布的准备事项</strong>
+              @if (p2.publishedBy || p2.publishedAt) { <small>发布：{{ p2.publishedBy || '医护' }}@if (p2.publishedAt) { · {{ p2.publishedAt | fmtDate:'list' }} }</small> }</span></div>
+            @for (item of p2.publishedItems; track $index) {
+              <div class="tip-row">
+                <div class="tip-title">{{ item.title | fmtText }}</div>
+                @if (item.detail) { <div class="tip-detail">{{ item.detail | fmtText }}</div> }
+              </div>
+            }
+          </div>
+        }
+        <div class="panel">
+          @if (!prepAckNeeded && p2.acknowledgedAt) {
+            <p class="empty-inline">✓ 已阅读确认 · {{ p2.acknowledgedAt | fmtDate:'list' }}</p>
+          } @else {
+            @if (p2.publishedAckStatus==='pending' && p2.acknowledgedAt) {
+              <p class="empty-inline">医护发布了新的准备事项，请阅读后再次确认</p>
+            }
+            <button type="button" class="btn ack-btn" [disabled]="ackBusy" (click)="acknowledge()">
+              {{ ackBusy ? '提交中…' : '我已阅读确认' }}</button>
+          }
+          @if (ackError) { <p class="empty-inline" role="alert">{{ ackError }}</p> }
+        </div>
         @if (p2.checklist && p2.checklist.length) {
           <div class="panel">
             <div class="card-head"><span class="ico-block sand" aria-hidden="true"><ui-icon name="bell" /></span><span class="card-head-main"><strong>注意事项</strong></span></div>

@@ -61,6 +61,7 @@ Page({
     }
     if (m.type === 'consult_reply' || m.type === 'consult') {
       wx.navigateTo({ url: '/pages/consult/index' }); return; }
+    if (m.type === 'postop') { wx.navigateTo({ url: '/pages/followup/index' }); return; }
     if (m.operId) wx.navigateTo({ url: '/pages/progress/index?operId=' + encodeURIComponent(m.operId) });
   },
   async ack(e) {

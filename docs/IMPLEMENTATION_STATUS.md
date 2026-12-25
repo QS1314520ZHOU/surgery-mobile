@@ -1,7 +1,9 @@
-# 实施状态（第一阶段 P0 + 第二阶段家属授权/随访回收 + 第三阶段质控/知识检索/摘要草稿 + 第四阶段交接班/小程序适配准备 + 业务闭环扩展）
+# 实施状态（四阶段 + 业务闭环扩展 + 双端小程序 + 可选大模型层 + 医护 6 项 AI 草稿）
 
-更新：2026-12-24。需求基线：`docs/围手术期双端移动应用需求文档.md`。
+更新：2026-12-25（各阶段小节为当轮快照，计数/验证以文末最新口径为准）。需求基线：`docs/围手术期双端移动应用需求文档.md`。
 原则：ORDB 只读；所有新增写入只进自有库 `surgery_mobile`。
+注：各阶段小节中「建议唯一/查询索引」多已由后端自动创建（启动唯一索引 +
+定时查询索引自愈，见上线阻断项第 4 条），保留原文作当轮记录。
 
 ## 本轮已实现（后端接口）
 
@@ -189,35 +191,36 @@
 
 ## 上线阻断项（未解决前不得正式上线）
 
-1. **演示通道仍保留**（本轮按要求不删除）：演示短信验证码、医护演示口令。正式环境必须关闭/清空，并接入 HIS 取号 + 真实短信通道、统一身份认证。
+1. **演示通道默认关闭**：演示短信验证码（`SURGERY_DEMO_SMS_ENABLED=true` 且设置 `SURGERY_MOCK_SMS_CODE` 才生效）、医护演示口令（`SURGERY_STAFF_DEMO_ENABLED=true` 且设置 `SURGERY_STAFF_DEMO_PASSWORD` 才生效），值只走环境变量。正式环境必须保持关闭，并接入 HIS 取号 + 真实短信通道、统一身份认证；无真实短信时患者绑定依赖身份证后四位校验（ORDB 无身份证号的存量记录兜底口径待院方确认）。
 2. **RBAC 缺失**：医护端目前仅校验登录，未按岗位（医师/护士/质控）做权限分级；患者详情、文书、质控的可见范围需院方定义后落地。
-3. **Token 无过期与吊销策略**：绑定/会话 token 无有效期、无刷新、无设备绑定；需定过期时长、单设备策略与异常吊销。
-4. **ORDB 只读账号**：当前连接是否只读取决于部署账号权限，代码层无法保证；上线须使用只读账号并核对字段白名单（状态映射、人员关联规则）。
-5. **审计不完整**：已审计：解绑、家属授权创建/撤销、术后访视分配/记录、摘要草稿保存、交接班创建/确认；登录、查看文书、核查确认、待办处理、随访提交、家属查看等关键操作仍需统一审计与保存期限策略。
+3. **Token 已有过期与单会话，吊销/设备策略待定**：医护会话默认 12 小时（`SURGERY_STAFF_SESSION_TTL_HOURS`）、患者绑定默认 720 小时（`SURGERY_PATIENT_SESSION_TTL_HOURS`），过期须重新登录/绑定；同一住院号/医护同时只有一个有效 token（后到者胜，唯一索引收敛）。无刷新、无设备绑定，异常吊销与单设备策略仍需院方定版。
+4. **ORDB 只读账号**：代码层已有只读拦截（`ReadOnlyMongoTemplate` 拦截 ORDB/DataCenter 写操作）且支持 `MONGO_ORDB_URI`（只读）与 `MONGO_APP_URI`（自有库读写）分离连接、未配时回退 `MONGO_URI`；但代码拦截不替代账号权限，上线仍须使用院方只读账号并核对字段白名单（状态映射、人员关联规则）。自有库唯一索引由 `AppIndexInitializer` 启动时自动创建（`surgery.mongo.indexes-enabled=false` 可关、由 DBA 预建；存量重复数据会使单个索引创建失败并告警，须先去重），查询索引由定时任务每日自愈，过期绑定票据由定时任务清理（过期后保留 24 小时）。
+5. **审计仍不完整**：已审计（含 `audit_logs`，不记正文/token 明文）：解绑、家属授权创建/撤销、访视分配/批量分配/记录、摘要草稿保存/审核、交接班创建/整单与逐项确认、待办认领/转交/处理、准备发布、问卷提交/审核、康复日记、消息确认回执、质控整改/复核、咨询留言/回复/转人工/办结、知识条目创建/审核、微信/企微/钉钉绑定与免登。登录成功/失败、查看文书、核查确认、随访提交、家属查看等仍需统一审计与保存期限策略。
 6. **院方待确认**：临床核查项目与责任角色、宣教/准备内容审核发布流程、质控统计口径（分母与周期）、家属授权范围与有效期、数据保存与隐私要求。
 7. **AI 边界**：知识检索与摘要草稿已按确定性模板落地（见第三阶段），但知识条目未院方审核、摘要审核责任未定；禁止将真实病历发往未经院方批准的模型服务，扩围需院方批准。
 
 ## 前端（同轮完成）
 
-- 患者端：底部导航改为首页/手术/消息/我的（共享组件，未读角标），新增手术列表页；首页未读消息置顶、准备阅读确认与本机备忘分离；宣教阶段筛选、消息已读、个人中心（绑定状态/历史入口/解绑确认/大字号）、随访防重复与完整历史、各页加载/空/失败/重试。
-- 医护端：底部导航改为工作台/排班/患者/消息/我的（共享组件，新增 `/schedule`）；手术间筛选且筛选条件经 queryParams 保留；下一台可点进详情；文书缺失明确状态；核查确认人/时间可见且失败回滚；待办可标记处理；质控展示周期/来源/分母。
+- 患者端 H5（16 条路由含家属页）与原生小程序（15 页）：底部导航/tabBar 首页/手术/消息/我的（未读角标）；首页下一步/未读置顶、准备确认与本机备忘分离、宣教阶段筛选、消息已读与确认回执、家属授权/脱敏页、术前问卷、随访防重复与完整历史、康复日记、咨询留言、智能问答、大字号（H5 与小程序均有）、各页加载/空/失败/重试。小程序无独立家属等候页与术前访视摘要页（H5 有 `/waiting/:operId`、`/consult/:operId`），由进度/家属页覆盖。
+- 医护端 H5（13 条路由）与原生小程序（12 页）：底部导航/tabBar 工作台/排班/患者/消息/我的；工作台/急诊/我的病例、排班手术间分组与重叠间隔提示、患者详情（完整性/核查/四类文书/问卷审核/准备发布/摘要草稿审核）、统一待办认领转交处理、访视批量分配、交接逐项确认、咨询回复与转人工、质控周期指标与整改、知识检索/新建/审核。新增 6 项 AI 草稿在 H5 与医护小程序均已接页面入口（患者详情：术前核查清单+访视结构化；交接页：交接草稿；咨询页：回复草稿；质控页：质控分析；排班页：冲突解释），均可编辑后走现有接口保存/发送，不自动落库。
+- 四端视觉已统一宿主系统配色（宝蓝 `#1e6fd9` 顶栏、彩色图标块、状态胶囊、进度时间线、白卡柔和阴影，无渐变无薄荷绿）。
 
 ## 验证说明
 
-- 患者端、医护端均已 `npx ng build` 通过。
-- 后端已用 JDK 17 `javac --release 15` 对真实 Spring/Mongo/Jackson 依赖编译通过；Maven 中央仓库在本环境经代理 SSL 失败，未能跑完整 `mvn package`。
-- 第二、第三、第四阶段后端同样已用上述 javac 方式编译通过；知识检索逻辑另以独立小程序验证命中排序与医疗问题拦截。
+- 患者端、医护端 H5 均已 `npx ng build` 通过（历史轮次记录）。
+- 后端历轮已用 `javac --release 15` 对真实 Spring/Mongo/Jackson 依赖编译通过；Maven 中央仓库在本环境经代理 SSL 失败，未能跑完整 `mvn package`，待本地 `mvn test` / `mvn -DskipTests package` 复跑确认。
+- 双端小程序仅做 JS 语法与 JSON 合法性静态校验，未在微信开发者工具编译、未真机预览（见 `docs/MINIPROGRAM.md`）。
 
 ## 自动化测试（后端单元测试）
 
 - 位置：`server/src/test/java/com/hospital/surgerymobile/service/`，JUnit 5 + Mockito（由 `spring-boot-starter-test` 提供），纯单元测试：mock `MongoTemplate` 与协作 Service，不启动 Spring 上下文、不连真实 Mongo。
-- 覆盖（127 个用例）：`KnowledgeServiceTest`（检索排序/无结果/空查询/来源版本/医疗问题判定/引用/宣教条目）、`StaffHandoverServiceTest`（交接班参数校验、确认 404/403/幂等/成功）、`PatientExtrasServiceFamilyTest`（家属授权 active/expired/revoked 状态、脱敏字段白名单、scope 边界、创建校验与归属）、`StaffServiceStatsTest`（质控分母为 0 时 rate=null、每日量补零、旧比率口径、days 校验）、`PatientFlowServiceMessagesTest`（消息确定性 ID、阶段变更换 ID、未排班无排班通知、取消/急诊/术后消息、已读合并与未读计数）、`BusinessLoopServiceTest`（术前问卷校验/归属/审核、康复日记 pain 校验、准备发布校验与 version 递增）、`BusinessLoopTasksTest`（dueAt 规则、认领/转交/处理状态机、完整性 ok/missing/unknown 与分母、消息 ack 幂等与 needAck 合并）、`QualityConsultServiceTest`（质控整改状态机/校验/404、咨询留言校验/归属/脱敏/回复）、`RemainingListTest`（周转间隔均值中位数与样本不足、每日趋势分母为零、交接逐项确认/工号匹配/幂等、批量分配 skipped、摘要审核流）、`KnowledgeAdminEventsTest`（知识条目创建校验/列表合并种子/审核状态机/患者检索排除 pending 与医护检索标注/已审核引用、事件 since 解析与上限、双端事件聚合）、`WechatServiceTest`（未启用/缺密钥 501、config 不泄密、jscode errcode、bindTicket 绑定/已用/过期、已绑定发会话、access_token 缓存与提前刷新、发送成功/失败日志脱敏、token 失效重试、未配置发送 501、留言回复触发跳过/发送、解绑删除）、`PlatformAdaptersTest`（企业微信/钉钉未启用/缺参数 501、config 不泄密、换码 errcode、外部用户拒绝、bindTicket 绑定/已用/过期/跨平台、已绑定发会话、token 缓存与提前刷新、推送跳过/成功日志脱敏/token 失效重试/业务错误不抛、门面分发）。
+- 历史快照（当轮 127 个用例，后续轮次已扩至文末最新计数）：`KnowledgeServiceTest`（检索排序/无结果/空查询/来源版本/医疗问题判定/引用/宣教条目）、`StaffHandoverServiceTest`（交接班参数校验、确认 404/403/幂等/成功）、`PatientExtrasServiceFamilyTest`（家属授权 active/expired/revoked 状态、脱敏字段白名单、scope 边界、创建校验与归属）、`StaffServiceStatsTest`（质控分母为 0 时 rate=null、每日量补零、旧比率口径、days 校验）、`PatientFlowServiceMessagesTest`（消息确定性 ID、阶段变更换 ID、未排班无排班通知、取消/急诊/术后消息、已读合并与未读计数）、`BusinessLoopServiceTest`（术前问卷校验/归属/审核、康复日记 pain 校验、准备发布校验与 version 递增）、`BusinessLoopTasksTest`（dueAt 规则、认领/转交/处理状态机、完整性 ok/missing/unknown 与分母、消息 ack 幂等与 needAck 合并）、`QualityConsultServiceTest`（质控整改状态机/校验/404、咨询留言校验/归属/脱敏/回复）、`RemainingListTest`（周转间隔均值中位数与样本不足、每日趋势分母为零、交接逐项确认/工号匹配/幂等、批量分配 skipped、摘要审核流）、`KnowledgeAdminEventsTest`（知识条目创建校验/列表合并种子/审核状态机/患者检索排除 pending 与医护检索标注/已审核引用、事件 since 解析与上限、双端事件聚合）、`WechatServiceTest`（未启用/缺密钥 501、config 不泄密、jscode errcode、bindTicket 绑定/已用/过期、已绑定发会话、access_token 缓存与提前刷新、发送成功/失败日志脱敏、token 失效重试、未配置发送 501、留言回复触发跳过/发送、解绑删除）、`PlatformAdaptersTest`（企业微信/钉钉未启用/缺参数 501、config 不泄密、换码 errcode、外部用户拒绝、bindTicket 绑定/已用/过期/跨平台、已绑定发会话、token 缓存与提前刷新、推送跳过/成功日志脱敏/token 失效重试/业务错误不抛、门面分发）。
 - 正常环境运行：`cd server && mvn test`。
 - 本环境 Maven 中央仓库经代理 SSL 失败，改用等价方式实际运行并通过（127/127）：curl 下载 junit-platform-console-standalone 1.9.3、mockito-core 4.5.1、byte-buddy、objenesis 到本地 jars 目录（已有 spring/mongo/jackson），`javac -encoding UTF-8 --release 15 -cp 'jars/*'` 编译 main+test 后，用 junit-platform-console-standalone 以显式 jar 列表为 classpath 扫描运行（控制台不展开 classpath 通配符，需逐个列出 jar）。
 - 未覆盖：需真实 Mongo 的集成路径（绑定/随访落库、待办处理、访视/摘要保存、质控周期聚合的真实字段口径、交接班并发确认），后续在测试库或 Testcontainers 环境补集成测试，并与主流程联调一并验收。
 - 仍需在测试 Mongo 环境执行 `mvn -DskipTests package` 及主流程联调（绑定→消息已读→准备确认→随访去重→医护待办处理→核查→质控；家属授权创建→家属查看→撤销/过期→随访任务→医护访视分配/记录→质控周期指标→知识检索→摘要草稿生成/保存→交接班创建/确认/待办提醒）后方可验收。
 
-## 双端小程序功能覆盖表（2026-12-24 审计，以实际代码为准）
+## 双端小程序功能覆盖表（2026-12-25 复核，以实际代码为准）
 
 状态：已实现 / 部分实现 / 仅接口 / 仅页面 / 待平台联调。
 
@@ -230,8 +233,8 @@
 | 家属授权/撤销/脱敏只读 | ✅ | ✅ | ✅ | 已实现 |
 | AI 知识问答+来源审核 | ✅ | ✅ | ✅ | 已实现 |
 | 咨询留言+回复轮询 | ✅ | ✅ | ✅ | 已实现 |
-| 订阅消息/微信登录 | 入口 | 入口 | 发送/换码已实现 | 待平台联调（AppID/模板） |
-| 大字号设置 | ✅ | ❌ | 本地 | 仅 H5 |
+| 订阅消息/微信登录 | ❌ 无入口 | ⚠️ 患者端「我的」有订阅授权入口；双端均无 `wx.login` 前端接线 | 发送/换码已实现 | 待平台联调（AppID/模板）+ 前端登录接线 |
+| 大字号设置 | ✅ | ✅ 标准/大字/特大字 | 本地 | 已实现 |
 | 医护工作台/急诊/我的病例 | ✅ | ✅ 12页内 | ✅ | 已实现 |
 | 待办认领转交处理/实时角标 | ✅ | ✅ | ✅ | 已实现 |
 | 排班时间轴/重叠提示 | ✅ | ✅ | ✅ | 已实现 |
@@ -241,6 +244,8 @@
 | 咨询回复/质控整改/手术间周转 | ✅ | ✅ | ✅ | 已实现 |
 | AI 知识检索/新建/审核 | ✅ | ✅ | ✅ | 已实现 |
 | 企业微信/钉钉免登推送 | ❌ 前端跳转未做 | ❌ | ✅ | 待平台联调 |
+| 医护 6 项 AI 草稿 | ✅ 页面入口齐全 | ✅ 页面入口齐全 | ✅ | 已实现（模板默认、模型可选） |
+| 急诊/我的病例 | ✅ `/emergency`、`/my-cases` | ⚠️ 工作台覆盖，无独立页 | ✅ `/api/staff/emergency`、`/api/staff/my-cases` | 部分实现 |
 
 未验证：微信开发者工具编译、真机预览、订阅送达、企微/钉钉真实参数联调。
 
@@ -304,7 +309,7 @@
 默认拦截、Ollama/OpenAI 兼容生成、失败回退、医疗拦截不调用模型、A01 已审核
 生成与检索回退、A03 aiSummary 与计数保留、A04 白名单与非法意图丢弃、
 A02 润色与回退；javac --release 15 编译 main+test）。未连真实模型/Mongo
-运行时联调；前端对 `mode=llm/aiSummary/aiDraft/parseMode` 的展示待接入。
+运行时联调；前端对 `mode=llm/aiSummary/aiDraft/parseMode` 的展示已接入（医护 H5 助手/患者详情页显示模式与模型名）。
 
 ## 医护 AI 草稿扩展已实现（后端接口，2026-12-25）
 
@@ -331,10 +336,24 @@ date 为 yyyy-MM-dd（默认今天）。
 | `POST /api/staff/ai/visit-structure {operId,text}` | 校验手术存在（404）；模板按关键词抽取疼痛/恶心呕吐/活动/进食/伤口/体温/睡眠/排尿/排气排便/呼吸/意识精神的原文分句（否定表述原样保留），未提及不编造；返回 `{operId,mode,model?,draftText,entries[{label,value}],note,generatedAt}` | 只喂脱敏后访视文本；模型 JSON 条目标签须在白名单且原文确有对应关键词、数值须全部来自原文，解析/校验失败回退模板抽取。不自动保存，确认后走现有访视记录接口（note 上限 1000 字） |
 | `POST /api/staff/ai/schedule-explain {date?}` | 当日排班（已取消台次不计入）；返回 `{mode,model?,date,draftText,issues[{type:overlap\|short_gap\|missing_time,roomName,detail}],note,generatedAt}`。仅按计划开始时间判定（无预计时长数据，note 已注明）：同手术间同一计划时间=重叠、间隔 <30 分钟=过短、无计划时间=缺失；未记录手术间台次在草稿中单独提示未做同间检测 | 只喂问题摘要计数与手术间号，模型生成概要段、本地问题明细拼接在其后；失败回退模板全文。不自动改排班 |
 
-新增单测 `StaffAiServiceTest`（mock 协作 Service + 假 `LlmService` 子类，
+新增单测 `StaffAiServiceTest`（20 个用例，mock 协作 Service + 假 `LlmService` 子类，
 不连 Mongo/真实模型）：模板回退（llm disabled）、模型不得改核查 status
 （矛盾输出回退/合法润色保留规则状态）、脱敏（手机号/身份证/座机/长
 数字、prompt 不含标识）、参数校验、咨询草稿不自动发送（未调用 reply）
 与剂量守卫、质控异常/无异常/无数据口径、访视抽取与数值守卫、排班
-重叠/短间隔/缺失时间检测。本机无 Java/Maven，未实际运行测试，仅做
-括号/导入/签名静态核查；待本地 `cd server && mvn test` 复跑。
+重叠/短间隔/缺失时间检测；另有 `StaffAiControllerTest`（2 个）覆盖
+鉴权先于参数校验。前端接线：医护 H5 与医护小程序 6 项均已接页面入口
+（见「前端」节），生成结果可编辑，保存/发送走现有业务接口。
+
+**当前测试规模（2026-12-25 静态计数）**：`server/src/test` 共 23 个测试文件、
+249 个 `@Test` 用例（含上述 AI 用例及安全/幂等并发/性能/演示开关/时间格式等
+后续轮次新增的 `SecurityAuditTest`、`IdempotencyConcurrencyTest`、
+`PerformanceAuditTest`、`DemoCodeSwitchTest`、`TimeFormatTest`、
+`GlobalExceptionHandlerTest`）。本文各节 127/134/143/157 等为当轮历史快照。
+本环境无 Java/Maven，未实际运行全量测试；待本地 `cd server && mvn test`
+复跑确认全绿后再更新通过数，不以静态计数冒充通过结果。
+
+**接口清单补记**：本文各表未逐项展开的既有接口包括患者
+`GET /api/patient/surgeries/consult`、`GET /api/patient/surgeries/waiting`，
+医护 `GET /api/staff/emergency`、`GET /api/staff/my-cases`；全量接口以
+`README.md`「API 摘要」与各 Controller 为准。

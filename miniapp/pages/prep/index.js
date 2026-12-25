@@ -17,7 +17,11 @@ Page({
       if (!operId) {
         const list = await api.surgeries();
         const surgeries = Array.isArray(list) ? list : (list && list.list) || [];
-        const s = surgeries.find(x => x.phase !== 'done') || surgeries[0];
+        // 与首页所选手术保持一致（home_oper_id），否则首页看 B 台、准备页确认 A 台。
+        let savedId = ''; try { savedId = wx.getStorageSync('home_oper_id') || ''; } catch (e) {}
+        const s = surgeries.find(x => x.operId === savedId)
+          || surgeries.find(x => x.phase !== 'done' && x.phase !== 'cancelled')
+          || surgeries[0];
         operId = s ? s.operId : '';
       }
       if (!operId) { if (seq !== this._seq) return;
@@ -28,6 +32,8 @@ Page({
         const ackedVersion = wx.getStorageSync('prep_acked_version_' + operId);
         versionChanged = !!(prep.acknowledgedAt && ackedVersion && prep.contentVersion
           && String(ackedVersion) !== String(prep.contentVersion)); } catch (e) {}
+      // 医护新发布版本未确认（后端 publishedAckStatus=pending）同样须再次确认。
+      if (prep.publishedAckStatus === 'pending') versionChanged = true;
       if (seq !== this._seq) return;
       this._loaded = true;
       // 详情/记录口径 yyyy-MM-dd HH:mm；禁食时间为后端原始串，前端格式化不直出
@@ -56,6 +62,7 @@ Page({
     try { wx.setStorageSync('prep_memo_' + this.data.operId, v); } catch (err) {} },
   async ack() {
     if (this.data.acking || !this.data.prep) return;
+    if (this.data.ackText && !this.data.versionChanged) return;
     // 阅读回执二次确认
     const ok = await new Promise(res => wx.showModal({ title: '阅读确认',
       content: '确认已阅读准备事项？', confirmText: '确认', confirmColor: config.colors.primary,
@@ -63,7 +70,7 @@ Page({
     if (!ok) return;
     this.setData({ acking: true });
     try {
-      await api.ackPrep(this.data.operId, this.data.prep.contentVersion);
+      await api.ackPrep(this.data.operId, this.data.prep.contentVersion, this.data.prep.publishedVersion);
       try { wx.setStorageSync('prep_acked_version_' + this.data.operId,
         this.data.prep.contentVersion || ''); } catch (e) {}
       wx.showToast({ title: '已确认阅读' });

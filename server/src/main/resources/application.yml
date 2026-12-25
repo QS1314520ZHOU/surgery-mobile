@@ -70,6 +70,12 @@ surgery:
     patient-ttl-hours: ${SURGERY_PATIENT_SESSION_TTL_HOURS:720}
   demo-sms-enabled: ${SURGERY_DEMO_SMS_ENABLED:false}
   mock-sms-code: ${SURGERY_MOCK_SMS_CODE:}
+  # CORS 默认关闭（空 = 不注册跨域映射）：H5 与 API 同域部署、本地 ng serve
+  # 走 proxy.conf.json 代理，均不需要 CORS。确需浏览器直连跨域时才显式设置
+  # 逗号分隔的来源模式，如 SURGERY_CORS_ALLOWED_ORIGIN_PATTERNS=http://localhost:4200,http://localhost:4201
+  # 禁止配置裸 *（代码层会忽略），生产来源须为院方备案域名。
+  cors:
+    allowed-origin-patterns: ${SURGERY_CORS_ALLOWED_ORIGIN_PATTERNS:}
 
 # 微信小程序（患者端/医护端两套，独立 AppID）：默认关闭；
 # AppSecret 仅经环境变量注入，禁止写入仓库/小程序包体。联调见 docs/MINIPROGRAM.md。

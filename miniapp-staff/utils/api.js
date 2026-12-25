@@ -10,7 +10,10 @@ function baseUrl() {
     if (/^https:\/\/[^\s/]+/.test(override) ||
         /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(override)) return override;
   } catch (e) { /* 存储不可用时用默认地址 */ }
-  return config.baseUrl;
+  const configured = String(config.baseUrl || '').trim().replace(/\/+$/, '');
+  // 未配置或仍是占位域名时返回空，request 如实报错，不向占位地址发请求
+  if (!configured || /example\.com/i.test(configured)) return '';
+  return configured;
 }
 function getToken() { try { return wx.getStorageSync(TOKEN_KEY) || ''; } catch (e) { return ''; } }
 function setToken(t) { try { wx.setStorageSync(TOKEN_KEY, t || ''); return true; } catch (e) { return false; } }
@@ -59,11 +62,18 @@ function request(method, path, data, opts) {
   opts = opts || {};
   const auth = opts.auth !== false;
   return new Promise((resolve, reject) => {
+    const base = baseUrl();
+    if (!base) {
+      const err = new Error('服务地址未配置，请联系管理员');
+      err.code = 'BASE_URL_NOT_CONFIGURED';
+      reject(err);
+      return;
+    }
     const header = { 'content-type': 'application/json' };
     const token = getToken();
     if (auth && token) header['X-Token'] = token;
     wx.request({
-      url: baseUrl() + path,
+      url: base + path,
       method,
       data: data || {},
       header,

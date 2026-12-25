@@ -141,9 +141,10 @@ export class AssistantPage implements OnInit {
     return ({ preop: '术前', day: '手术当天', postop: '术后' } as Record<string, string>)[s || ''] || '';
   }
 
-  reviewedLabel(reviewed?: boolean) {
-    if (reviewed === true) return '已审核';
-    if (reviewed === false) return '待院方审核';
+  reviewedLabel(reviewed?: boolean, reviewStatus?: string) {
+    // app-help 来源只带 reviewStatus，知识检索带 reviewed，两者都认。
+    if (reviewed === true || reviewStatus === 'approved') return '已审核';
+    if (reviewed === false || reviewStatus === 'pending' || reviewStatus === 'returned') return '待院方审核';
     return '';
   }
 
@@ -151,7 +152,7 @@ export class AssistantPage implements OnInit {
     const parts: string[] = [];
     if (s.version !== undefined && s.version !== null && `${s.version}` !== '') parts.push(formatVersion(s.version));
     if (s.updatedAt) parts.push(`更新 ${formatDateValue(s.updatedAt, 'list')}`);
-    const r = this.reviewedLabel(s.reviewed);
+    const r = this.reviewedLabel(s.reviewed, s.reviewStatus);
     if (r) parts.push(r);
     return parts.join(' · ');
   }

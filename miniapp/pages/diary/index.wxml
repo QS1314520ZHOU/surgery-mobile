@@ -17,9 +17,9 @@
           data-value="{{item}}" bindtap="chip">{{item}}</text></view></view>
       <view class="field"><label>备注（选填）</label>
         <textarea class="input area {{errNote ? 'err' : ''}}" value="{{note}}" bindinput="input" maxlength="1000" disabled="{{submitting}}"
-          placeholder="饮食、睡眠、伤口等情况（500字以内）" placeholder-class="ph" />
-        <view class="len-hint {{note.length > 500 ? 'over' : ''}}">{{note.length}}/500</view>
-        <view wx:if="{{errNote}}" class="field-err">备注不能超过 500 字</view></view>
+          placeholder="饮食、睡眠、伤口等情况（1000字以内）" placeholder-class="ph" />
+        <view class="len-hint {{note.length > 1000 ? 'over' : ''}}">{{note.length}}/1000</view>
+        <view wx:if="{{errNote}}" class="field-err">备注不能超过 1000 字</view></view>
       <button hover-class="btn-hover" hover-stay-time="80" class="btn submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submit">保存日记</button>
     </view>
     <view class="card">

@@ -4,6 +4,8 @@ import com.mongodb.ConnectionString;
 import com.mongodb.MongoClientSettings;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -32,6 +34,9 @@ import java.util.concurrent.TimeUnit;
  */
 @Configuration
 public class MongoConfig {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(MongoConfig.class);
 
     @Value("${surgery.mongo.uri}")
     private String uri;
@@ -94,6 +99,12 @@ public class MongoConfig {
     @Bean(destroyMethod = "close")
     public MongoClient ordbMongoClient() {
         validateDbNames(ordbDb, dataCenterDb, appDb);
+        if (ordbUri == null || ordbUri.isBlank()) {
+            // 只告警不打印连接串：回退单连接仅适合本地演示，
+            // 生产必须经 MONGO_ORDB_URI 配置院方只读账号。
+            log.warn("未配置 MONGO_ORDB_URI，ORDB/DataCenter 回退共用连接串"
+                    + "（仅本地演示）；生产须配置只读账号");
+        }
         return MongoClients.create(buildSettings(effectiveUri(ordbUri),
                 connectTimeoutMs, readTimeoutMs, serverSelectionTimeoutMs,
                 maxPoolSize, poolWaitTimeoutMs));

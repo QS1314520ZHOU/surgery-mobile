@@ -25,7 +25,8 @@ Page({
         const list = Array.isArray(data) ? data : (data && data.list) || [];
         if (!list.length) { if (seq !== this._seq) return;
           this._loaded = true; this.setData({ loading: false, progress: null }); return; }
-        operId = list[0].operId;
+        const primary = list.find(s => s.phase !== 'done' && s.phase !== 'cancelled') || list[0];
+        operId = primary.operId;
       }
       const p = await api.progress(operId);
       if (seq !== this._seq) return;
@@ -43,5 +44,9 @@ Page({
     } catch (e) { if (seq !== this._seq) return;
       if (!this._loaded) this.setData({ loading: false, error: e.message || '加载失败' });
       else this.setData({ loading: false }); } // 保留旧进度
-  }
+  },
+  goPrep() {
+    wx.navigateTo({ url: '/pages/prep/index?operId=' + encodeURIComponent(this.data.operId) });
+  },
+  goPage(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); }
 });

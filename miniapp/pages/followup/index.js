@@ -23,17 +23,25 @@ Page({
       const history = h ? ((h.list) || []).map(x => Object.assign({}, x, {
         timeText: fmt.fmtDetail(x.submittedAt || x.createdAt, ''),
         painText: fmt.fmtPain(x.painScore) })) : this.data.history;
-      const pending = tasks.find(x => x.status !== 'submitted');
+      const pending = tasks.find(x => x.status === 'pending');
+      // 当前表单任务已被提交（他端提交/刷新后状态变化）且非本人刚选的记录时，
+      // 自动切到下一待填任务，避免对已提交任务重复填一份。
+      let formOperId = this.data.formOperId;
+      const cur = tasks.find(x => x.operId === formOperId);
+      if (formOperId && this._chosenOperId !== formOperId && (!cur || cur.status === 'submitted'))
+        formOperId = pending ? pending.operId : '';
+      if (!formOperId && pending) formOperId = pending.operId;
       this._loaded = true;
       this.setData({ loading: false, error: '', tasks, history,
         staleText: (!t || !h) ? '部分数据刷新失败，以下含此前记录' : '',
         dueRule: fmt.fmtText(t && t.dueRule) || this.data.dueRule,
-        formOperId: this.data.formOperId || (pending ? pending.operId : '') });
+        formOperId });
     } catch (e) { if (seq !== this._seq) return;
       if (this._loaded) this.setData({ loading: false }); // 保留旧任务/记录
       else this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
-  chooseTask(e) { this.setData({ formOperId: e.currentTarget.dataset.operId }); },
+  chooseTask(e) { this._chosenOperId = e.currentTarget.dataset.operId;
+    this.setData({ formOperId: e.currentTarget.dataset.operId }); },
   painChange(e) { this.setData({ painScore: e.detail.value }); },
   chip(e) { if (this.data.submitting) return;
     const d = {}; d[e.currentTarget.dataset.field] = e.currentTarget.dataset.value; this.setData(d); },
@@ -45,10 +53,17 @@ Page({
       wx.showToast({ title: '补充说明不能超过 500 字（当前 ' + this.data.comment.length + ' 字）', icon: 'none', duration: 2500 }); return; }
     this.setData({ submitting: true });
     try {
-      await api.submitSurvey({ operId: this.data.formOperId, painScore: this.data.painScore,
+      // 同一答卷重试复用幂等键（此前每次 Date.now() 新键，超时重试会重复落库）。
+      const payload = { operId: this.data.formOperId, painScore: this.data.painScore,
         nausea: this.data.nausea, mobility: this.data.mobility, sleep: this.data.sleep,
-        comment: this.data.comment,
-        idempotencyKey: 'mp-' + this.data.formOperId + '-' + Date.now() });
+        comment: this.data.comment };
+      const sig = JSON.stringify(payload);
+      if (sig !== this._idemSig) {
+        this._idemSig = sig;
+        this._idemKey = 'mp-survey-' + Date.now() + '-' + Math.random().toString(36).slice(2, 12);
+      }
+      await api.submitSurvey(Object.assign({}, payload, { idempotencyKey: this._idemKey }));
+      this._idemKey = ''; this._idemSig = ''; this._chosenOperId = '';
       this.setData({ comment: '', formOperId: '' });
       wx.showToast({ title: '随访已提交' });
       await this.load();

@@ -11,8 +11,8 @@ Page({
     if (this.data.sending) return;
     if (!q) { this.setData({ errQuestion: true });
       wx.showToast({ title: '请输入您的问题', icon: 'none', duration: 2500 }); return; }
-    if (q.length > 200) { this.setData({ errQuestion: true });
-      wx.showToast({ title: '问题不能超过 200 字（当前 ' + q.length + ' 字）', icon: 'none', duration: 2500 }); return; }
+    if (q.length > 300) { this.setData({ errQuestion: true });
+      wx.showToast({ title: '问题不能超过 300 字（当前 ' + q.length + ' 字）', icon: 'none', duration: 2500 }); return; }
     const messages = this.data.messages.concat([{ role: 'user', text: q }]);
     this.setData({ messages, question: '', sending: true });
     try {
