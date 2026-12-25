@@ -62,3 +62,4 @@ automation/
 project.config.json
 project.private.config.json
 **/project.private.config.json
+.tools/
