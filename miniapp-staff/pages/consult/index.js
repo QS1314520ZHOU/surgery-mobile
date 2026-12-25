@@ -50,9 +50,13 @@ Page({
     }
   },
   onReply(e) {
+    const id = e.currentTarget.dataset.id;
+    const val = e.detail.value || '';
     const replies = Object.assign({}, this.data.replies);
-    replies[e.currentTarget.dataset.id] = e.detail.value;
-    this.setData({ replies, replyInvalidId: '' });
+    replies[id] = val;
+    const list = this.data.list.map(m =>
+      m.id === id ? Object.assign({}, m, { replyLen: val.length }) : m);
+    this.setData({ replies, list, replyInvalidId: '' });
   },
   async reply(e) {
     const m = this.data.list[e.currentTarget.dataset.index];
@@ -69,9 +73,13 @@ Page({
     this.load();
   },
   onTransferNote(e) {
+    const id = e.currentTarget.dataset.id;
+    const val = e.detail.value || '';
     const notes = Object.assign({}, this.data.transferNotes);
-    notes[e.currentTarget.dataset.id] = e.detail.value;
-    this.setData({ transferNotes: notes });
+    notes[id] = val;
+    const list = this.data.list.map(m =>
+      m.id === id ? Object.assign({}, m, { transferLen: val.length }) : m);
+    this.setData({ transferNotes: notes, list });
   },
   async transferAct(e) {
     const m = this.data.list[e.currentTarget.dataset.index];

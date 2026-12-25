@@ -56,11 +56,11 @@
     <view class="field">
       <label>访视记录</label>
       <input placeholder-class="ph" class="input" placeholder="访视记录（完成/退回时提交）" data-oper-id="{{item.operId}}" bindinput="onNote" maxlength="500" />
-      <view class="len-hint">{{(notes[item.operId] || '').length}}/500</view>
+      <view class="len-hint">{{item.noteLen || 0}}/500</view>
     </view>
     <view class="btn-row">
       <button class="btn sm ghost" disabled="{{item.busy}}" data-oper-id="{{item.operId}}" bindtap="openPatient" hover-class="is-hover" hover-stay-time="80">患者详情</button>
-      <button wx:if="{{!item.done}}" class="btn sm ghost" disabled="{{item.busy}}" data-oper-id="{{item.operId}}" bindtap="toggleSelect" hover-class="is-hover" hover-stay-time="80">{{selected[item.operId] ? '取消选择' : '选择'}}</button>
+      <button wx:if="{{!item.done}}" class="btn sm ghost" disabled="{{item.busy}}" data-oper-id="{{item.operId}}" bindtap="toggleSelect" hover-class="is-hover" hover-stay-time="80">{{item.selected ? '取消选择' : '选择'}}</button>
       <button wx:if="{{!item.done}}" class="btn sm ghost" loading="{{item.busy}}" disabled="{{item.busy}}" data-oper-id="{{item.operId}}" data-index="{{index}}" data-action="assign" bindtap="act" hover-class="is-hover" hover-stay-time="80">分配给我</button>
       <button wx:if="{{!item.done}}" class="btn sm mint" loading="{{item.busy}}" disabled="{{item.busy}}" data-oper-id="{{item.operId}}" data-index="{{index}}" data-action="done" bindtap="act" hover-class="is-hover" hover-stay-time="80">记录并完成</button>
       <button wx:if="{{item.done}}" class="btn sm ghost" loading="{{item.busy}}" disabled="{{item.busy}}" data-oper-id="{{item.operId}}" data-index="{{index}}" data-action="pending" bindtap="act" hover-class="is-hover" hover-stay-time="80">退回待访视</button>

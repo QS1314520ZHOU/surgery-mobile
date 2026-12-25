@@ -7,7 +7,7 @@
       <view class="head-sub">医护回复后会显示在下方记录中</view></view></view>
     <view wx:if="{{surgeries.length}}" class="field"><label>相关手术</label>
       <picker range="{{surgeries}}" range-key="label" value="{{surgeryIndex}}" bindchange="pickSurgery" disabled="{{sending}}">
-        <view class="input picker"><text>{{surgeries[surgeryIndex].label}}</text><text class="chev">›</text></view></picker></view>
+        <view class="input picker"><text>{{surgeryLabel}}</text><text class="chev">›</text></view></picker></view>
     <view class="field"><label>留言内容 <text class="req">*</text></label>
     <textarea class="input area {{errContent ? 'err' : ''}}" value="{{content}}" bindinput="input" maxlength="1000" disabled="{{sending}}"
       placeholder="请描述您的问题（500字以内）" placeholder-class="ph" />

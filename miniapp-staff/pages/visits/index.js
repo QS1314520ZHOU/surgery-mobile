@@ -49,9 +49,17 @@ Page({
     this.setData({ shownList });
   },
   onNote(e) {
+    const operId = e.currentTarget.dataset.operId;
+    const val = e.detail.value || '';
     const notes = Object.assign({}, this.data.notes);
-    notes[e.currentTarget.dataset.operId] = e.detail.value;
-    this.setData({ notes });
+    notes[operId] = val;
+    const patchLen = arr => arr.map(v =>
+      v.operId === operId ? Object.assign({}, v, { noteLen: val.length }) : v);
+    this.setData({
+      notes,
+      list: patchLen(this.data.list),
+      shownList: patchLen(this.data.shownList)
+    });
   },
   async act(e) {
     const { index, action } = e.currentTarget.dataset;
@@ -84,7 +92,14 @@ Page({
     const selected = Object.assign({}, this.data.selected);
     const id = e.currentTarget.dataset.operId;
     if (selected[id]) delete selected[id]; else selected[id] = true;
-    this.setData({ selected, selectedCount: Object.keys(selected).length });
+    const on = !!selected[id];
+    const patchSel = arr => arr.map(v =>
+      v.operId === id ? Object.assign({}, v, { selected: on }) : v);
+    this.setData({
+      selected, selectedCount: Object.keys(selected).length,
+      list: patchSel(this.data.list),
+      shownList: patchSel(this.data.shownList)
+    });
   },
   async batchAssign() {
     const operIds = Object.keys(this.data.selected);

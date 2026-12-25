@@ -2,7 +2,7 @@ const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const prefs = require('../../utils/prefs');
 Page({
-  data: { loading: true, error: '', surgeries: [], surgeryIndex: 0, operId: '',
+  data: { loading: true, error: '', surgeries: [], surgeryIndex: 0, surgeryLabel: '', operId: '',
     pain: 2, activity: '可自主活动', note: '', submitting: false, list: [], errNote: false, staleText: '',
     activityOpts: ['可自主活动', '需搀扶', '卧床为主'] },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
@@ -32,6 +32,7 @@ Page({
       if (seq !== this._seq) return;
       this._loaded = true;
       this.setData({ loading: false, error: '', surgeries, surgeryIndex: idx,
+        surgeryLabel: (surgeries[idx] && surgeries[idx].label) || '',
         operId, list, staleText });
     } catch (e) { if (seq !== this._seq) return;
       if (this._loaded) this.setData({ loading: false }); // 保留旧记录
@@ -40,7 +41,9 @@ Page({
   goConsult() { wx.navigateTo({ url: '/pages/consult/index' }); },
   pickSurgery(e) {
     const idx = Number(e.detail.value);
-    this.setData({ surgeryIndex: idx, operId: this.data.surgeries[idx].operId, list: [] });
+    this.setData({ surgeryIndex: idx,
+      surgeryLabel: (this.data.surgeries[idx] && this.data.surgeries[idx].label) || '',
+      operId: this.data.surgeries[idx].operId, list: [] });
     this.load(); // 日记按所选手术重新查询
   },
   painChange(e) { this.setData({ pain: e.detail.value }); },

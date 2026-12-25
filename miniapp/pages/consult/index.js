@@ -3,7 +3,7 @@ const fmt = require('../../utils/format');
 const prefs = require('../../utils/prefs');
 Page({
   data: { loading: true, error: '', list: [], content: '', sending: false, fontClass: '',
-    surgeries: [], surgeryIndex: 0, operId: '', errContent: false, staleText: '',
+    surgeries: [], surgeryIndex: 0, surgeryLabel: '', operId: '', errContent: false, staleText: '',
     disclaimer: '这里不是急诊通道：如有紧急情况请立即联系病房医护或急诊，不要等待留言回复。' },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); this.startPoll(); },
   onHide() { this.stopPoll(); },
@@ -41,8 +41,14 @@ Page({
       try { const sl = await api.surgeries();
         const surgeries = (Array.isArray(sl) ? sl : (sl && sl.list) || [])
           .map(x => Object.assign({}, x, { label: (x.operName || x.name || '手术') + ' · ' + fmt.fmtList(x.planTime, '待定') }));
-        if (surgeries.length) this.setData({ surgeries, staleText: '',
-          operId: this.data.operId || surgeries[0].operId }); }
+        if (surgeries.length) {
+          let idx = surgeries.findIndex(x => x.operId === this.data.operId);
+          if (idx < 0) idx = 0;
+          this.setData({ surgeries, staleText: '',
+            surgeryIndex: idx,
+            surgeryLabel: surgeries[idx].label || '',
+            operId: this.data.operId || surgeries[0].operId });
+        } }
       catch (e) { this.setData({ staleText: '手术列表刷新失败，留言仍可提交' }); }
       if (!this.data.content) { try { const draft = wx.getStorageSync('consult_draft');
         if (draft) this.setData({ content: draft }); } catch (e) {} }
@@ -63,7 +69,9 @@ Page({
   input(e) { this.setData({ content: e.detail.value, errContent: false });
     try { wx.setStorageSync('consult_draft', e.detail.value); } catch (err) {} },
   pickSurgery(e) { const idx = Number(e.detail.value);
-    this.setData({ surgeryIndex: idx, operId: this.data.surgeries[idx].operId }); },
+    this.setData({ surgeryIndex: idx,
+      surgeryLabel: (this.data.surgeries[idx] && this.data.surgeries[idx].label) || '',
+      operId: this.data.surgeries[idx].operId }); },
   async submit() {
     const content = (this.data.content || '').trim();
     if (!content) { this.setData({ errContent: true }); wx.showToast({ title: '请填写留言内容', icon: 'none', duration: 2500 }); return; }

@@ -3,7 +3,7 @@ const fmt = require('../../utils/format');
 const prefs = require('../../utils/prefs');
 const config = require('../../utils/config');
 Page({
-  data: { loading: true, error: '', surgeries: [], surgeryIndex: 0, shares: [],
+  data: { loading: true, error: '', surgeries: [], surgeryIndex: 0, surgeryLabel: '', shares: [],
     scope: 'progress_waiting', hours: 72, creating: false, sharePath: '', shareTarget: '', fontClass: '', revoking: '', staleText: '',
     scopeOpts: [{ v: 'progress_waiting', label: '进度+等候提示' }, { v: 'progress', label: '仅进度' }],
     hourOpts: [{ v: 24, label: '24小时' }, { v: 72, label: '72小时' }, { v: 168, label: '7天' }] },
@@ -23,14 +23,18 @@ Page({
         scopeLabel: x.scope === 'progress' ? '仅进度' : '进度+等候提示' })) : this.data.shares;
       if (seq !== this._seq) return;
       this._loaded = true;
+      const sIdx = Math.min(this.data.surgeryIndex, Math.max(surgeries.length - 1, 0));
       this.setData({ loading: false, error: '', surgeries, shares,
         staleText: sh ? '' : '授权记录刷新失败，以下为此前记录',
-        surgeryIndex: Math.min(this.data.surgeryIndex, Math.max(surgeries.length - 1, 0)) });
+        surgeryIndex: sIdx,
+        surgeryLabel: (surgeries[sIdx] && surgeries[sIdx].label) || '' });
     } catch (e) { if (seq !== this._seq) return;
       if (this._loaded) this.setData({ loading: false }); // 保留旧记录
       else this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
-  pickSurgery(e) { this.setData({ surgeryIndex: Number(e.detail.value) }); },
+  pickSurgery(e) { const idx = Number(e.detail.value);
+    this.setData({ surgeryIndex: idx,
+      surgeryLabel: (this.data.surgeries[idx] && this.data.surgeries[idx].label) || '' }); },
   chip(e) { if (this.data.creating) return;
     const d = {}; d[e.currentTarget.dataset.field] = e.currentTarget.dataset.value; this.setData(d); },
   async create() {
