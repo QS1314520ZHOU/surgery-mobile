@@ -4,7 +4,6 @@
 .read-row { display: flex; align-items: center; gap: 12rpx; margin-top: 18rpx;
   padding-top: 16rpx; border-top: 2rpx solid var(--line-soft);
   color: var(--muted); font-size: 25rpx; }
-.read-ico { color: var(--blue); font-size: 28rpx; }
 
 .edu-head { display: flex; align-items: center; gap: 20rpx; }
 .card:nth-child(4n+2) .edu-head .ico { background: var(--ico-b-bg); color: var(--ico-b); }

@@ -1,8 +1,8 @@
 .sms-row { display: flex; gap: 16rpx; }
-.sms-input { flex: 1; }
+.sms-input { flex: 1; min-width: 0; }
 .sms-btn { flex-shrink: 0; }
 .hint { margin-top: 12rpx; }
-.card .btn { width: 100%; margin-top: 8rpx; }
+.card .btn { width: 100%; margin-top: 4rpx; }
 
 .hero-head { display: flex; align-items: center; gap: 22rpx; }
 .hero-ico { background: rgba(255, 255, 255, .2); color: #fff; }
@@ -12,7 +12,7 @@
 /* 审计：.card .btn{width:100%} 误伤短信按钮，输入框被挤压；短信按钮恢复自适应 */
 .card .sms-btn { width: auto; margin-top: 0; }
 .hint { display: flex; align-items: center; gap: 12rpx; }
-.hint::before { content: '✓'; width: 40rpx; height: 40rpx; flex-shrink: 0;
+.hint::before { content: '✓'; width: 44rpx; height: 44rpx; flex-shrink: 0;
   border-radius: 50%; background: var(--ok); color: #fff; text-align: center;
-  line-height: 40rpx; font-size: 24rpx; }
+  line-height: 44rpx; font-size: 26rpx; }
 .hint-text { flex: 1; min-width: 0; word-break: break-word; }

@@ -16,7 +16,7 @@
     <view class="s-title">加载中…</view>
     <view class="s-desc">正在加载咨询留言，请稍候。</view>
   </view>
-  <view wx:elif="{{error}}" class="state">
+  <view wx:elif="{{error}}" class="state err">
     <view class="s-ico">!</view>
     <view class="s-title">{{error}}</view>
     <view class="s-desc">咨询留言未能加载，可重试。</view>
@@ -40,12 +40,12 @@
       <text class="muted small">患者留言</text>
       <text class="m-time">{{item.timeText}}</text>
     </view>
-    <view wx:if="{{item.transferText}}" class="notice" style="margin:14rpx 0 0">{{item.transferText}}</view>
+    <view wx:if="{{item.transferText}}" class="notice" style="margin:16rpx 0 0">{{item.transferText}}</view>
     <view wx:if="{{item.reply}}" class="notice ok" style="margin:16rpx 0 0">
       <view class="sub-h" style="margin:0 0 8rpx">已回复</view>
       <view>{{item.reply}}{{item.repliedBy ? '（' + item.repliedBy + '）' : ''}}</view></view>
     <block wx:if="{{!item.replied && item.transferStatus !== 'resolved'}}">
-      <view class="group-label">回复患者</view>
+      <view class="group-label" style="margin-top:26rpx">回复患者</view>
       <view class="form-block">
       <view class="field">
         <label>回复内容</label>

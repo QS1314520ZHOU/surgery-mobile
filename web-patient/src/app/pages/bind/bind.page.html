@@ -1,4 +1,4 @@
-<div class="page">
+<div class="page no-nav-page">
   <div class="page-header">
     <h1>手术麻醉</h1>
     <div class="sub">绑定住院信息，查看手术安排与进度</div>
@@ -33,7 +33,7 @@
         <p class="error">{{ error }}</p>
       }
       <button class="btn" type="button" [disabled]="loading" (click)="submit()">
-        {{ loading ? '绑定中' : '绑定并进入' }}
+        {{ loading ? '绑定中…' : '绑定并进入' }}
       </button>
       <p class="foot-note">请勿绑定非本人信息</p>
     </div>

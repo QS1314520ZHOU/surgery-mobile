@@ -115,7 +115,7 @@
           <button type="button" class="retry-btn" (click)="load()">重试</button>
         </div>
       } @else if (view === 'timeline') {
-        <p class="conflict-note" role="note">横条左边缘为计划时刻（无时长数据，条宽固定，不代表手术时长）；红色为计划时刻重叠，间隔提示按计划时间推算，请人工核对。</p>
+        <p class="conflict-note" role="note">横条左边缘为计划时刻（无时长数据，条宽固定，不代表手术时长）；橙色为计划时刻重叠，间隔提示按计划时间推算，请人工核对。</p>
         @if (rooms.length) {
           <div class="filters room-filters timeline-focus" role="group" aria-label="聚焦手术间">
             <button type="button" [class.active]="!room" [attr.aria-pressed]="!room" (click)="setRoom('')">全部手术间</button>
@@ -232,7 +232,7 @@
       <ng-template #caseCard let-s let-showConflict="showConflict">
         <a class="case-card" [class.has-conflict]="showConflict && conflictNote(s)" [routerLink]="['/patients', s.operId]">
           <div class="case-top"><span><ui-icon name="calendar" /> {{ s.planTime ? (s.planTime | date:'HH:mm') : '时间待定' }}</span>
-            <span class="phase-tag">{{ s.phaseLabel || s.scheduleFlag || '待确认' }}</span>
+            <span class="phase-tag" [class.is-done]="s.phaseLabel === '已完成'">{{ s.phaseLabel || s.scheduleFlag || '待确认' }}</span>
           </div>
           <h3>{{ s.operName || '手术安排' }}</h3>
           <div class="case-info"><strong>{{ s.name || '—' }}</strong>@if (s.strAge) {<span>{{ s.strAge }}</span>}<span>{{ s.operRoom || '—' }} 间</span>

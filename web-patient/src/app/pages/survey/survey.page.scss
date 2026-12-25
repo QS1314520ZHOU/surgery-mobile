@@ -96,3 +96,8 @@ textarea { font-family: "PingFang SC", "MiSans", "HarmonyOS Sans SC", "Noto Sans
 .seg button.on { background: var(--primary-soft); border-color: var(--primary-line); color: var(--primary-deep); }
 .ok-tip { color: #22703f; }
 .hist { border-bottom: 1px solid #eef3fa; }
+
+/* 第三次审计：与全局表单控件对齐（16px、边框 token、分段按钮规格） */
+.sel, textarea { font-size: 16px; border-color: var(--line-strong); }
+.seg button { padding: 10px 16px; font-size: 14px; }
+.ok-tip { margin-bottom: 12px; }

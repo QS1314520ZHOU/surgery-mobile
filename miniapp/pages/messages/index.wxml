@@ -17,8 +17,8 @@
         </view><text class="chev">›</text></view>
       <view class="desc-box msg-body">{{item.content}}</view>
       <view wx:if="{{item.needAck && !item.ackedAt}}" class="ack-row">
-        <text class="tag">需确认收到</text>
-        <button class="btn ack-btn" size="mini" loading="{{item.acking}}" disabled="{{item.acking}}"
+        <text class="tag amber">需确认收到</text>
+        <button class="btn sm" loading="{{item.acking}}" disabled="{{item.acking}}"
           data-index="{{index}}" catchtap="ack">确认收到</button>
       </view>
       <view wx:if="{{item.ackedAt}}" class="ok-line"><text class="ok-ico">✓</text><text>已确认收到 · {{item.ackedText}}</text></view>

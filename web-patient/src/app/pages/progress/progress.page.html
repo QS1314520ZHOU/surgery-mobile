@@ -25,7 +25,7 @@
           <span>{{ d.phaseLabel }}</span>
         </div>
         @if (d.urgent) {
-          <div style="margin-top: 8px"><span class="badge urgent">急诊</span></div>
+          <div class="urgent-line"><span class="badge urgent">急诊</span></div>
         }
         @if (d.operRoom || d.planTime) {
           <div class="meta meta-chips num">

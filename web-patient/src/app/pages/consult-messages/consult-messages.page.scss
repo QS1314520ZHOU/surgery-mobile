@@ -57,3 +57,13 @@ html.large-text .reply-box p:last-child{font-size:16px}
   border: 1px dashed var(--primary-line); color: var(--ink-2);
 }
 .char-count.over { color: var(--alert); }
+
+/* 第三次审计：刷新按钮与别页内容级刷新同高；提示横幅补阴影与字重；
+   半号字收回 13；回复盒与发布事项盒同边框 */
+.refresh-btn { min-height: 40px; }
+.urgent-note { box-shadow: var(--shadow); }
+.new-reply-banner { font-weight: 600; box-shadow: var(--shadow); }
+.reply-title { font-size: 13px; font-weight: 600; }
+.waiting-note { font-size: 13px; padding: 10px 12px; }
+.ok-tip { padding: 10px 12px; }
+.reply-box { border: 1px solid var(--primary-line); }

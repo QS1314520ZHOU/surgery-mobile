@@ -18,7 +18,7 @@
       <view class="field"><label>有效期</label><view class="chips">
         <text wx:for="{{hourOpts}}" wx:key="v" class="chip {{hours===item.v ? 'on' : ''}}"
           data-field="hours" data-value="{{item.v}}" bindtap="chip">{{item.label}}</text></view></view>
-      <button class="btn mint submit" loading="{{creating}}" disabled="{{creating}}" bindtap="create">创建授权</button>
+      <button class="btn submit" loading="{{creating}}" disabled="{{creating}}" bindtap="create">创建授权</button>
       <button wx:if="{{sharePath}}" class="btn ghost submit" open-type="share">分享给家属</button>
     </view>
     <view class="card">
@@ -31,7 +31,7 @@
             <text class="share-scope">{{item.scopeLabel}}</text></view>
           <view class="time share-exp">创建 {{item.createdText}} · 到期 {{item.expiresText}}</view>
         </view>
-        <button wx:if="{{item.status==='active'}}" class="btn ghost mini" size="mini"
+        <button wx:if="{{item.status==='active'}}" class="btn danger-ghost sm"
           data-token="{{item.shareToken}}" bindtap="revoke">撤销</button>
       </view>
     </view>

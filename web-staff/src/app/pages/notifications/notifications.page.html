@@ -80,7 +80,7 @@
       @for (n of visible; track n.id) {
         <article class="note" [class.high]="isHigh(n)" [class.mid]="n.level === 'mid' || n.level === 'medium'" [class.is-done]="!isPending(n)" [class.is-overdue]="isOverdue(n)">
           <div class="note-top">
-            <span class="ico-block ico-sm" [class.is-urgent-ico]="isHigh(n)"><ui-icon name="message" /></span>
+            <span class="ico-block ico-sm" [class.tone-amber]="isHigh(n)"><ui-icon name="message" /></span>
             <span class="lb">{{ n.title }}</span>
             <span class="tm num">{{ n.time ? (n.time | date: 'MM-dd HH:mm') : '' }}</span>
           </div>

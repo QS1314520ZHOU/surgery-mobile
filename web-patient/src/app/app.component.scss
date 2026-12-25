@@ -53,3 +53,7 @@
 .network-banner.recovered { background: var(--ok-soft); border: 0; color: #22703f; }
 .realtime-toast { background: var(--primary); border: 0; }
 .realtime-toast-dot { background: #fff; }
+
+/* 第三次审计：横幅字重与别页提示一致，查看链接用顶栏副字色 */
+.network-banner, .realtime-toast { font-weight: 600; }
+.realtime-toast-go { color: rgba(255,255,255,.85); }

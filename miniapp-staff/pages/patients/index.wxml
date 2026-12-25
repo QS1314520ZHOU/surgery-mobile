@@ -16,7 +16,7 @@
     <view class="s-title">加载中…</view>
     <view class="s-desc">正在查询患者，请稍候。</view>
   </view>
-  <view wx:elif="{{error}}" class="state">
+  <view wx:elif="{{error}}" class="state err">
     <view class="s-ico">!</view>
     <view class="s-title">{{error}}</view>
     <view class="s-desc">患者列表未能加载，可重试。</view>

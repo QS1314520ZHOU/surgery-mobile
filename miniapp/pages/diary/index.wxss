@@ -2,7 +2,6 @@
 .area { min-height: 110rpx; }
 .picker { line-height: 44rpx; }
 .submit { width: 100%; }
-.note { margin-top: 18rpx; }
 .hist { padding: 16rpx 0; border-bottom: 2rpx solid var(--line); }
 .hist-pain { font-weight: 700; font-size: 28rpx; }
 .hist { padding: 18rpx 0; border-bottom: 2rpx solid var(--line-soft); }

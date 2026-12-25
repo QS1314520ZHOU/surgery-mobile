@@ -1,7 +1,6 @@
 /* demo v2 视觉浓度：宝蓝平色页头、白卡大圆角柔和阴影、状态胶囊、
    四色图标块轮换（淡蓝/淡绿/淡橙/淡紫）。无渐变、无薄荷绿大色块；
-   红色只给急诊，橙色只给超时/异常，其余数字黑字。
-   .mint 为历史类名（JS 动态生成），样式为淡蓝胶囊。 */
+   红色只给急诊/撤销，橙色只给超时/异常/待处理，其余数字黑字。 */
 page {
   --blue: #1e6fd9;
   --blue-deep: #174a8b;
@@ -62,9 +61,8 @@ page {
 .tag { display: inline-block; padding: 4rpx 18rpx; border-radius: 999rpx; font-size: 24rpx;
   font-weight: 600; line-height: 1.5; vertical-align: middle;
   background: var(--ico-b-bg); color: var(--blue-deep); }
-.tag.mint { background: var(--ico-b-bg); color: var(--blue-deep); }
 .tag.grey { background: var(--bg); color: var(--muted); }
-.tag.amber, .tag.overdue { background: var(--amber-bg); color: var(--amber); }
+.tag.amber, .tag.overdue { background: var(--amber-bg); color: var(--amber-ink); }
 .tag.danger { background: var(--danger-bg); color: var(--danger); }
 .tag-row { display: flex; align-items: center; gap: 12rpx; flex-wrap: wrap; }
 .status-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
@@ -72,7 +70,6 @@ page {
 .btn { background: var(--blue); color: #fff; border-radius: 20rpx; font-size: 28rpx;
   font-weight: 600; min-height: 88rpx; line-height: 88rpx; padding: 0 36rpx; }
 .btn::after { border: none; }
-.btn.mint { background: var(--blue); }
 .btn.ghost { background: var(--next-bg); color: var(--blue-deep); }
 .btn.danger-ghost { background: var(--danger-bg); color: var(--danger); }
 .btn.sm { min-height: 70rpx; line-height: 70rpx; font-size: 26rpx; padding: 0 28rpx;
@@ -99,7 +96,7 @@ page {
 .chip.on { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
 .switch-row { display: flex; flex-wrap: wrap; gap: 14rpx; margin-bottom: 24rpx; }
 .tabs { display: flex; flex-wrap: wrap; gap: 14rpx; margin-bottom: 20rpx; }
-.tab { padding: 12rpx 30rpx; border-radius: 999rpx; background: #fff; color: var(--muted);
+.tab { padding: 12rpx 30rpx; border-radius: 999rpx; background: #fff; color: var(--muted); font-size: 27rpx;
   border: 2rpx solid var(--line); line-height: 1.45; }
 .tab.active { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
 .filter-label { font-size: 24rpx; color: var(--muted); margin: 0 0 10rpx 2rpx; }
@@ -178,7 +175,7 @@ page {
 .timeline::before { content: ''; position: absolute; left: 14rpx; top: 16rpx; bottom: 16rpx;
   width: 4rpx; background: var(--line); }
 .node { position: relative; padding: 16rpx 0; }
-.node::before { content: ''; position: absolute; left: -44rpx; top: 28rpx; width: 24rpx; height: 24rpx;
+.node::before { content: ''; position: absolute; left: -40rpx; top: 25rpx; width: 24rpx; height: 24rpx;
   border-radius: 50%; background: var(--line); box-sizing: border-box; }
 .node.done::before { background: var(--blue); }
 .node.cur::before { background: #fff; border: 6rpx solid var(--blue); }
@@ -246,6 +243,16 @@ page {
 .page.font-xlarge .muted { font-size: 32rpx; }
 .page.font-xlarge .btn, .page.font-xlarge .input { font-size: 36rpx; }
 .page.font-xlarge .h2 { font-size: 38rpx; }
+.page.font-large .tag, .page.font-large .time, .page.font-large .head-sub { font-size: 27rpx; }
+.page.font-large .chip { font-size: 30rpx; }
+.page.font-large .field label { font-size: 29rpx; }
+.page.font-large .list-row .t { font-size: 31rpx; }
+.page.font-large .list-row .s { font-size: 27rpx; }
+.page.font-xlarge .tag, .page.font-xlarge .time, .page.font-xlarge .head-sub { font-size: 30rpx; }
+.page.font-xlarge .chip { font-size: 33rpx; }
+.page.font-xlarge .field label { font-size: 32rpx; }
+.page.font-xlarge .list-row .t { font-size: 34rpx; }
+.page.font-xlarge .list-row .s { font-size: 30rpx; }
 
 /* 卡片头：彩色图标块 + 标题(+副行) + 右侧胶囊/箭头 */
 .card-head { display: flex; align-items: center; gap: 20rpx; margin-bottom: 20rpx; }
@@ -261,8 +268,8 @@ page {
 .ok-line { display: flex; align-items: center; gap: 14rpx; background: var(--ok-bg);
   color: #1e7a43; border-radius: 20rpx; padding: 18rpx 22rpx; font-size: 26rpx;
   font-weight: 600; margin-top: 16rpx; }
-.ok-line .ok-ico { width: 40rpx; height: 40rpx; flex-shrink: 0; border-radius: 50%;
-  background: var(--ok); color: #fff; text-align: center; line-height: 40rpx; font-size: 24rpx; }
+.ok-line .ok-ico { width: 44rpx; height: 44rpx; flex-shrink: 0; border-radius: 50%;
+  background: var(--ok); color: #fff; text-align: center; line-height: 44rpx; font-size: 26rpx; }
 /* 指标小胶囊行（随访/日记历史） */
 .metric-row { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 14rpx; }
 .metric { background: var(--alt); border-radius: 999rpx; padding: 6rpx 20rpx;
@@ -314,9 +321,9 @@ page {
 /* 空状态行内版：浅底盒 + 图标徽标，不再纯文字一行 */
 .empty-inline { background: var(--alt); border-radius: 20rpx;
   padding: 18rpx 22rpx; }
-.empty-inline .e-ico { width: 52rpx; height: 52rpx; border-radius: 16rpx;
+.empty-inline .e-ico { width: 56rpx; height: 56rpx; border-radius: 16rpx;
   background: var(--ico-b-bg); color: var(--blue); text-align: center;
-  line-height: 52rpx; font-size: 26rpx; }
+  line-height: 56rpx; font-size: 26rpx; }
 .empty-inline + .timeline { margin-top: 8rpx; }
 /* 过期/版本提示条：图标徽标 + 文字 + 独立重试入口 */
 .stale { display: flex; align-items: center; gap: 14rpx; }
@@ -332,3 +339,11 @@ page {
 .desc-box { word-break: break-word; }
 /* 时间线来源行与节点标签拉开 */
 .node .muted { margin-top: 2rpx; }
+
+/* ---- 第三轮审计：分组间距去叠加 / 加载态动效 ---- */
+/* group-title 自带 30rpx 上距，与 field/form-block 的下距叠加成 50rpx+，相邻时收紧 */
+.field + .group-title, .form-block + .group-title { margin-top: 6rpx; }
+.card-head + .group-title { margin-top: 2rpx; }
+/* 加载图标呼吸，与静态空状态/错误态区分 */
+.state.loading::before { animation: state-pulse 1.2s ease-in-out infinite; }
+@keyframes state-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }

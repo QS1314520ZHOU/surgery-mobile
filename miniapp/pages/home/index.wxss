@@ -9,7 +9,7 @@
   border-radius: 20rpx; padding: 18rpx 22rpx; font-size: 26rpx; color: var(--muted); }
 .steps { display: flex; margin-top: 30rpx; }
 .step { flex: 1; position: relative; text-align: center; }
-.step::before, .step::after { content: ''; position: absolute; top: 17rpx; height: 4rpx;
+.step::before, .step::after { content: ''; position: absolute; top: 16rpx; height: 4rpx;
   background: var(--line); }
 .step::before { left: 0; right: 50%; }
 .step::after { left: 50%; right: 0; }
@@ -37,7 +37,7 @@
 .badge { position: absolute; top: 8rpx; right: 14rpx; background: var(--danger); color: #fff;
   border-radius: 999rpx; font-size: 22rpx; font-weight: 600; line-height: 1.4; padding: 0 12rpx; }
 .ack-title { font-weight: 700; font-size: 29rpx; margin: 14rpx 0 8rpx; }
-.ack-card .btn { margin-top: 22rpx; }
+.ack-card .btn { margin-top: 22rpx; width: 100%; box-sizing: border-box; }
 .prep-item { display: flex; gap: 16rpx; padding: 16rpx 0; border-bottom: 2rpx solid var(--line-soft); }
 .prep-num { width: 44rpx; height: 44rpx; flex-shrink: 0; text-align: center; line-height: 44rpx;
   background: var(--ico-b-bg); border-radius: 50%;

@@ -1,2 +1,2 @@
 /* 未关闭整改属异常待处理：橙色标记（红色只留急诊/超时） */
-.tag.danger { background: var(--amber-bg); color: var(--amber); }
+.tag.danger { background: var(--amber-bg); color: var(--amber-ink); }

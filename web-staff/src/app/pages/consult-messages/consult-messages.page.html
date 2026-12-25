@@ -89,7 +89,7 @@
               [disabled]="submittingId === m.id" />
             <div class="note-actions">
               @if (m.transferStatus === 'transferred') {
-                <button type="button" class="process-btn" (click)="transferAct(m, 'resolve')"
+                <button type="button" class="note-link" (click)="transferAct(m, 'resolve')"
                   [disabled]="!!submittingId">转人工办结</button>
               } @else {
                 <button type="button" class="note-link" (click)="transferAct(m, 'transfer')"

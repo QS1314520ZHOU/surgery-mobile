@@ -1,17 +1,16 @@
 
-.top { margin-top: 24rpx; }
 .picker { line-height: 44rpx; }
 .submit { width: 100%; margin-top: 20rpx; }
 .share-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx;
   padding: 20rpx 0; border-bottom: 2rpx solid var(--line); }
-.mini { min-height: 64rpx; line-height: 64rpx; }
 .share-main { flex: 1; min-width: 0; }
 .share-scope { font-size: 27rpx; font-weight: 600; }
 .share-exp { margin-top: 6rpx; }
 .share-row { border-bottom-color: var(--line-soft); }
-.share-row:last-child { border-bottom: none; }
+.share-row:last-child { border-bottom: none; padding-bottom: 6rpx; }
 
 .share-row { gap: 18rpx; }
 
 /* 审计：无手术空状态盒与字段对齐 */
 .no-surg { margin-top: 2rpx; }
+.share-row .btn { flex-shrink: 0; }

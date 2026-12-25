@@ -12,18 +12,16 @@
 .kpi-unit { font-size: 24rpx; font-weight: 400; color: var(--muted); margin-left: 4rpx; }
 .kpi-lab { color: var(--muted); font-size: 24rpx; margin-top: 6rpx; }
 .fam-desc { margin-top: 14rpx; color: var(--muted); font-size: 25rpx; line-height: 1.5; }
-.create { margin-top: 22rpx; width: 100%; box-sizing: border-box; }
+.create { margin-top: 20rpx; width: 100%; box-sizing: border-box; }
 .share-row { display: flex; align-items: center; gap: 18rpx;
-  padding: 22rpx 0; border-bottom: 2rpx solid var(--line-soft); }
+  padding: 20rpx 0; border-bottom: 2rpx solid var(--line-soft); }
 .share-row:last-child { border-bottom: none; padding-bottom: 6rpx; }
 .share-main { flex: 1; min-width: 0; }
 .share-scope { font-size: 27rpx; font-weight: 600; }
-.share-exp { margin-top: 8rpx; color: var(--muted); font-size: 24rpx; }
-.revoke-link { flex-shrink: 0; background: none; color: var(--danger);
-  font-size: 26rpx; line-height: 1.4; padding: 12rpx 4rpx 12rpx 20rpx; margin: 0; }
-.revoke-link::after { border: none; }
+.share-exp { margin-top: 6rpx; color: var(--muted); font-size: 24rpx; }
 .note { margin-top: 16rpx; }
 .unbind { width: 100%; }
 
 /* 审计：家属授权说明改浅底盒（desc-box），不再纯文字一行 */
 .fam-desc { margin-top: 18rpx; }
+.share-row .btn { flex-shrink: 0; }

@@ -4,7 +4,7 @@
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
   <block wx:else>
     <view class="card">
-      <view class="card-head"><text class="ico g">♡</text><view class="h2">随访任务</view></view>
+      <view class="card-head"><text class="ico g">◷</text><view class="h2">随访任务</view></view>
       <view wx:if="{{!tasks.length}}" class="empty in-card"><view class="ico g">◷</view><view class="et">暂无随访任务</view><view class="ed">术后随访任务会出现在这里，请留意消息提醒。</view></view>
       <view wx:for="{{tasks}}" wx:key="operId" class="task {{item.operId===formOperId ? 'active' : ''}}"
           data-oper-id="{{item.operId}}" bindtap="chooseTask">

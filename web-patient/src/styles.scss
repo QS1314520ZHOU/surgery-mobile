@@ -2173,3 +2173,160 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: 0; }
 .busy-dots i:nth-child(2) { animation-delay: .15s; }
 .busy-dots i:nth-child(3) { animation-delay: .3s; }
 @keyframes busy-dot { 0%, 100% { opacity: .25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-2px); } }
+
+/* ============================================================
+   第三次审计补齐（demo v2 浓度不变）
+   表单控件全局化 / 顶栏与卡片间距对齐 / 按钮层级统一 /
+   图标轮换起点统一 / 半号字与字重收口 / 加载态补齐
+   ============================================================ */
+
+/* 按钮字号继承：此前 seg/筛选/刷新/重试等落到 UA 默认小字 */
+button { font-family: inherit; font-size: inherit; }
+button:disabled, .btn:disabled { opacity: .55; }
+
+/* 表单控件：此前 .sel/textarea/.pain/.seg 容器样式只在随访页组件里，
+   术前问卷/康复日记/家属授权/咨询留言的下拉与文本框不满宽、字号不一，
+   康复日记疼痛圆钮与分段按钮更是裸 UA 样式。统一收回全局。 */
+.field input, .field textarea, .sel, textarea {
+  font-size: 16px; border-color: var(--line-strong);
+}
+.sel, textarea { width: 100%; }
+textarea::placeholder { color: var(--ink-3); opacity: .75; }
+.pain-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.pain {
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+  border-radius: 50%; border: 1px solid var(--line); background: #fff;
+  color: var(--ink-2); font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.seg { display: flex; gap: 8px; flex-wrap: wrap; }
+.seg button { font-size: 14px; }
+.hist-top {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 10px; margin-bottom: 4px;
+}
+
+/* 顶距对齐：state-view/status-hero 残留旧 margin-top，首卡比别页低一截 */
+.state-view { margin-top: 0; padding: 28px 20px; }
+.status-hero { margin-top: 0; }
+.family-content .state-view { margin-top: 0; }
+.invalid-card { margin-top: 0; padding: 28px 20px; }
+.chat-empty { padding: 28px 20px; }
+/* 无底栏页（家属只读/绑定）不再预留底栏高度 */
+.family-page, .no-nav-page { padding-bottom: 28px; }
+/* 家属 hero 胶囊与姓名之间此前无间距；节点标题与卡片左缘对齐 */
+.family-name { margin-top: 12px; }
+.section-title.family-section { margin-left: 2px; margin-right: 2px; padding: 0; }
+.services > h2, .section-head { margin: 0 0 10px; }
+.content > .section-title:first-child { margin-top: 0; }
+.updated-line { padding-right: 12px; }
+.ack-error, .share-error, .page-error { margin: 0 12px 12px; }
+
+/* 提示盒统一内边距与下距（此前 10/12、11/13、13/15 三种） */
+.error { margin-bottom: 12px; padding: 10px 12px; }
+.demo-tip { margin-bottom: 12px; }
+.ok-tip { padding: 10px 12px; }
+.ack-done { padding: 10px 12px; font-size: 13px; font-weight: 600; }
+.family-refresh-error { padding: 10px 12px; }
+.hist-note { padding: 10px 12px; border: 1px dashed var(--primary-line); }
+.self-report-note { margin: 0 0 12px; font-size: 13px; }
+.review-banner p { font-size: 13px; }
+.published-box, .fasting-info, .fasting, .share-result { padding: 14px; }
+.share-link { margin-top: 10px; }
+.important-msg .ack-confirm-btn, .important-msg .ack-receipt { margin-top: 12px; }
+.form-panel .foot-note { padding: 12px 0 0; }
+
+/* 分隔线统一 #eef3fa（此前混用 --line 与旧 #d6e2f0） */
+.ack-box { border-top-color: #eef3fa; }
+.msg-ack { border-top: 1px dashed var(--line); }
+.check-row { border-top-color: #eef3fa; }
+.check-row small { font-size: 13px; margin-top: 2px; }
+.task-row { border-top-color: #eef3fa; }
+/* 左侧图标块与首行文字顶对齐 */
+.task-row::before { top: 11px; }
+.panel .tip-row::before { top: 11px; }
+.published-item::before { top: 10px; }
+.msg-row .body { margin-top: 3px; }
+
+/* 字重收口：标题类统一 600（KPI 数字与疼痛胶囊保留 700） */
+.msg-row .title, .important-main strong, .share-top strong,
+.option-list button strong, .published-item strong, .check-row strong,
+.fasting-info strong, .task-banner-top strong, .review-top strong,
+.urgent-note strong, .stage-title, .prep-card h3 { font-weight: 600; }
+
+/* 按钮层级：确认收到与主按钮同高；复制/撤销/订阅同规格；
+   取消/危险按钮此前无内边距；筛选胶囊触控高度补到 44 */
+.ack-confirm-btn { padding: 13px 18px; }
+.copy-btn { padding: 10px 18px; }
+.cancel-btn, .danger-btn { padding: 11px 18px; }
+.share-confirm { background: var(--alert-soft); border-radius: 10px; }
+.menu .confirm-box { padding: 12px 0; }
+.stage-filter button { min-height: 44px; padding: 10px 16px; }
+.refresh-btn { min-height: 40px; padding: 8px 14px; }
+.page-header .refresh-btn { min-height: 36px; padding: 6px 12px; }
+
+/* 顶栏品牌块与刷新圆钮统一 36px，与列表图标块同规格 */
+.brand-symbol { padding: 7px; border-radius: 10px; }
+.brand-symbol ui-icon { width: 22px; height: 22px; }
+.home-header .refresh, .family-header .refresh { padding: 9px; }
+
+/* hero 卡内边距统一 16/14；阶段说明面板底距、时间轴末项收口 */
+.surgery-hero { padding: 16px 14px; }
+.panel.stage { padding-bottom: 16px; }
+.tl-item:last-child { padding-bottom: 8px; }
+.urgent-line { margin: 10px 0 0 58px; }
+.service-wide.diary-entry { padding: 14px; }
+.knowledge .card-head { margin-bottom: 14px; }
+
+/* 状态与元信息胶囊：完成态底色、等候页元信息与家属页一致、时间胶囊内边距 */
+.status.is-done { background: #eef3fa; }
+.wait-hero .meta-chip { background: var(--primary-soft); color: var(--primary-deep); }
+.panel .node .tm, .family-nodes .tm { padding: 3px 10px; }
+
+/* 轨道/节点灰蓝收回 token（此前硬编码旧 #d6e2f0） */
+.phase-track li::before, .tl-item:not(:last-child)::before,
+.panel .node:not(:last-child)::before, .family-nodes .node:not(:last-child)::before,
+.mini-steps li::after { background: var(--line-strong); }
+.phase-track .phase-dot, .tl-dot, .family-nodes .dot,
+.mini-steps li::before { background: var(--line-strong); }
+.switch { background: var(--line-strong); }
+
+/* 图标四色轮换起点统一蓝→绿→橙→紫：
+   此前字段编号/宣教/注意事项/评估行因卡头占位从绿色起转，
+   知识卡从绿色起转；其他手术/咨询留言卡此前不轮换。 */
+.field:nth-of-type(4n+2) label::before { background: #e3eefc; color: #1e6fd9; }
+.field:nth-of-type(4n+3) label::before { background: #e4f4ec; color: #2e9e5b; }
+.field:nth-of-type(4n) label::before { background: #fdf0e2; color: #e8710a; }
+.field:nth-of-type(4n+1) label::before { background: #f0e9fb; color: #7a5fc0; }
+.edu-row:nth-of-type(4n+2) .mark { background: #e3eefc; color: #1e6fd9; }
+.edu-row:nth-of-type(4n+3) .mark { background: #e4f4ec; color: #2e9e5b; }
+.edu-row:nth-of-type(4n) .mark { background: #fdf0e2; color: #e8710a; }
+.edu-row:nth-of-type(4n+1) .mark { background: #f0e9fb; color: #7a5fc0; }
+.panel .tip-row:nth-of-type(4n+2)::before { background: #e3eefc; color: #1e6fd9; }
+.panel .tip-row:nth-of-type(4n+3)::before { background: #e4f4ec; color: #2e9e5b; }
+.panel .tip-row:nth-of-type(4n)::before { background: #fdf0e2; color: #e8710a; }
+.panel .tip-row:nth-of-type(4n+1)::before { background: #f0e9fb; color: #7a5fc0; }
+.panel .tip-row.critical::before { background: var(--alert-soft); color: var(--alert); }
+.panel .row:nth-of-type(4n+2) .k { background: #e3eefc; color: #174a8b; }
+.panel .row:nth-of-type(4n+3) .k { background: #e4f4ec; color: #22703f; }
+.panel .row:nth-of-type(4n) .k { background: #fdf0e2; color: #93500a; }
+.panel .row:nth-of-type(4n+1) .k { background: #f0e9fb; color: #7a5fc0; }
+.k-card:nth-of-type(4n+1) .ico-block { background: #e3eefc; color: #1e6fd9; }
+.k-card:nth-of-type(4n+2) .ico-block { background: #e4f4ec; color: #2e9e5b; }
+.k-card:nth-of-type(4n+3) .ico-block { background: #fdf0e2; color: #e8710a; }
+.k-card:nth-of-type(4n) .ico-block { background: #f0e9fb; color: #7a5fc0; }
+.other-row:nth-of-type(4n+2) .ico-block { background: #e4f4ec; color: #2e9e5b; }
+.other-row:nth-of-type(4n+3) .ico-block { background: #fdf0e2; color: #e8710a; }
+.other-row:nth-of-type(4n) .ico-block { background: #f0e9fb; color: #7a5fc0; }
+.msg-card:nth-of-type(4n+2) .ico-block { background: #e4f4ec; color: #2e9e5b; }
+.msg-card:nth-of-type(4n+3) .ico-block { background: #fdf0e2; color: #e8710a; }
+.msg-card:nth-of-type(4n) .ico-block { background: #f0e9fb; color: #7a5fc0; }
+
+/* 刷新中图标旋转（此前仅置灰，无进行中反馈） */
+.refresh:disabled ui-icon, .refresh-btn:disabled ui-icon {
+  animation: refresh-spin 1s linear infinite;
+}
+@keyframes refresh-spin { to { transform: rotate(360deg); } }
+/* 裸文字按钮定版 14px，避免大字号模式下与相邻胶囊字号脱节 */
+.refresh-btn, .retry-btn, .copy-btn, .revoke-btn, .cancel-btn, .danger-btn,
+.stage-filter button, .state button { font-size: 14px; }
+.page-header .refresh-btn { font-size: 13px; }

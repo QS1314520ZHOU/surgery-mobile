@@ -15,18 +15,18 @@
     <view class="s-title">加载中…</view>
     <view class="s-desc">正在汇总今日手术与待办，请稍候。</view>
   </view>
-  <view wx:elif="{{error}}" class="state">
+  <view wx:elif="{{error}}" class="state err">
     <view class="s-ico">!</view>
     <view class="s-title">{{error}}</view>
     <view class="s-desc">数据未能加载，可重试；如持续失败请联系信息科。</view>
     <button class="btn ghost" bindtap="load">重试</button>
   </view>
   <block wx:else>
-    <view class="grid" style="margin-bottom:24rpx">
+    <view class="grid">
       <view class="stat" bindtap="goSchedule" data-status=""><view class="num">{{today.total || 0}}</view><view class="lab">今日手术</view></view>
       <view class="stat" bindtap="goSchedule" data-status="进行中"><view class="num">{{today.inProgress || 0}}</view><view class="lab">进行中</view></view>
       <view class="stat" bindtap="goSchedule" data-status="已完成"><view class="num">{{today.done || 0}}</view><view class="lab">已完成</view></view>
-      <view class="stat danger" bindtap="goSchedule" data-status="急诊"><view class="num {{today.urgent ? 'danger' : ''}}">{{today.urgent || 0}}</view><view class="lab">急诊</view></view>
+      <view class="stat {{today.urgent ? 'danger' : ''}}" bindtap="goSchedule" data-status="急诊"><view class="num {{today.urgent ? 'danger' : ''}}">{{today.urgent || 0}}</view><view class="lab">急诊</view></view>
       <view class="stat" bindtap="goSchedule" data-status="待接"><view class="num">{{today.pending || 0}}</view><view class="lab">待接台</view></view>
       <view class="stat" bindtap="go" data-url="/pages/visits/index?filter=pending">
         <view class="num">{{visitPending == null ? '—' : visitPending}}</view><view class="lab">待访视</view></view>
@@ -48,7 +48,7 @@
         <view class="quote">{{workSummary.summaryText}}</view>
         <view class="note-block" style="margin-top:12rpx">
           {{workSummary.date || ''}} · 高优先级 {{workSummary.highPriorityCount || 0}} · 已超时 {{workSummary.overdueCount || 0}} · 仅辅助导航，处理状态以业务记录为准</view>
-        <view style="margin-top:10rpx">
+        <view>
           <view wx:for="{{workSummary.sections}}" wx:key="key" class="list-row" data-entry="{{item.entry}}" bindtap="goSummarySection">
             <view class="ico ico-sm {{index % 4 === 1 ? 'g' : index % 4 === 2 ? 'a' : index % 4 === 3 ? 'p' : 'b'}}">✓</view>
             <view class="lr-main"><view class="lr-title" style="font-size:27rpx">{{item.label}}</view></view>
@@ -58,7 +58,7 @@
         </view>
         <view wx:if="{{workSummary.note}}" class="note-block" style="margin-top:12rpx">{{workSummary.note}}</view>
       </block>
-      <view wx:else class="empty-inline" style="margin-top:8rpx">
+      <view wx:else class="empty-inline">
         <text class="e-ico">○</text>
         <text style="flex:1">{{summaryError || '工作汇总加载中…'}}</text>
         <button wx:if="{{summaryError}}" class="btn sm ghost" bindtap="load">重试</button>
@@ -79,7 +79,7 @@
       </view>
     </view>
     <view wx:if="{{emergency.length}}" class="card urgent">
-      <view class="sec-head"><view class="ico a">!</view>
+      <view class="sec-head"><view class="ico danger">!</view>
         <view class="sec-main"><view class="h2">急诊看板</view></view>
         <text class="tag danger">{{emergency.length}} 台</text></view>
       <view wx:for="{{emergency}}" wx:key="operId" class="list-row" data-oper-id="{{item.operId}}" bindtap="openCase">
@@ -97,7 +97,7 @@
         <view class="sec-main"><view class="h2">我的病例</view></view>
         <text class="tag">{{myCases.length}} 台</text></view>
       <view wx:for="{{myCases}}" wx:key="operId" class="list-row" data-oper-id="{{item.operId}}" bindtap="openCase">
-        <view class="ava g">◉</view>
+        <view class="ava b">◉</view>
         <view class="lr-main">
           <view class="lr-title">{{item.name || '患者'}} · {{item.operName || '手术未记录'}}</view>
           <view class="lr-sub">{{item.operRoom || '手术间待定'}}</view>

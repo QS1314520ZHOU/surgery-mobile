@@ -36,3 +36,6 @@
 .row { grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 11px 0; }
 .row .v { text-align: right; font-weight: 600; overflow-wrap: anywhere; }
 .panel > .row:last-of-type { border-bottom: 0; }
+
+/* 第三次审计：长值换行方式与别页一致 */
+.v { word-break: normal; overflow-wrap: anywhere; }

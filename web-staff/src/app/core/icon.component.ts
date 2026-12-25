@@ -1,7 +1,7 @@
 import { Component, Input } from '@angular/core';
 @Component({
   selector: 'ui-icon',
-  template: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="paths[name] || ''" /></svg>`,
+  template: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="paths[name] || ''" /></svg>`,
   styles: [':host{display:inline-flex;width:24px;height:24px;flex-shrink:0}svg{width:100%;height:100%}']
 })
 export class IconComponent {

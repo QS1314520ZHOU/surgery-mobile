@@ -102,3 +102,9 @@
 .node { border-bottom: 1px solid #eef3fa; }
 .dot { width: 12px; height: 12px; background: #d6e2f0; }
 .node.done .dot { background: var(--primary); }
+
+/* 第三次审计：hero 内边距、姓名与节点字号与家属/进度页对齐 */
+.wait-hero { padding: 16px 14px; }
+.wait-name { font-size: 14px; }
+.node { font-size: 15px; }
+.dot { background: var(--line-strong); }

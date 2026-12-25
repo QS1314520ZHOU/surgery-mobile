@@ -125,7 +125,7 @@
 
       <div class="section-title"><span class="sec-ico tone-amber"><ui-icon name="user" /></span>工作量 · 人员维度（应用内操作量）</div>
       @if (d.workload?.byPerson?.list?.length) {
-        <div class="chart room-table" role="table" aria-label="人员工作量">
+        <div class="chart room-table workload-table" role="table" aria-label="人员工作量">
           @for (p of d.workload!.byPerson!.list; track p.staffName) {
             <div class="room-row" role="row">
               <span>{{ p.staffName }}</span>
@@ -135,7 +135,7 @@
           }
         </div>
       } @else {
-        <div class="state-view"><p>该周期暂无可归属到人的应用内操作记录。</p></div>
+        <p class="inline-empty inline-empty--card">该周期暂无可归属到人的应用内操作记录。</p>
       }
       @if (d.workload?.byPerson?.note) {
         <p class="source-note">{{ d.workload?.byPerson?.note }}</p>
@@ -181,7 +181,7 @@
           <span class="c num">{{ c.count }} · {{ cancelPercent(c.rate, c.count) }}</span>
         </div>
       } @empty {
-        <div class="state-view"><p>暂无质控取消记录。</p></div>
+        <p class="inline-empty inline-empty--card">暂无质控取消记录。</p>
       }
     } } @else {
       <div class="state-view"><p>暂无质控数据。</p><button type="button" class="retry-btn" (click)="load()">重试</button></div>
@@ -295,5 +295,5 @@
       }
     }
   </div>
-  <app-bottom-nav />
+  <app-bottom-nav active="/" />
 </div>

@@ -2634,3 +2634,120 @@ a.board-row:nth-of-type(4n) .board-room{background:#f0e9fb;color:#7a5fc0}a.board
 .bubble-sources{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .knowledge-meta:empty{display:none}
 @media (max-width:340px){.chat-empty,.chat-busy{margin-left:46px}}
+
+/* ============================================================
+   demo v2 第三次审计（医护端）：漏网不一致收口。只改样式。
+   图标块四色失效 / 红色语义 / 卡片内边距与边距节奏 /
+   按钮层级与触控 / 空与加载态区分 / 标题字重统一 600。
+   ============================================================ */
+/* 图标块四色：.ico-block 与 .tone-* 同权重且定义在后，淡绿/淡橙/淡紫一直被蓝色覆盖 */
+.ico-block.tone-blue { background: #e3eefc; color: #1e6fd9; }
+.ico-block.tone-green { background: #e4f4ec; color: #2e9e5b; }
+.ico-block.tone-amber { background: #fdf0e2; color: #e8710a; }
+.ico-block.tone-violet { background: #f0e9fb; color: #7a5fc0; }
+.ava { background: #e3eefc; color: #1e6fd9; }
+.ava.tone-green { background: #e4f4ec; color: #2e9e5b; }
+/* 红色只留急诊：高优先级/缺项/计划重叠改橙，KPI 高优先级数字回黑字 */
+.tag-chip.is-high, .tag-chip.level.is-high, .tag-chip.is-missing {
+  background: var(--amber-soft); color: var(--amber); border: 0;
+}
+.todo-stat.is-high strong { color: var(--ink); }
+.todo-stats .todo-stat:nth-child(2)::before {
+  background-color: #fdf0e2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8710a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: center; background-size: 19px 19px;
+}
+.handover-items li.is-high { border-left-color: var(--amber); background: var(--amber-soft); }
+.timeline-bar.is-overlap {
+  background: var(--amber-soft); border-color: var(--amber);
+  box-shadow: inset 3px 0 0 var(--amber), 0 0 0 1px var(--amber);
+}
+.phase-tag.is-done { background: #eef3fa; color: var(--ink-3); }
+/* 顶栏：品牌图标块与页头图标块同为 42，头部按钮同高 40 */
+.staff-brand span { width: 42px; height: 42px; padding: 0; align-items: center; justify-content: center; }
+.staff-brand ui-icon { width: 22px; height: 22px; }
+.refresh ui-icon { width: 20px; height: 20px; }
+.page-header .logout, .staff-header button, .back { min-height: 40px; }
+.pg-login { padding-bottom: 24px; }
+/* 首元素与卡片节奏：统一 12 边距，消除各页 4/14/16/24 不等的首尾间隙 */
+.stats-days { margin-top: 0; }
+.content > .filters { margin-top: 0; }
+.visit-summary, .handover-summary, .todo-stats { margin-bottom: 12px; }
+.content .visit-filters, .content .handover-filters { margin: 0 12px 12px; }
+.handover-form { margin-top: 0; }
+.shortcuts { margin: 12px 0 18px; }
+.schedule-title { margin: 0 0 10px; }
+.controls { gap: 12px; }
+.controls > input { font-size: 16px; }
+.filters { margin: 12px 0; }
+.room-filters { margin-top: 0; }
+.timeline-focus { margin: 0 0 12px; }
+.conflict-note { margin-bottom: 12px; }
+.todo-filter-group { padding: 11px 12px; margin-bottom: 12px; }
+.todo-filters { margin: 0; }
+.todo-count { margin: 0 12px 12px; }
+.knowledge { margin-top: 12px; padding: 14px; }
+.knowledge-card { padding: 14px; }
+.knowledge .state-view { margin: 12px 0 0; }
+.assistant-content .entry-form input { border: 1px solid #d6e2f0; box-shadow: none; padding: 11px 12px; }
+.entry-form-row select { min-height: 48px; }
+/* 卡片内边距统一 14（此前 16/18 与 14 并存） */
+.stats-meta, .chart, .reason-row, .handover-form, .loop-panel, .summary-panel,
+.detail-head, .form-panel, .stage-panel { padding: 14px; }
+.room-table { padding: 0; }
+.visit-head { padding: 0; min-height: 0; }
+.visit-select { margin: 8px 0 0; }
+.batch-actions > * { flex: 1 1 auto; }
+.handover-items li { padding: 12px; }
+.handover-form > .handover-grid .handover-field:last-child { grid-column: 1 / -1; }
+.consult-card .handover-top > span:last-child { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+input.visit-note { min-height: 48px; }
+.handover-oper-link {
+  min-height: 44px; margin-top: 8px; padding: 10px 14px; border-radius: 10px;
+  background: var(--primary-soft); color: var(--primary-deep); font-weight: 600;
+}
+.bar-row .date { width: auto; min-width: 52px; padding: 2px 10px; }
+.workload-table .room-row { grid-template-columns: 1fr auto; }
+.summary-sources .doc-line { padding: 9px 14px; }
+.summary-sources .source-note { margin: 0; border-radius: 0; }
+.loop-head .muted {
+  background: #eef5ff; color: var(--primary-deep); border-radius: 20px;
+  padding: 2px 10px; font-weight: 600; font-size: 12px;
+}
+/* 提示盒统一 11/12 圆角 10；小元信息胶囊统一 2/10 圆角 20 */
+.error { margin-bottom: 12px; }
+.summary-error { margin-bottom: 12px; }
+.loop-retry { margin-top: 0; }
+.notice, .source-note, .summary-disclaimer, .visit-empty, .consult-reply,
+.handover-note, .missing-line, .trend-latest, .visit-feedback.is-ok, .summary-feedback {
+  padding: 11px 12px; border-radius: 10px;
+}
+.note-meta span, .note .tm, .knowledge-meta span, .bubble-sources span,
+.stats-meta span, .kv .k { padding: 2px 10px; border-radius: 20px; }
+/* 按钮：筛选胶囊触控 44 + 白卡阴影；禁用透明度统一；摘要按钮与其它操作行同高 */
+.filters button { min-height: 44px; }
+.content .filters button, .staff-content .filters button { box-shadow: var(--shadow); }
+.content .filters button.active, .staff-content .filters button.active { box-shadow: none; }
+.todo-filter-group .filters button { box-shadow: none; }
+.summary-btn { min-height: 44px; }
+.btn:disabled, button:disabled { opacity: .55; }
+::placeholder { color: var(--ink-3); }
+/* 标题与行内强调字重统一 600（KPI 数字仍 700） */
+.visit-detail h2, .handover-form h2, .quality-form h2, .handover-form h3,
+.knowledge h2, .knowledge-head h3, .handover-item-title, .visit-name,
+.visit-surgery, .case-info strong, .summary-section strong, .scope-note strong,
+.completeness-head strong, .stats-meta strong, .bar-row .cnt, .reason-row .c,
+.notice strong { font-weight: 600; }
+/* 进度节点：补连接线，间距由 padding 控制（此前 ::before 无 content 不渲染、gap 与 padding 叠加） */
+.timeline { gap: 0; }
+.tl-item { position: relative; padding-bottom: 18px; }
+.tl-item:last-child { padding-bottom: 0; }
+.tl-item:not(:last-child)::before {
+  content: ''; position: absolute; left: 5px; top: 22px; bottom: -2px; width: 2px;
+}
+/* 加载态与空状态区分：加载刷新图标呼吸，空状态保持文档图标 */
+@keyframes staff-pulse { 50% { opacity: .45; } }
+.state-view[role="status"]::before, .inline-empty[role="status"]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e6fd9' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 8a8 8 0 1 0 1 8 M20 3v5h-5'/%3E%3C/svg%3E");
+  animation: staff-pulse 1.2s ease-in-out infinite;
+}

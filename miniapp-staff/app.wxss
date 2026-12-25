@@ -64,7 +64,7 @@ page {
   background: var(--ico-b-bg); color: var(--blue-deep); }
 .tag.mint { background: var(--ico-b-bg); color: var(--blue-deep); }
 .tag.grey { background: var(--bg); color: var(--muted); }
-.tag.amber, .tag.overdue { background: var(--amber-bg); color: var(--amber); }
+.tag.amber, .tag.overdue { background: var(--amber-bg); color: var(--amber-ink); }
 .tag.danger { background: var(--danger-bg); color: var(--danger); }
 .tag-row { display: flex; align-items: center; gap: 12rpx; flex-wrap: wrap; }
 .status-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
@@ -113,6 +113,7 @@ page {
 .ico.g { background: var(--ico-g-bg); color: var(--ico-g); }
 .ico.a { background: var(--ico-a-bg); color: var(--ico-a); }
 .ico.p { background: var(--ico-p-bg); color: var(--ico-p); }
+.ico.danger { background: var(--danger-bg); color: var(--danger); }
 .ico.lg { width: 92rpx; height: 92rpx; font-size: 42rpx; border-radius: 28rpx; }
 .ico-sm { width: 56rpx; height: 56rpx; font-size: 26rpx; border-radius: 16rpx; }
 .chev, .arrow { color: #b8c6da; font-size: 34rpx; line-height: 1; flex-shrink: 0; }
@@ -190,7 +191,7 @@ page {
 
 /* KPI：白卡内数字 48rpx 黑字，仅急诊红 */
 .grid { display: flex; flex-wrap: wrap; background: #fff; border-radius: 24rpx;
-  box-shadow: var(--shadow); overflow: hidden; }
+  box-shadow: var(--shadow); overflow: hidden; margin-bottom: 24rpx; }
 .stat { flex: 1 1 28%; padding: 28rpx 12rpx 24rpx; text-align: center; box-sizing: border-box; }
 .stat:nth-child(3n+2), .stat:nth-child(3n) { border-left: 2rpx solid var(--line-soft); }
 .stat:nth-child(n+4) { border-top: 2rpx solid var(--line-soft); }
@@ -210,7 +211,7 @@ page {
 
 /* 提示行：超时/异常淡橙、危险淡红、常规浅蓝 */
 .notice, .stale { background: var(--amber-bg); color: var(--amber-ink);
-  border-radius: 20rpx; padding: 20rpx 24rpx; font-size: 26rpx; margin-bottom: 24rpx; }
+  border-radius: 16rpx; padding: 20rpx 24rpx; font-size: 26rpx; margin-bottom: 24rpx; }
 .notice.danger { background: var(--danger-bg); color: var(--danger); }
 .notice.ok { background: var(--next-bg); color: var(--blue-deep); }
 
@@ -244,6 +245,7 @@ page {
 .tag + .tag { margin-left: 8rpx; }
 .tag-row .tag + .tag { margin-left: 0; }
 .chips { margin-bottom: 24rpx; }
+.chips:last-child { margin-bottom: 0; }
 .chip { box-shadow: var(--shadow); }
 .field .chips, .filter-card .chips:last-child { margin-bottom: 0; }
 
@@ -268,9 +270,9 @@ page {
 
 /* 筛选区收进白卡，不再悬空在底色上 */
 .filter-card { background: #fff; border-radius: 24rpx; box-shadow: var(--shadow);
-  padding: 24rpx 28rpx; margin-bottom: 24rpx; }
+  padding: 28rpx; margin-bottom: 24rpx; }
 .filter-card .filter-label:first-child { margin-top: 0; }
-.filter-label { display: flex; align-items: center; gap: 10rpx; margin-top: 18rpx; }
+.filter-label { display: flex; align-items: center; gap: 10rpx; margin-top: 0; }
 .filter-label::before { content: ''; width: 6rpx; height: 24rpx; border-radius: 3rpx;
   background: var(--blue); flex-shrink: 0; }
 .filter-label:first-child { margin-top: 0; }
@@ -279,11 +281,12 @@ page {
 .ava { width: 76rpx; height: 76rpx; border-radius: 50%; flex-shrink: 0;
   background: var(--ico-b-bg); color: var(--ico-b); font-size: 34rpx; font-weight: 700;
   display: flex; align-items: center; justify-content: center; }
+.ava.b { background: var(--ico-b-bg); color: var(--ico-b); }
 .ava.g { background: var(--ico-g-bg); color: var(--ico-g); }
 .ava.a { background: var(--ico-a-bg); color: var(--ico-a); }
 .ava.p { background: var(--ico-p-bg); color: var(--ico-p); }
 .ava.danger { background: var(--danger-bg); color: var(--danger); }
-.card-head { display: flex; align-items: flex-start; gap: 20rpx; }
+.card-head { display: flex; align-items: center; gap: 20rpx; }
 .card-head .lr-main { flex: 1; min-width: 0; }
 
 /* 纯段落收成引文块：淡蓝底 + 左蓝条（留言/任务正文/摘要/说明） */
@@ -310,7 +313,7 @@ page {
 .field label::before { content: ''; width: 6rpx; height: 22rpx; border-radius: 3rpx;
   background: var(--sel); flex-shrink: 0; }
 .form-block { border: 2rpx solid var(--line-soft); }
-.textarea { background: #fbfdff; }
+.textarea { background: #fff; }
 .form-block .btn-row:last-child { margin-bottom: 0; }
 
 /* 键值/信息行彩色圆点轮换，纯文字列表出节奏 */
@@ -347,3 +350,29 @@ page {
 .picker-pill { background: var(--next-bg); border: 2rpx solid var(--sel);
   border-radius: 999rpx; padding: 12rpx 22rpx; }
 .check-row .tag { margin-left: 12rpx; }
+
+/* ===== 第三轮审计补齐：间距叠加收敛、标题内胶囊间距、错误态图标 ===== */
+/* 卡内 notice 下边距 16（页级横幅仍 24）；notice 内重试按钮与文字拉开 */
+.card .notice { margin-bottom: 16rpx; }
+.notice .btn { margin-top: 14rpx; }
+.notice + .quote { margin-top: 0; }
+.notice + .group-label { margin-top: 10rpx; }
+/* 末行收尾：check-row/kv 此前末行下内边距不收，卡底多出一截 */
+.check-row:last-child { padding-bottom: 4rpx; }
+.kv:last-child { padding-bottom: 6rpx; }
+/* 卡头/引文块后的首条信息行与常规 meta 节奏对齐（原 8rpx 过紧） */
+.card-head + .info-line, .quote + .info-line { margin-top: 14rpx; }
+/* field/form-block 自带下边距，紧跟的 btn-row/group-label 不再叠加 */
+.field + .btn-row, .form-block + .btn-row { margin-top: 0; }
+.field + .group-label { margin-top: 2rpx; }
+.form-block + .group-label { margin-top: 6rpx; }
+.note-block:last-child { margin-bottom: 0; }
+.note-block + .sub-h { margin-top: 8rpx; }
+/* 标题/正文内嵌胶囊与文字间距（此前紧贴） */
+.lr-title .tag, .label .tag, .h2 .tag { margin-left: 10rpx; }
+.note-block .tag, .notice .tag { margin-left: 8rpx; }
+/* 错误态图标淡橙（异常），与加载蓝/空状态蓝区分 */
+.state.err .s-ico { background: var(--amber-bg); color: var(--amber-ink); }
+/* 内联硬编码色值收进类：排班日期、质控科室名 */
+.date-val { font-size: 30rpx; font-weight: 600; color: var(--blue-deep); }
+.kv .k.kv-name { color: var(--ink); font-size: 27rpx; }

@@ -1,5 +1,5 @@
 <div class="page">
-  <div class="page-header"><h1>我的</h1></div>
+  <div class="page-header"><h1>我的</h1><div class="sub">个人信息与服务设置</div></div>
   <div class="content">
     @if (loading) { <div class="state-view" role="status">正在加载个人信息…</div> }
     @else if (error) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
@@ -75,7 +75,7 @@
         </div>
       }
     </div>
-    @if (unbindError) { <p class="error" role="alert" style="margin:0 16px">{{ unbindError }}</p> }
+    @if (unbindError) { <p class="error page-error" role="alert">{{ unbindError }}</p> }
     <p class="foot-note">数据来自院内手术麻醉系统（只读）<br />具体安排以医嘱和现场通知为准</p>
     <app-bottom-nav />
   </div>

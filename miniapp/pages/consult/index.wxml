@@ -1,5 +1,5 @@
 <view class="page {{fontClass}}">
-  <view class="warn"><text class="ico ico-sm a">!</text><text class="warn-text">{{disclaimer}}</text></view>
+  <view class="warn"><text class="ico ico-sm b">!</text><text class="warn-text">{{disclaimer}}</text></view>
   <view class="card">
     <view class="card-head"><text class="ico a">✉</text>
       <view class="head-main"><view class="h2">给医护留言</view>
@@ -16,7 +16,7 @@
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!list.length}}"><view class="empty"><view class="ico lg a">✉</view><view class="et">暂无留言</view><view class="ed">提交留言后，医护回复会显示在这里。</view><button class="btn ghost" bindtap="load">刷新</button></view></view>
   <block wx:else>
-    <view wx:for="{{list}}" wx:key="id" class="card">
+    <view wx:for="{{list}}" wx:key="id" class="card consult-item">
       <view class="card-head flush"><text class="ico a">✉</text>
         <view class="head-main"><text class="tag">{{item.statusLabel}}</text></view>
         <text class="time">{{item.timeText}}</text></view>

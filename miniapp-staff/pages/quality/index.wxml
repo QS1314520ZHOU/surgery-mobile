@@ -1,5 +1,6 @@
 <view class="page">
   <view class="filter-card">
+    <view class="sec-head"><view class="ico p">◎</view><view class="sec-main"><view class="h2">质控统计</view><view class="sec-sub">周期指标 · 整改闭环</view></view></view>
     <view class="filter-label">统计周期</view>
     <view class="chips">
       <view wx:for="{{daysList}}" wx:key="key" class="chip {{days === item.key ? 'on' : ''}}"
@@ -11,7 +12,7 @@
     <view class="s-title">加载中…</view>
     <view class="s-desc">正在统计该周期质控指标，请稍候。</view>
   </view>
-  <view wx:elif="{{error}}" class="state">
+  <view wx:elif="{{error}}" class="state err">
     <view class="s-ico">!</view>
     <view class="s-title">{{error}}</view>
     <view class="s-desc">质控数据未能加载，可重试。</view>
@@ -19,14 +20,14 @@
   </view>
   <block wx:else>
     <view class="card card-accent">
-      <view class="sec-head"><view class="ico p">查</view><view class="sec-main"><view class="h2">自然语言统计</view></view></view>
+      <view class="sec-head"><view class="ico p">◎</view><view class="sec-main"><view class="h2">自然语言统计</view></view></view>
       <view class="search-row">
-        <view class="ico ico-sm p">查</view>
+        <view class="ico ico-sm b">查</view>
         <input class="input" placeholder="输入统计问题" value="{{statsQuestion}}"
           bindinput="onStatsQuestion" confirm-type="search" bindconfirm="queryStats" />
         <button class="btn sm mint" loading="{{statsQuerying}}" bindtap="queryStats">查询</button>
       </view>
-      <view wx:if="{{statsQueryError}}" class="notice danger" style="margin-top:14rpx">{{statsQueryError}}</view>
+      <view wx:if="{{statsQueryError}}" class="notice danger" style="margin-top:16rpx">{{statsQueryError}}</view>
       <block wx:if="{{statsAnswer}}">
         <block wx:if="{{statsAnswer.recognized}}">
           <view class="note-block" style="margin-top:16rpx">查询条件：{{statsAnswer.conditionText}}<text wx:if="{{statsAnswer.parseModeLabel}}" class="tag {{statsAnswer.parseModeLabel==='AI识别' ? 'mint' : ''}}">{{statsAnswer.parseModeLabel}}</text></view>
@@ -95,8 +96,8 @@
     <view wx:if="{{deptVolume.length}}" class="card">
       <view class="sec-head"><view class="ico b">▦</view><view class="sec-main"><view class="h2">工作量（科室维度）</view></view></view>
       <view wx:for="{{deptVolume}}" wx:key="dept" class="kv">
-        <text class="k" style="color:#1f2a37;font-size:27rpx">{{item.dept}}</text>
-        <text class="v"><text style="font-size:30rpx;font-weight:700">{{item.count}}</text><text class="muted small"> 台</text></text></view>
+        <text class="k kv-name">{{item.dept}}</text>
+        <text class="v"><text style="font-size:32rpx;font-weight:700">{{item.count}}</text><text class="muted small"> 台</text></text></view>
     </view>
   </block>
 
@@ -120,10 +121,10 @@
       <textarea class="textarea" placeholder="问题详情" value="{{form.detail}}" data-field="detail" bindinput="onForm" /></view>
     <view class="field"><label>整改期限（可选）</label>
       <picker mode="date" value="{{form.dueDate}}" bindchange="onDueDate">
-        <view class="input picker-row"><text>{{form.dueDate || '选择日期'}}</text><text class="arrow">›</text></view></picker></view>
+        <view class="input picker-row"><text class="{{form.dueDate ? '' : 'muted'}}">{{form.dueDate || '选择日期'}}</text><text class="arrow">›</text></view></picker></view>
     <button class="btn mint btn-block" loading="{{creating}}" bindtap="createIssue">登记整改</button>
   </view>
-  <view wx:if="{{issuesError}}" class="state">
+  <view wx:if="{{issuesError}}" class="state err">
     <view class="s-ico">!</view>
     <view class="s-title">{{issuesError}}</view>
     <view class="s-desc">整改问题未能加载，可重试。</view>

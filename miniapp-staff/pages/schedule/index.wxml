@@ -9,7 +9,7 @@
     </view>
     <picker mode="date" value="{{date}}" bindchange="onDateChange">
       <view class="picker-row picker-pill">
-        <text style="font-size:30rpx;font-weight:600;color:#174a8b">{{date}}</text>
+        <text class="date-val">{{date}}</text>
         <text class="muted small">切换</text>
         <text class="arrow">›</text>
       </view>
@@ -20,7 +20,7 @@
     <view class="s-title">加载中…</view>
     <view class="s-desc">正在加载当日排班，请稍候。</view>
   </view>
-  <view wx:elif="{{error}}" class="state">
+  <view wx:elif="{{error}}" class="state err">
     <view class="s-ico">!</view>
     <view class="s-title">{{error}}</view>
     <view class="s-desc">排班未能加载，可重试。</view>
@@ -34,7 +34,7 @@
   <block wx:else>
     <view class="filter-card">
     <view class="search-row" style="margin-bottom:20rpx">
-      <view class="ico ico-sm g">查</view>
+      <view class="ico ico-sm b">查</view>
       <input class="input" placeholder="关键词：患者 / 手术 / 科室 / 手术间" value="{{keyword}}" bindinput="onKeyword" />
     </view>
     <view class="filter-label">科室</view>

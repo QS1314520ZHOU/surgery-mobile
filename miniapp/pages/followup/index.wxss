@@ -3,10 +3,9 @@
 .task.active { background: var(--next-bg); border: 2rpx solid var(--sel); }
 .area { min-height: 110rpx; }
 .submit { width: 100%; }
-.hist { padding: 16rpx 0; border-bottom: 2rpx solid var(--line); }
+.hist { padding: 18rpx 0; border-bottom: 2rpx solid var(--line); }
 .task-name { font-weight: 700; font-size: 29rpx; }
 .due-row { display: flex; align-items: center; gap: 10rpx; margin-top: 10rpx; }
-.due-ico { color: var(--blue); font-size: 26rpx; }
 .hist { border-bottom-color: var(--line-soft); }
 .hist:last-child { border-bottom: none; }
 
@@ -18,3 +17,7 @@
 /* 审计：任务卡选中加边框不再撑高跳动；历史记录头带图标块 */
 .task { border: 2rpx solid transparent; box-sizing: border-box; }
 .hist-head { display: flex; align-items: center; gap: 16rpx; }
+/* 历史记录图标四色轮换（与日记历史一致，首条淡蓝） */
+.hist:nth-child(4n+3) .hist-head .ico { background: var(--ico-g-bg); color: var(--ico-g); }
+.hist:nth-child(4n) .hist-head .ico { background: var(--ico-a-bg); color: var(--ico-a); }
+.hist:nth-child(4n+1) .hist-head .ico { background: var(--ico-p-bg); color: var(--ico-p); }
