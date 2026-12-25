@@ -29,23 +29,33 @@
     "list": [
       {
         "pagePath": "pages/dashboard/index",
-        "text": "工作台"
+        "text": "工作台",
+        "iconPath": "images/tabbar/dashboard.png",
+        "selectedIconPath": "images/tabbar/dashboard-active.png"
       },
       {
         "pagePath": "pages/schedule/index",
-        "text": "排班"
+        "text": "排班",
+        "iconPath": "images/tabbar/schedule.png",
+        "selectedIconPath": "images/tabbar/schedule-active.png"
       },
       {
         "pagePath": "pages/patients/index",
-        "text": "患者"
+        "text": "患者",
+        "iconPath": "images/tabbar/patients.png",
+        "selectedIconPath": "images/tabbar/patients-active.png"
       },
       {
         "pagePath": "pages/tasks/index",
-        "text": "消息"
+        "text": "消息",
+        "iconPath": "images/tabbar/tasks.png",
+        "selectedIconPath": "images/tabbar/tasks-active.png"
       },
       {
         "pagePath": "pages/profile/index",
-        "text": "我的"
+        "text": "我的",
+        "iconPath": "images/tabbar/profile.png",
+        "selectedIconPath": "images/tabbar/profile-active.png"
       }
     ]
   },
