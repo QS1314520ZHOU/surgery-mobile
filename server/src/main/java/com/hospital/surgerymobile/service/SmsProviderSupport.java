@@ -110,4 +110,9 @@ final class SmsProviderSupport {
     static String trimToEmpty(String value) {
         return value == null ? "" : value.trim();
     }
+
+    static String firstNonBlank(String preferred, String fallback) {
+        if (preferred != null && !preferred.isBlank()) return preferred.trim();
+        return fallback == null ? "" : fallback.trim();
+    }
 }

@@ -278,8 +278,9 @@ class PerformanceAuditTest {
         Map<String, Long> deleted = maintenance.cleanupExpiredTickets(now);
         assertEquals(3L, deleted.get("wechat_bind_tickets"));
         assertEquals(3L, deleted.get("platform_bind_tickets"));
+        assertEquals(3L, deleted.get("wechat_phone_tickets"));
         ArgumentCaptor<Document> captor = ArgumentCaptor.forClass(Document.class);
-        verify(collection, times(2)).deleteMany(captor.capture());
+        verify(collection, times(3)).deleteMany(captor.capture());
         Document filter = captor.getAllValues().get(0);
         long cutoff = filter.get("expiresAtMillis", Document.class)
                 .getLong("$lt");
