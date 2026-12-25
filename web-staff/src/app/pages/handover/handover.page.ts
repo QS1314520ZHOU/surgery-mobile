@@ -10,7 +10,8 @@ import {
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { TokenService } from '../../core/token.service';
-import { ListDatePipe, formatDay, lengthError } from '../../core/format';
+import { ListDatePipe, formatDay, formatEmbeddedDates, lengthError } from '../../core/format';
+import { aiCountsRows, aiModeLabel, copyAiText } from '../../core/ai-draft';
 import { cacheGet, cacheSet } from '../../core/page-cache';
 
 interface DraftItem {
@@ -74,6 +75,15 @@ export class HandoverPage implements OnInit {
   formError = '';
   invalidField = '';
   creating = false;
+
+  // AI 交接草稿：填入创建表单备注，可编辑，不自动发出
+  aiDraft: {
+    mode: string; model: string; note: string;
+    counts: { label: string; value: string }[]; draft: string;
+  } | null = null;
+  aiBusy = false;
+  aiError = '';
+  aiFeedback = '';
 
   private seq = 0;
 
@@ -207,6 +217,67 @@ export class HandoverPage implements OnInit {
         this.actionError = err?.error?.message || '确认失败，请检查网络后重试';
       },
     });
+  }
+
+  aiModeText(): string {
+    if (!this.aiDraft) return '';
+    return aiModeLabel(this.aiDraft.mode) +
+      (this.aiDraft.mode === 'llm' && this.aiDraft.model ? ` · ${this.aiDraft.model}` : '');
+  }
+
+  /** AI 交接草稿生成：成功后填入创建表单整单备注（超限则保留草稿待删减）。 */
+  genAiHandover(): void {
+    if (this.aiBusy) return;
+    this.aiBusy = true;
+    this.aiError = '';
+    this.aiFeedback = '';
+    this.api.aiHandoverDraft().subscribe({
+      next: (res) => {
+        this.aiBusy = false;
+        if (res.code !== 0) {
+          this.aiError = res.message || '交接草稿生成失败，已有内容已保留，请重试';
+          return;
+        }
+        const r = res.data || {};
+        this.aiDraft = {
+          mode: r.mode || '', model: r.model || '',
+          note: formatEmbeddedDates(r.note || ''),
+          counts: aiCountsRows(r.counts),
+          draft: (r.draftText || '').trim(),
+        };
+        if (this.aiDraft.draft) this.fillAiHandover(true);
+        else this.aiFeedback = '未生成交接草稿，当前可能暂无待交接事项。';
+      },
+      error: (err) => {
+        this.aiBusy = false;
+        this.aiError = err?.error?.message || '交接草稿生成失败，已有内容已保留，请检查网络后重试';
+      },
+    });
+  }
+
+  /** 填入整单备注：已有备注时追加，不覆盖；不自动发出。 */
+  fillAiHandover(silent = false): void {
+    const draft = (this.aiDraft?.draft || '').trim();
+    if (!draft) {
+      if (!silent) this.aiError = '暂无草稿可填入。';
+      return;
+    }
+    const over = lengthError(draft, 1000, '整单备注');
+    if (over) {
+      this.aiError = `${over}，请在草稿区删减后再填入（草稿已保留）。`;
+      return;
+    }
+    const cur = this.form.note.trim();
+    this.form.note = !cur || cur === draft || cur.includes(draft) ? cur || draft : `${cur}\n${draft}`;
+    this.showForm = true;
+    this.aiError = '';
+    this.aiFeedback = '草稿已填入整单备注，未发出，请补齐接收人与事项后人工发出。';
+  }
+
+  async copyAiDraft(): Promise<void> {
+    const ok = await copyAiText(this.aiDraft?.draft || '');
+    this.aiFeedback = ok ? '交接草稿已复制。' : '复制失败，请长按或选中文本手动复制。';
+    if (ok) this.aiError = '';
   }
 
   toggleForm(): void {

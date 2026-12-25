@@ -1,10 +1,12 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const ai = require('../../utils/ai');
 const BOXES = [{ key: 'in', label: '收到的' }, { key: 'out', label: '我发出的' }, { key: 'all', label: '全部' }];
 Page({
   data: { loading: true, error: '', list: [], boxes: BOXES, box: 'in', pendingInCount: null,
     onlyUnconfirmed: false, shownList: [], showForm: false, form: { toStaff: '', toStaffId: '', shiftDate: fmt.todayStr(), shiftDateText: fmt.fmtDate(fmt.todayStr()), note: '' },
-    items: [{ title: '', detail: '', priority: 'normal' }], creating: false, invalid: {} },
+    items: [{ title: '', detail: '', priority: 'normal' }], creating: false, invalid: {},
+    aiDraft: null, aiBusy: false, aiError: '' },
   onLoad(o) { if (o) this.setData({ box: o.box || this.data.box, onlyUnconfirmed: o.unconfirmed === '1' }); },
   onShow() { if (api.ensureLogin()) this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
@@ -73,7 +75,7 @@ Page({
       wx.showToast({ title: '请填写接收人', icon: 'none', duration: 2500 }); return; }
     if (!items.length) { this.setData({ invalid: { itemTitle: true } });
       wx.showToast({ title: '至少填写一条交接事项', icon: 'none', duration: 2500 }); return; }
-    const lenErr = fmt.lenError(f.note.trim(), 500, '整单备注') ||
+    const lenErr = fmt.lenError(f.note.trim(), 1000, '整单备注') ||
       items.map(i => fmt.lenError(i.detail, 500, '事项说明')).filter(Boolean)[0] || '';
     if (lenErr) { wx.showToast({ title: lenErr, icon: 'none', duration: 2500 }); return; }
     this.setData({ creating: true });
@@ -104,5 +106,38 @@ Page({
     try { await api.confirmHandover(h.id); wx.showToast({ title: '整单已确认接收' }); }
     catch (err) { wx.showToast({ title: err.message || '确认失败（仅接收人可确认）', icon: 'none', duration: 2500 }); }
     this.load();
+  },
+  // ---- AI 交接草稿：生成后填入创建表单整单备注，可编辑，不自动发出 ----
+  async genAiHandover() {
+    if (this.data.aiBusy) return;
+    this.setData({ aiBusy: true, aiError: '' });
+    try {
+      const r = (await api.aiHandoverDraft()) || {};
+      const draft = (r.draftText || '').trim();
+      this.setData({ aiDraft: { modeLabel: ai.modeLabel(r.mode), modeClass: ai.modeTagClass(r.mode),
+        model: r.mode === 'llm' ? (r.model || '') : '',
+        note: fmt.fmtEmbeddedTime(r.note || ''), counts: ai.countsRows(r.counts), draft } });
+      if (draft) this.fillAiHandover(true);
+      else wx.showToast({ title: '未生成交接草稿', icon: 'none', duration: 2500 });
+    } catch (e) {
+      this.setData({ aiError: e.message || '生成失败，请重试' });
+    }
+    this.setData({ aiBusy: false });
+  },
+  onAiDraft(e) { this.setData({ 'aiDraft.draft': e.detail.value }); },
+  copyAiDraft() { ai.copyText(this.data.aiDraft && this.data.aiDraft.draft, '交接草稿已复制'); },
+  fillAiHandoverTap() { this.fillAiHandover(false); },
+  fillAiHandover(silent) {
+    const draft = ((this.data.aiDraft && this.data.aiDraft.draft) || '').trim();
+    if (!draft) { if (!silent) wx.showToast({ title: '暂无草稿可填入', icon: 'none', duration: 2500 }); return; }
+    const lenErr = fmt.lenError(draft, 1000, '整单备注');
+    if (lenErr) {
+      wx.showToast({ title: lenErr + '，请在草稿区删减后再填入', icon: 'none', duration: 3000 });
+      return;
+    }
+    const cur = this.data.form.note.trim();
+    const note = !cur || cur === draft || cur.includes(draft) ? (cur || draft) : cur + '\n' + draft;
+    this.setData({ showForm: true, 'form.note': note });
+    wx.showToast({ title: '草稿已填入整单备注，未发出', icon: 'none', duration: 2500 });
   }
 });

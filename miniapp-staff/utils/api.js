@@ -152,5 +152,12 @@ module.exports = {
   knowledgeEntries: (status) => get('/api/staff/knowledge/entries', status && status !== 'all' ? { status } : {}),
   createKnowledgeEntry: (req) => post('/api/staff/knowledge/entries', withIdem(req)),
   reviewKnowledgeEntry: (id, result, comment) =>
-    post('/api/staff/knowledge/entries/' + enc(id) + '/review', comment ? { result, comment } : { result })
+    post('/api/staff/knowledge/entries/' + enc(id) + '/review', comment ? { result, comment } : { result }),
+  // 医护 AI 草稿（仅生成草稿供人工确认，不自动发送/保存；mode=llm|template）
+  aiPreopChecklist: (operId) => post('/api/staff/ai/preop-checklist', { operId }),
+  aiHandoverDraft: (shift) => post('/api/staff/ai/handover-draft', shift ? { shift } : {}),
+  aiConsultReplyDraft: (id) => post('/api/staff/consult-messages/' + enc(id) + '/ai-reply-draft', {}),
+  aiQualityAnalysis: (days) => post('/api/staff/ai/quality-analysis', { days }),
+  aiVisitStructure: (operId, text) => post('/api/staff/ai/visit-structure', { operId, text }),
+  aiScheduleExplain: (date) => post('/api/staff/ai/schedule-explain', date ? { date } : {})
 };

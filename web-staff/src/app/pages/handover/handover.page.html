@@ -17,6 +17,49 @@
       </button>
     </section>
 
+    <section class="ai-panel" aria-label="交接草稿">
+      <div class="ai-head">
+        <span class="sec-ico tone-violet"><ui-icon name="spark" /></span>
+        <h2>交接草稿</h2>
+        @if (aiDraft) {
+          <span class="ai-mode" [class.is-template]="aiDraft.mode !== 'llm'">{{ aiModeText() }}</span>
+        }
+      </div>
+      <p class="source-note">按当前待办与事项生成，填入新建交接表单后人工确认发出，不自动发送。</p>
+      @if (aiError) { <p class="error ai-error" role="alert">{{ aiError }}</p> }
+      @if (aiFeedback) { <p class="ai-feedback" role="status">{{ aiFeedback }}</p> }
+      @if (aiDraft; as d) {
+        @if (d.note) { <p class="ai-note">{{ d.note }}</p> }
+        @if (d.counts.length) {
+          <div class="ai-counts">
+            @for (c of d.counts; track c.label) {
+              <span class="ai-count">{{ c.label }} <strong>{{ c.value }}</strong></span>
+            }
+          </div>
+        }
+        @if (d.draft) {
+          <label class="ai-draft-label" for="ai-handover-draft">草稿（可编辑）</label>
+          <textarea id="ai-handover-draft" class="ai-draft" rows="6" maxlength="10000"
+            [(ngModel)]="d.draft" name="aiHandoverDraft" [disabled]="aiBusy"
+            placeholder="交接草稿"></textarea>
+          <p class="char-count">{{ d.draft.length }}/10000</p>
+        } @else {
+          <p class="ai-empty">未生成交接草稿，当前可能暂无待交接事项。</p>
+        }
+      } @else {
+        <p class="ai-empty">尚未生成，点下方按钮生成交接草稿。</p>
+      }
+      <div class="ai-actions">
+        <button type="button" class="process-btn ai-btn" (click)="genAiHandover()" [disabled]="aiBusy">
+          {{ aiBusy ? '生成中…' : aiDraft ? '重新生成草稿' : '生成交接草稿' }}
+        </button>
+        @if (aiDraft?.draft) {
+          <button type="button" class="note-link ai-btn" (click)="fillAiHandover()" [disabled]="aiBusy">填入交接备注</button>
+          <button type="button" class="note-link ai-btn" (click)="copyAiDraft()" [disabled]="aiBusy">复制草稿</button>
+        }
+      </div>
+    </section>
+
     @if (showForm) {
       <form class="handover-form" (ngSubmit)="create()" aria-label="新建交接">
         <h2>新建交接</h2>

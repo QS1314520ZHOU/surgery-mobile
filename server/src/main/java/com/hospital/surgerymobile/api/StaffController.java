@@ -11,6 +11,7 @@ import com.hospital.surgerymobile.service.StaffExtrasService;
 import com.hospital.surgerymobile.service.StaffHandoverService;
 import com.hospital.surgerymobile.service.StaffService;
 import com.hospital.surgerymobile.service.StaffAssistService;
+import com.hospital.surgerymobile.service.StaffAiService;
 import com.hospital.surgerymobile.service.StaffWorkbenchService;
 import com.hospital.surgerymobile.service.PlatformNotifyService;
 import com.hospital.surgerymobile.service.WechatService;
@@ -40,6 +41,7 @@ public class StaffController {
     private final WechatService wechat;
     private final PlatformNotifyService platforms;
     private final StaffAssistService assist;
+    private final StaffAiService ai;
 
     public StaffController(StaffService service, StaffWorkbenchService workbench,
                            StaffExtrasService extras, KnowledgeService knowledge,
@@ -48,7 +50,8 @@ public class StaffController {
                            RealtimeEventService events,
                            WechatService wechat,
                            PlatformNotifyService platforms,
-                           StaffAssistService assist) {
+                           StaffAssistService assist,
+                           StaffAiService ai) {
         this.service = service;
         this.workbench = workbench;
         this.extras = extras;
@@ -60,6 +63,7 @@ public class StaffController {
         this.wechat = wechat;
         this.platforms = platforms;
         this.assist = assist;
+        this.ai = ai;
     }
 
     @PostMapping("/login")
@@ -745,6 +749,124 @@ public class StaffController {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {
             return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    // ---------- 医护 AI 草稿（仅整理草稿、人工确认，不自动发送/保存） ----------
+
+    @PostMapping("/ai/preop-checklist")
+    public ApiResponse<Map<String, Object>> aiPreopChecklist(
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token) {
+        try {
+            return ApiResponse.ok(ai.preopChecklist(token, bodyText(body, "operId")));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (ApiException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/ai/handover-draft")
+    public ApiResponse<Map<String, Object>> aiHandoverDraft(
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token) {
+        try {
+            return ApiResponse.ok(ai.handoverDraft(token, bodyText(body, "shift")));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (ApiException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/consult-messages/{id}/ai-reply-draft")
+    public ApiResponse<Map<String, Object>> aiConsultReplyDraft(
+            @PathVariable("id") String id,
+            @RequestHeader(value = "X-Token", required = false) String token) {
+        try {
+            return ApiResponse.ok(ai.consultReplyDraft(token, id));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (ApiException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/ai/quality-analysis")
+    public ApiResponse<Map<String, Object>> aiQualityAnalysis(
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token) {
+        try {
+            return ApiResponse.ok(ai.qualityAnalysis(token, bodyDays(body)));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (ApiException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/ai/visit-structure")
+    public ApiResponse<Map<String, Object>> aiVisitStructure(
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token) {
+        try {
+            return ApiResponse.ok(ai.visitStructure(token,
+                    bodyText(body, "operId"), bodyText(body, "text")));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (ApiException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    @PostMapping("/ai/schedule-explain")
+    public ApiResponse<Map<String, Object>> aiScheduleExplain(
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token) {
+        try {
+            return ApiResponse.ok(ai.scheduleExplain(token, bodyText(body, "date")));
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (ApiException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    private static String bodyText(Map<String, Object> body, String key) {
+        Object value = body == null ? null : body.get(key);
+        return value == null ? null : String.valueOf(value);
+    }
+
+    /** days 可为数字或数字字符串；其余类型/非整数按参数错误处理。 */
+    private static Integer bodyDays(Map<String, Object> body) {
+        Object value = body == null ? null : body.get("days");
+        if (value == null) return null;
+        if (value instanceof Number) {
+            double d = ((Number) value).doubleValue();
+            if (d != Math.rint(d)) {
+                throw new IllegalArgumentException("days 仅支持 7/14/30");
+            }
+            return ((Number) value).intValue();
+        }
+        String text = String.valueOf(value).trim();
+        if (text.isEmpty()) return null;
+        try {
+            return Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("days 仅支持 7/14/30");
         }
     }
 

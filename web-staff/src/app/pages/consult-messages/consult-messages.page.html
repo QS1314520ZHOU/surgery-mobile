@@ -79,9 +79,26 @@
               [attr.aria-invalid]="replyInvalidId === m.id ? true : null"
               (ngModelChange)="replyInvalidId = ''"></textarea>
             <p class="char-count">{{ (drafts[m.id] || '').length }}/1000</p>
+            @if (aiMeta[m.id]; as meta) {
+              @if (meta.mode || meta.note || meta.questionSummary) {
+                <div class="ai-note">
+                  @if (meta.mode) {
+                    <span class="ai-mode" [class.is-template]="meta.mode !== 'llm'">{{ aiModeText(m) }}</span>
+                  }
+                  @if (meta.questionSummary) { <p>问题摘要：{{ meta.questionSummary }}</p> }
+                  @if (meta.note) { <p>{{ meta.note }}</p> }
+                  <p>草稿已填入回复框，请人工核对编辑后手动发送。</p>
+                </div>
+              }
+              @if (meta.error) { <p class="error ai-error" role="alert">{{ meta.error }}</p> }
+            }
             <div class="note-actions">
+              <button type="button" class="note-link ai-btn" (click)="genAiReply(m)"
+                [disabled]="!!submittingId || !!aiBusyId">
+                {{ aiBusyId === m.id ? '生成中…' : 'AI回复草稿' }}
+              </button>
               <button type="button" class="process-btn" (click)="reply(m)"
-                [disabled]="!!submittingId">
+                [disabled]="!!submittingId || !!aiBusyId">
                 {{ submittingId === m.id ? '发送中…' : '发送回复' }}
               </button>
             </div>

@@ -508,6 +508,71 @@ export interface DocSection {
   rows: { label: string; value: string }[];
 }
 
+/** 医护 AI 草稿公共字段：mode=llm（AI生成）| template（模板生成），草稿须人工确认。 */
+export interface AiDraftBase {
+  mode?: string;
+  model?: string;
+  draftText?: string;
+  note?: string;
+  [key: string]: unknown;
+}
+
+export interface AiChecklistItem {
+  key?: string;
+  label?: string;
+  detail?: string;
+  status?: string;
+  source?: string;
+  [key: string]: unknown;
+}
+
+export interface AiPreopChecklistData extends AiDraftBase {
+  title?: string;
+  items?: AiChecklistItem[];
+}
+
+export interface AiHandoverDraftData extends AiDraftBase {
+  counts?: Record<string, unknown> | { key?: string; label?: string; value?: unknown; count?: unknown }[];
+}
+
+export interface AiConsultReplyDraftData extends AiDraftBase {
+  questionSummary?: string;
+}
+
+export interface AiQualityFinding {
+  label?: string;
+  value?: unknown;
+  comment?: string;
+  [key: string]: unknown;
+}
+
+export interface AiQualityAnalysisData extends AiDraftBase {
+  findings?: AiQualityFinding[];
+  suggestions?: (string | Record<string, unknown>)[];
+}
+
+export interface AiVisitEntry {
+  label?: string;
+  value?: unknown;
+  [key: string]: unknown;
+}
+
+export interface AiVisitStructureData extends AiDraftBase {
+  entries?: AiVisitEntry[];
+}
+
+export interface AiScheduleIssue {
+  type?: string;
+  roomName?: string;
+  detail?: string;
+  [key: string]: unknown;
+}
+
+export interface AiScheduleExplainData extends AiDraftBase {
+  date?: string;
+  issues?: AiScheduleIssue[];
+}
+
 export interface StructuredDoc {
   type: string;
   operId: string;
@@ -885,5 +950,49 @@ export class ApiService {
       item,
       checked,
     });
+  }
+
+  // ---- 医护 AI 草稿（仅生成草稿供人工确认，不自动发送/保存） ----
+
+  /** 术前核查要点生成：逐项清单 + 草稿文本。 */
+  aiPreopChecklist(operId: string): Observable<ApiResponse<AiPreopChecklistData>> {
+    return this.http.post<ApiResponse<AiPreopChecklistData>>('/api/staff/ai/preop-checklist', { operId });
+  }
+
+  /** 交接草稿生成：填入交接创建表单后人工编辑发出。 */
+  aiHandoverDraft(shift?: string): Observable<ApiResponse<AiHandoverDraftData>> {
+    return this.http.post<ApiResponse<AiHandoverDraftData>>(
+      '/api/staff/ai/handover-draft',
+      shift ? { shift } : {}
+    );
+  }
+
+  /** 咨询回复草稿：填入回复框，人工编辑后手动发送。 */
+  aiConsultReplyDraft(id: string): Observable<ApiResponse<AiConsultReplyDraftData>> {
+    return this.http.post<ApiResponse<AiConsultReplyDraftData>>(
+      `/api/staff/consult-messages/${encodeURIComponent(id)}/ai-reply-draft`,
+      {}
+    );
+  }
+
+  /** 质控分析草稿：findings + suggestions + 草稿文本，可复制。 */
+  aiQualityAnalysis(days: number): Observable<ApiResponse<AiQualityAnalysisData>> {
+    return this.http.post<ApiResponse<AiQualityAnalysisData>>('/api/staff/ai/quality-analysis', { days });
+  }
+
+  /** 访视记录整理：自由文本 -> 结构化条目 + 草稿文本。 */
+  aiVisitStructure(operId: string, text: string): Observable<ApiResponse<AiVisitStructureData>> {
+    return this.http.post<ApiResponse<AiVisitStructureData>>('/api/staff/ai/visit-structure', {
+      operId,
+      text,
+    });
+  }
+
+  /** 排班冲突解释：issues 列表 + 草稿文本。 */
+  aiScheduleExplain(date?: string): Observable<ApiResponse<AiScheduleExplainData>> {
+    return this.http.post<ApiResponse<AiScheduleExplainData>>(
+      '/api/staff/ai/schedule-explain',
+      date ? { date } : {}
+    );
   }
 }

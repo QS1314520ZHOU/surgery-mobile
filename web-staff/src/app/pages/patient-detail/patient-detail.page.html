@@ -245,6 +245,58 @@
       </div>
       <p class="source-note">正式多方核查与签名流程以院方确认的流程为准。</p>
 
+      <div class="section-title" id="detail-ai-checklist"><span class="sec-ico tone-violet"><ui-icon name="spark" /></span>术前核查要点</div>
+      <section class="ai-panel" aria-label="术前核查要点">
+        <div class="ai-head">
+          <h3>核查要点生成</h3>
+          @if (aiCheck) {
+            <span class="ai-mode" [class.is-template]="aiCheck.mode !== 'llm'">{{ aiModeText(aiCheck.mode, aiCheck.model) }}</span>
+          }
+        </div>
+        <p class="source-note">生成后逐项人工确认，勾选仅在本页记录、不保存；正式核查以上方术前核查为准。</p>
+        @if (aiCheckError) { <p class="error ai-error" role="alert">{{ aiCheckError }}</p> }
+        @if (aiCheckFeedback) { <p class="ai-feedback" role="status">{{ aiCheckFeedback }}</p> }
+        @if (aiCheck; as c) {
+          @if (c.title) { <p class="ai-sub-title">{{ c.title }}</p> }
+          @if (c.note) { <p class="ai-note">{{ c.note }}</p> }
+          @if (c.items.length) {
+            <p class="muted">已本地确认 <span class="num">{{ aiCheckCheckedCount }}/{{ c.items.length }}</span> 项</p>
+            <div class="ai-check-list">
+              @for (item of c.items; track item.key) {
+                <label class="ai-check">
+                  <input type="checkbox" [(ngModel)]="item.checked" [name]="'aiCheck' + item.key" [attr.aria-label]="item.label" />
+                  <span class="ai-check-main">
+                    <strong>{{ item.label }}</strong>
+                    @if (item.detail) { <small>{{ item.detail }}</small> }
+                    @if (item.source) { <small>来源：{{ item.source }}</small> }
+                  </span>
+                  <span class="ai-tag" [class.is-ok]="item.statusKind === 'ok'" [class.is-warn]="item.statusKind === 'warn'">{{ item.statusLabel }}</span>
+                </label>
+              }
+            </div>
+          } @else if (!c.draft) {
+            <p class="ai-empty">未生成核查要点，资料可能不足，请人工核对后重试。</p>
+          }
+          @if (c.draft) {
+            <label class="ai-draft-label" for="ai-check-draft">要点草稿（可编辑）</label>
+            <textarea id="ai-check-draft" class="ai-draft" rows="6" maxlength="10000"
+              [(ngModel)]="c.draft" name="aiCheckDraft" [disabled]="aiCheckBusy"
+              placeholder="核查要点草稿"></textarea>
+            <p class="char-count">{{ c.draft.length }}/10000</p>
+          }
+        } @else {
+          <p class="ai-empty">尚未生成，点下方按钮按该患者资料生成核查要点。</p>
+        }
+        <div class="ai-actions">
+          <button type="button" class="process-btn ai-btn" (click)="genAiChecklist()" [disabled]="aiCheckBusy">
+            {{ aiCheckBusy ? '生成中…' : aiCheck ? '重新生成要点' : '生成核查要点' }}
+          </button>
+          @if (aiCheck?.draft) {
+            <button type="button" class="note-link ai-btn" (click)="copyAiCheckDraft()" [disabled]="aiCheckBusy">复制要点</button>
+          }
+        </div>
+      </section>
+
       <div class="section-title"><span class="sec-ico tone-green"><ui-icon name="spark" /></span>摘要草稿</div>
       <div class="panel summary-panel">
         <p class="summary-disclaimer" role="note">
@@ -340,6 +392,54 @@
         </div>
 
       </div>
+
+      <div class="section-title" id="detail-ai-visit"><span class="sec-ico tone-green"><ui-icon name="spark" /></span>访视记录整理</div>
+      <section class="ai-panel" aria-label="访视记录整理">
+        <div class="ai-head">
+          <h3>访视文本结构化</h3>
+          @if (aiVisit) {
+            <span class="ai-mode" [class.is-template]="aiVisit.mode !== 'llm'">{{ aiModeText(aiVisit.mode, aiVisit.model) }}</span>
+          }
+        </div>
+        <label class="ai-draft-label" for="ai-visit-input">访视记录文本 <span class="required-mark" aria-hidden="true">*</span></label>
+        <textarea id="ai-visit-input" class="ai-draft" rows="4" maxlength="4000"
+          [(ngModel)]="aiVisitInput" name="aiVisitInput" [disabled]="aiVisitBusy" aria-required="true"
+          placeholder="粘贴或输入访视记录，如疼痛、恶心、活动、睡眠等情况"
+          [attr.aria-invalid]="aiVisitInvalid ? true : null" (ngModelChange)="aiVisitInvalid = false"></textarea>
+        <p class="char-count">{{ aiVisitInput.length }}/4000</p>
+        @if (aiVisitError) { <p class="error ai-error" role="alert">{{ aiVisitError }}</p> }
+        @if (aiVisitFeedback) { <p class="ai-feedback" role="status">{{ aiVisitFeedback }}</p> }
+        @if (aiVisit; as v) {
+          @if (v.note) { <p class="ai-note">{{ v.note }}</p> }
+          @if (v.entries.length) {
+            <p class="ai-sub-title">结构化条目</p>
+            <div class="ai-rows">
+              @for (en of v.entries; track $index) {
+                <div class="ai-row"><span class="ai-k">{{ en.label }}</span><span class="ai-v">{{ en.value }}</span></div>
+              }
+            </div>
+          } @else if (!v.draft) {
+            <p class="ai-empty">未整理出条目，请补充访视文本后重试。</p>
+          }
+          @if (v.draft) {
+            <label class="ai-draft-label" for="ai-visit-draft">整理结果（可编辑，不自动保存）</label>
+            <textarea id="ai-visit-draft" class="ai-draft" rows="6" maxlength="10000"
+              [(ngModel)]="v.draft" name="aiVisitDraft" [disabled]="aiVisitBusy"
+              placeholder="整理结果"></textarea>
+            <p class="char-count">{{ v.draft.length }}/10000</p>
+          }
+        }
+        <div class="ai-actions">
+          <button type="button" class="process-btn ai-btn" (click)="genAiVisit()" [disabled]="aiVisitBusy">
+            {{ aiVisitBusy ? '整理中…' : '整理访视记录' }}
+          </button>
+          @if (aiVisit?.draft) {
+            <button type="button" class="note-link ai-btn" (click)="copyAiVisitDraft()" [disabled]="aiVisitBusy">复制结果</button>
+            <button type="button" class="note-link ai-btn" (click)="fillVisitDraft()" [disabled]="aiVisitBusy">填入访视记录</button>
+          }
+        </div>
+        <p class="source-note">填入后跳转术后访视页，仍需人工核对并手动记录，不自动保存。</p>
+      </section>
 
       <div class="section-title" id="detail-documents"><span class="sec-ico tone-amber"><ui-icon name="book" /></span>文书 · 只读</div>
       <div class="doc-tabs" role="tablist" aria-label="文书分类">

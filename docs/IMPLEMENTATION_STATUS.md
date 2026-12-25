@@ -305,3 +305,36 @@
 生成与检索回退、A03 aiSummary 与计数保留、A04 白名单与非法意图丢弃、
 A02 润色与回退；javac --release 15 编译 main+test）。未连真实模型/Mongo
 运行时联调；前端对 `mode=llm/aiSummary/aiDraft/parseMode` 的展示待接入。
+
+## 医护 AI 草稿扩展已实现（后端接口，2026-12-25）
+
+统一服务 `StaffAiService` + `StaffController` 6 个接口，全部需医护鉴权
+（`X-Token`，401/400/404 口径与现有端点一致）。共同口径：**AI 仅整理
+草稿、人工确认**——不自动医疗决策、不自动发送、不自动创建交接/回复/
+访视记录，保存一律走现有业务接口；草稿不落库、生成即返回，不写 ORDB。
+基线为基于真实业务数据的确定性模板；可选大模型层（`ai:` 配置，默认关、
+公网端点默认拒绝，见上节）未启用/调用失败/输出校验不通过一律回退模板
+全文，返回 `mode=template`；模型成功才 `mode=llm` 并带 `model`。
+状态/计数/问题判定始终以规则为准，模型只能润色文案。喂模型只喂必要
+脱敏字段：不喂姓名/住院号/身份证/电话；手术名/科室/阶段/计数/状态/
+指标数值可喂；咨询正文与访视文本为提交方主动提交的整理对象，喂前先做
+手机号/身份证号/座机/长数字串脱敏替换。参数限长：operId ≤64、shift
+≤50、留言 id ≤128、访视文本必填 ≤4000、days 仅 7/14/30（默认 14）、
+date 为 yyyy-MM-dd（默认今天）。
+
+| 接口 | 数据来源与返回 | 模型喂入与回退 |
+|---|---|---|
+| `POST /api/staff/ai/preop-checklist {operId}` | 手术详情（不存在 404）+ 完整性 + 术前核查勾选 + 问卷审核状态 + 准备发布/患者确认；返回 `{operId,mode,model?,title,draftText,items[{key,label,detail,status:done\|pending\|unknown,source}],note,generatedAt}`。文书/问卷/准备确认/核查/禁食禁饮逐项按真实状态判定，资料不足写 `unknown` 不伪造已完成 | 只喂手术名/科室/阶段与逐项 label+status；模型 JSON 润色 draftText/items 说明，status 不取模型值，说明与状态矛盾或解析失败回退模板全文 |
+| `POST /api/staff/ai/handover-draft {shift?}` | 待办中心 + 咨询待回复数 + 访视待处理数 + 待确认交接数；返回 `{mode,model?,shift,draftText,counts{pending,overdue,highPriority,consult,visits,handover,tasks},note,generatedAt}`。counts 中 pending/overdue/highPriority/tasks 为待办中心条数，consult/visits/handover 为业务待处理数（与待办汇总条目对应、勿重复计数，note 已注明）；模板 draftText 含高优先级/超时与待办明细标题供编辑 | 只喂计数与类型（不含事项标题/患者信息），模型生成概要段、本地明细拼接在其后；失败回退模板全文。不自动创建交接，编辑后走 `POST /api/staff/handovers` |
+| `POST /api/staff/consult-messages/{id}/ai-reply-draft` | 按 id 取咨询留言（不存在 404，已回复/已转人工/已办结也可生成并在 `status/transferStatus/note` 标注）；按关键词分类（用药/病情症状/手术安排/费用医保/报告结果/出院康复/其他）；返回 `{messageId,mode,model?,draftText,questionSummary,category,status,transferStatus,note,generatedAt}`，草稿 ≤1000 字与现有回复上限对齐，含【需医护补充】占位 | 只喂分类/状态与脱敏后正文；模型草稿须保留医护补充占位且不得含剂量/用药指令，否则回退模板；涉及病情/用药本地强制追加线下当面评估提示。不自动发送，编辑后走现有 `POST .../reply` |
+| `POST /api/staff/ai/quality-analysis {days?}` | `stats` 周期指标 + 取消原因分布 + 手术间周转；返回 `{mode,model?,days,draftText,findings[{label,value,comment}],suggestions[],note,generatedAt}`。模板确定性挑异常：完成率类 <90% 关注（<70% 明显偏低）、取消率 ≥5%、取消原因首位、急诊占比 ≥30%、周转平均 >180 分钟或 <30 分钟；无异常如实说未发现明显异常，分母为 0/无手术记录写资料不足、不视为正常 | 只喂指标数值与取消原因计数，不喂患者信息；findings/suggestions 保持规则结果，模型仅整理 draftText 且须提及关注项（无异常时须明说未发现），否则回退模板。不自动创建质控问题，登记走现有质控接口 |
+| `POST /api/staff/ai/visit-structure {operId,text}` | 校验手术存在（404）；模板按关键词抽取疼痛/恶心呕吐/活动/进食/伤口/体温/睡眠/排尿/排气排便/呼吸/意识精神的原文分句（否定表述原样保留），未提及不编造；返回 `{operId,mode,model?,draftText,entries[{label,value}],note,generatedAt}` | 只喂脱敏后访视文本；模型 JSON 条目标签须在白名单且原文确有对应关键词、数值须全部来自原文，解析/校验失败回退模板抽取。不自动保存，确认后走现有访视记录接口（note 上限 1000 字） |
+| `POST /api/staff/ai/schedule-explain {date?}` | 当日排班（已取消台次不计入）；返回 `{mode,model?,date,draftText,issues[{type:overlap\|short_gap\|missing_time,roomName,detail}],note,generatedAt}`。仅按计划开始时间判定（无预计时长数据，note 已注明）：同手术间同一计划时间=重叠、间隔 <30 分钟=过短、无计划时间=缺失；未记录手术间台次在草稿中单独提示未做同间检测 | 只喂问题摘要计数与手术间号，模型生成概要段、本地问题明细拼接在其后；失败回退模板全文。不自动改排班 |
+
+新增单测 `StaffAiServiceTest`（mock 协作 Service + 假 `LlmService` 子类，
+不连 Mongo/真实模型）：模板回退（llm disabled）、模型不得改核查 status
+（矛盾输出回退/合法润色保留规则状态）、脱敏（手机号/身份证/座机/长
+数字、prompt 不含标识）、参数校验、咨询草稿不自动发送（未调用 reply）
+与剂量守卫、质控异常/无异常/无数据口径、访视抽取与数值守卫、排班
+重叠/短间隔/缺失时间检测。本机无 Java/Maven，未实际运行测试，仅做
+括号/导入/签名静态核查；待本地 `cd server && mvn test` 复跑。

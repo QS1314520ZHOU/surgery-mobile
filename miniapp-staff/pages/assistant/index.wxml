@@ -1,5 +1,14 @@
 <view class="page">
   <view class="notice">AI 仅辅助院内知识检索与整理，回答带来源引用；不自动给出诊断、用药、麻醉方案等医疗判断。</view>
+  <view class="card">
+    <view class="sec-head"><view class="ico p">✦</view>
+      <view class="sec-main"><view class="h2">AI 功能总览</view><view class="sec-sub">草稿均需人工确认，不自动发送或保存</view></view></view>
+    <view wx:for="{{aiEntries}}" wx:key="key" class="entry" data-key="{{item.key}}" bindtap="goAiEntry" hover-class="is-hover" hover-stay-time="80">
+      <view class="ico {{item.tone}}">{{item.ico}}</view>
+      <view class="e-main"><view class="e-title">{{item.title}}</view><view class="e-desc">{{item.desc}}</view></view>
+      <view class="arrow">›</view>
+    </view>
+  </view>
   <view class="card card-accent">
     <view class="sec-head"><view class="ico b">☰</view><view class="sec-main"><view class="h2">知识检索</view><view class="sec-sub">回答带来源引用</view></view></view>
     <view class="search-row">

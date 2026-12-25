@@ -1,7 +1,8 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const ai = require('../../utils/ai');
 Page({
-  data: { loading: true, error: '', date: fmt.todayStr(), dateText: fmt.fmtDate(fmt.todayStr()), rooms: [], roomFilter: '全部', shownRooms: [], total: 0, totalText: '—', deptFilter: '全部科室', depts: ['全部科室'], statusFilter: '', keyword: '', missingRows: [] },
+  data: { loading: true, error: '', date: fmt.todayStr(), dateText: fmt.fmtDate(fmt.todayStr()), rooms: [], roomFilter: '全部', shownRooms: [], total: 0, totalText: '—', deptFilter: '全部科室', depts: ['全部科室'], statusFilter: '', keyword: '', missingRows: [], aiExplain: null, aiBusy: false, aiError: '' },
   onLoad(o) {
     let saved = {};
     try { saved = wx.getStorageSync('schedule_filters') || {}; } catch (e) { saved = {}; }
@@ -83,6 +84,30 @@ Page({
   setDept(e) { this.setData({ deptFilter: e.currentTarget.dataset.dept }); this.persistFilters(); this.applyRoom(); },
   setStatus(e) { this.setData({ statusFilter: e.currentTarget.dataset.status }); this.persistFilters(); this.applyRoom(); },
   onKeyword(e) { this.setData({ keyword: e.detail.value }); this.applyRoom(); },
+  // ---- AI 排班冲突解释：issues 列表 + 草稿，仅提示人工核对 ----
+  async genAiExplain() {
+    if (this.data.aiBusy) return;
+    const date = this.data.date;
+    this.setData({ aiBusy: true, aiError: '' });
+    try {
+      const r = (await api.aiScheduleExplain(date)) || {};
+      const issues = (Array.isArray(r.issues) ? r.issues : []).map(it => ({
+        type: ai.issueTypeLabel(it && it.type),
+        roomText: fmt.roomLabel(it && it.roomName, '手术间未记录'),
+        detail: fmt.fmtEmbeddedTime((it && it.detail) || '') }));
+      const draft = (r.draftText || '').trim() ||
+        issues.map(it => it.roomText + ' · ' + it.type + (it.detail ? '：' + it.detail : '')).join('\n');
+      this.setData({ aiExplain: { modeLabel: ai.modeLabel(r.mode), modeClass: ai.modeTagClass(r.mode),
+        model: r.mode === 'llm' ? (r.model || '') : '',
+        note: fmt.fmtEmbeddedTime(r.note || ''), dateText: fmt.fmtDate(r.date || date), issues, draft } });
+      wx.showToast({ title: issues.length || draft ? '排班解释已生成' : '未生成排班解释', icon: 'none', duration: 2000 });
+    } catch (e) {
+      this.setData({ aiError: e.message || '生成失败，请重试' });
+    }
+    this.setData({ aiBusy: false });
+  },
+  onAiExplainDraft(e) { this.setData({ 'aiExplain.draft': e.detail.value }); },
+  copyAiExplain() { ai.copyText(this.data.aiExplain && this.data.aiExplain.draft, '排班解释已复制'); },
   openPatient(e) {
     const operId = e.currentTarget.dataset.operId;
     if (operId) wx.navigateTo({ url: '/pages/patient-detail/index?operId=' + encodeURIComponent(operId) });

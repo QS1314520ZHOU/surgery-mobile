@@ -7,6 +7,35 @@
         data-key="{{item.key}}" bindtap="setDays" hover-class="is-hover" hover-stay-time="80">{{item.label}}</view>
     </view>
   </view>
+  <view class="card">
+    <view class="sec-head"><view class="ico p">✦</view>
+      <view class="sec-main"><view class="h2">质控分析草稿</view><view class="sec-sub">按所选周期生成，人工核对后使用</view></view>
+      <text wx:if="{{aiQuality}}" class="tag {{aiQuality.modeClass}}">{{aiQuality.modeLabel}}{{aiQuality.model ? ' · ' + aiQuality.model : ''}}</text></view>
+    <view wx:if="{{aiError}}" class="notice danger">{{aiError}}（已有分析已保留）</view>
+    <block wx:if="{{aiQuality}}">
+      <view class="muted small">分析周期：近{{aiQuality.days}}天</view>
+      <view wx:if="{{aiQuality.note}}" class="note-block" style="margin-top:12rpx">{{aiQuality.note}}</view>
+      <view wx:if="{{aiQuality.findings.length}}" class="sub-h">分析发现</view>
+      <view wx:for="{{aiQuality.findings}}" wx:key="label" class="kv">
+        <text class="k">{{item.label}}</text>
+        <text class="v">{{item.value}}{{item.comment ? ' · ' + item.comment : ''}}</text></view>
+      <view wx:if="{{aiQuality.suggestions.length}}" class="sub-h">改进建议</view>
+      <view wx:for="{{aiQuality.suggestions}}" wx:key="index" class="ai-suggest">
+        <view class="s-num">{{index + 1}}</view><view class="s-main">{{item}}</view></view>
+      <view wx:if="{{!aiQuality.findings.length && !aiQuality.suggestions.length && !aiQuality.draft}}" class="empty-inline"><text class="e-ico">○</text><text>未生成质控分析，该周期数据可能不足。</text></view>
+      <block wx:if="{{aiQuality.draft}}">
+        <view class="group-label">分析草稿（可编辑）</view>
+        <textarea placeholder-class="ph" class="textarea ai-draft" placeholder="质控分析草稿" value="{{aiQuality.draft}}"
+          maxlength="10000" bindinput="onAiQualityDraft" />
+        <view class="len-hint">{{aiQuality.draft.length}}/10000</view>
+      </block>
+    </block>
+    <view wx:else class="empty-inline"><text class="e-ico">○</text><text>尚未生成，点下方按钮按近{{days}}天数据生成分析草稿。</text></view>
+    <view class="btn-row">
+      <button class="btn sm mint" loading="{{aiBusy}}" disabled="{{aiBusy}}" bindtap="genAiQuality" hover-class="is-hover" hover-stay-time="80">{{aiBusy ? '生成中…' : aiQuality ? '重新生成分析' : '生成质控分析'}}</button>
+      <button wx:if="{{aiQuality && aiQuality.draft}}" class="btn sm ghost" disabled="{{aiBusy}}" bindtap="copyAiQuality" hover-class="is-hover" hover-stay-time="80">复制分析</button>
+    </view>
+  </view>
   <view wx:if="{{loading}}" class="state">
     <view class="s-ico">◎</view>
     <view class="s-title">加载中…</view>

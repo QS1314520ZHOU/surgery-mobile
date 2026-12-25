@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const ai = require('../../utils/ai');
 const FILTERS = [{ key: 'all', label: '全部' }, { key: 'pending', label: '待回复' }, { key: 'replied', label: '已回复' }, { key: 'transferred', label: '已转人工' }, { key: 'resolved', label: '转人工已办结' }];
 Page({
   data: { loading: true, error: '', list: [], filters: FILTERS, filter: 'all',
@@ -17,7 +18,16 @@ Page({
     try {
       const data = await api.consultMessages(filter);
       if (seq !== this._seq) return; // 后发先至不覆盖
+      const prevById = {};
+      this.data.list.forEach(m => { prevById[m.id] = m; });
       const list = ((data && data.list) || []).map(m => Object.assign({}, m, {
+        replyValue: this.data.replies[m.id] || '',
+        replyLen: (this.data.replies[m.id] || '').length,
+        aiModeLabel: (prevById[m.id] || {}).aiModeLabel || '',
+        aiModeClass: (prevById[m.id] || {}).aiModeClass || 'grey',
+        aiModel: (prevById[m.id] || {}).aiModel || '',
+        aiNote: (prevById[m.id] || {}).aiNote || '',
+        aiQuestionSummary: (prevById[m.id] || {}).aiQuestionSummary || '',
         timeText: fmt.fmtTime(m.createdAt), replied: m.status === 'replied' || !!m.reply,
         nameText: m.patientNameMasked || m.patientName || '患者',
         avatarText: fmt.firstChar(m.patientNameMasked || m.patientName),
@@ -55,7 +65,7 @@ Page({
     const replies = Object.assign({}, this.data.replies);
     replies[id] = val;
     const list = this.data.list.map(m =>
-      m.id === id ? Object.assign({}, m, { replyLen: val.length }) : m);
+      m.id === id ? Object.assign({}, m, { replyLen: val.length, replyValue: val }) : m);
     this.setData({ replies, list, replyInvalidId: '' });
   },
   async reply(e) {
@@ -95,6 +105,39 @@ Page({
       wx.showToast({ title: action === 'transfer' ? '已转人工' : '已办结' });
     } catch (err) { wx.showToast({ title: err.message || '操作失败', icon: 'none', duration: 2500 }); }
     this.load();
+  },
+  // ---- AI 回复草稿：填入回复框可编辑，人工确认后手动发送，不自动发送 ----
+  async genAiReply(e) {
+    let m = this.data.list[e.currentTarget.dataset.index];
+    if (!m || m.busy || m.aiBusy) return;
+    m.aiBusy = true; m.aiError = ''; this.setData({ list: this.data.list });
+    try {
+      const r = (await api.aiConsultReplyDraft(m.id)) || {};
+      const cur = this.data.list.find(x => x.id === m.id);
+      if (cur && cur !== m) { cur.aiBusy = true; m = cur; }
+      const draft = (r.draftText || '').trim();
+      m.aiModeLabel = ai.modeLabel(r.mode); m.aiModeClass = ai.modeTagClass(r.mode);
+      m.aiModel = r.mode === 'llm' ? (r.model || '') : '';
+      m.aiNote = fmt.fmtEmbeddedTime(r.note || '');
+      m.aiQuestionSummary = fmt.fmtEmbeddedTime(r.questionSummary || '');
+      if (draft) {
+        const replies = Object.assign({}, this.data.replies); replies[m.id] = draft;
+        m.replyValue = draft; m.replyLen = draft.length;
+        this.setData({ replies, list: this.data.list, replyInvalidId: '' });
+        wx.showToast({ title: draft.length > 1000
+          ? '草稿已填入，超过1000字请删减后发送' : '草稿已填入回复框，未发送',
+          icon: 'none', duration: 2500 });
+      } else {
+        m.aiError = '未生成回复草稿，请人工填写回复。';
+        this.setData({ list: this.data.list });
+      }
+    } catch (err) {
+      const cur = this.data.list.find(x => x.id === m.id);
+      if (cur) m = cur;
+      m.aiError = err.message || '草稿生成失败，请重试';
+      this.setData({ list: this.data.list });
+    }
+    m.aiBusy = false; this.setData({ list: this.data.list });
   },
   openPatient(e) {
     const operId = e.currentTarget.dataset.operId;

@@ -2,6 +2,22 @@
   <header class="page-header"><h1>应用助手</h1><div class="sub"><a routerLink="/" class="back">← 返回首页</a></div></header>
   <div class="content assistant-content">
     <p class="notice">请勿输入姓名、住院号或病历信息。医疗问题请咨询医护人员。</p>
+    <section class="ai-panel" aria-label="AI 功能总览">
+      <div class="ai-head">
+        <span class="sec-ico tone-violet"><ui-icon name="spark" /></span>
+        <h2>AI 功能总览</h2>
+      </div>
+      <p class="source-note">草稿均需人工确认，不自动发送或保存；点击进入对应页面生成。</p>
+      <div class="ai-entry-list">
+        @for (e of aiEntries; track e.title) {
+          <a class="ai-entry" [routerLink]="e.link">
+            <span class="ico-block ico-sm {{ e.tone }}"><ui-icon [name]="e.icon" /></span>
+            <span class="ai-entry-main"><strong>{{ e.title }}</strong><small>{{ e.desc }}</small></span>
+            <ui-icon class="arrow" name="arrow" />
+          </a>
+        }
+      </div>
+    </section>
     <div class="messages" aria-live="polite">
       @for (m of messages; track $index) {
         <div class="bubble" [class.user]="m.role === 'user'">

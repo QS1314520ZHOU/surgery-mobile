@@ -5,7 +5,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService, QualityIssue, RateValue, StatsData, StatsDays, StatsMetric } from '../../core/api.service';
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
-import { DayLabelPipe, DetailDatePipe, EmbeddedDatePipe, InitialLabelPipe, ListDatePipe, RoomLabelPipe, formatDay, formatPeriodText, lengthError, percentLabel, turnoverLabel as formatTurnover } from '../../core/format';
+import { DayLabelPipe, DetailDatePipe, EmbeddedDatePipe, InitialLabelPipe, ListDatePipe, RoomLabelPipe, formatDay, formatEmbeddedDates, formatPeriodText, lengthError, percentLabel, turnoverLabel as formatTurnover } from '../../core/format';
+import { aiModeLabel, aiSuggestionText, aiValueText, copyAiText } from '../../core/ai-draft';
 import { cacheGet, cacheSet } from '../../core/page-cache';
 
 @Component({
@@ -48,6 +49,16 @@ export class StatsPage implements OnInit {
   issueActionError = '';
   invalidField = '';
   issueInvalidId = '';
+
+  // AI 质控分析草稿：findings + suggestions + 草稿，可复制，不自动登记整改
+  aiQuality: {
+    mode: string; model: string; note: string; days: number;
+    findings: { label: string; value: string; comment: string }[];
+    suggestions: string[]; draft: string;
+  } | null = null;
+  aiBusy = false;
+  aiError = '';
+  aiFeedback = '';
   private issueSeq = 0;
 
   ngOnInit(): void {
@@ -203,6 +214,60 @@ export class StatsPage implements OnInit {
 
   trendPointLabel(v: number | null | undefined): string {
     return percentLabel(v);
+  }
+
+  aiModeText(): string {
+    if (!this.aiQuality) return '';
+    return aiModeLabel(this.aiQuality.mode) +
+      (this.aiQuality.mode === 'llm' && this.aiQuality.model ? ` · ${this.aiQuality.model}` : '');
+  }
+
+  /** AI 质控分析草稿：按当前所选周期生成，人工核对后使用。 */
+  genAiQuality(): void {
+    if (this.aiBusy) return;
+    const days = this.days;
+    this.aiBusy = true;
+    this.aiError = '';
+    this.aiFeedback = '';
+    this.api.aiQualityAnalysis(days).subscribe({
+      next: (res) => {
+        this.aiBusy = false;
+        if (res.code !== 0) {
+          this.aiError = res.message || '质控分析生成失败，已有分析已保留，请重试';
+          return;
+        }
+        const r = res.data || {};
+        const findings = (r.findings || []).map((f) => ({
+          label: f?.label || '指标',
+          value: aiValueText(f?.value),
+          comment: formatEmbeddedDates(f?.comment || ''),
+        }));
+        const suggestions = (r.suggestions || []).map(aiSuggestionText).filter(Boolean);
+        const draft = (r.draftText || '').trim() || [
+          findings.map((f) => `${f.label}：${f.value}${f.comment ? `（${f.comment}）` : ''}`).join('\n'),
+          suggestions.length
+            ? `建议：\n${suggestions.map((x, i) => `${i + 1}. ${x}`).join('\n')}`
+            : '',
+        ].filter(Boolean).join('\n');
+        this.aiQuality = {
+          mode: r.mode || '', model: r.model || '',
+          note: formatEmbeddedDates(r.note || ''), days, findings, suggestions, draft,
+        };
+        this.aiFeedback = findings.length || suggestions.length || draft
+          ? '质控分析已生成，请人工核对后使用（不自动登记整改）。'
+          : '未生成质控分析，该周期数据可能不足。';
+      },
+      error: (err) => {
+        this.aiBusy = false;
+        this.aiError = err?.error?.message || '质控分析生成失败，已有分析已保留，请检查网络后重试';
+      },
+    });
+  }
+
+  async copyAiQuality(): Promise<void> {
+    const ok = await copyAiText(this.aiQuality?.draft || '');
+    this.aiFeedback = ok ? '质控分析已复制。' : '复制失败，请长按或选中文本手动复制。';
+    if (ok) this.aiError = '';
   }
 
   // ---- 质控整改 ----

@@ -1,6 +1,7 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const config = require('../../utils/config');
+const ai = require('../../utils/ai');
 const FILTERS = [{ key: 'all', label: '全部' }, { key: 'pending', label: '待访视' }, { key: 'done', label: '已完成' }];
 Page({
   data: { loading: true, error: '', list: [], filters: FILTERS, filter: 'all',
@@ -28,7 +29,20 @@ Page({
           '活动 ' + fmt.orDash(v.survey.activity), '睡眠 ' + fmt.orDash(v.survey.sleep)].join(' · ') : ''
       }));
       const assignees = ['全部负责人', '未分配'].concat(Array.from(new Set(list.map(v => v.assignee).filter(Boolean))));
+      // 患者详情「访视记录整理」填入：仅填表单待人工确认，不自动保存；消费后即清
+      const pending = ai.peekPendingVisitDraft();
+      let filled = false;
+      if (pending && list.some(v => v.operId === pending.operId)) {
+        const text = ai.takePendingVisitDraft(pending.operId);
+        const notes = Object.assign({}, this.data.notes); notes[pending.operId] = text;
+        this.setData({ notes }); filled = true;
+      }
+      list.forEach(v => {
+        const val = this.data.notes[v.operId] != null ? this.data.notes[v.operId] : (v.visitNote || '');
+        v.noteValue = val; v.noteLen = val.length;
+      });
       this._loadedFilter = filter;
+      if (filled) wx.showToast({ title: '整理结果已填入访视记录，未保存', icon: 'none', duration: 2500 });
       this.setData({ loading: false, list, assignees,
         pendingCount: data && data.pendingCount != null ? data.pendingCount : null,
         surveyPendingCount: data && data.surveyPendingCount != null ? data.surveyPendingCount : null });
@@ -54,7 +68,7 @@ Page({
     const notes = Object.assign({}, this.data.notes);
     notes[operId] = val;
     const patchLen = arr => arr.map(v =>
-      v.operId === operId ? Object.assign({}, v, { noteLen: val.length }) : v);
+      v.operId === operId ? Object.assign({}, v, { noteLen: val.length, noteValue: val }) : v);
     this.setData({
       notes,
       list: patchLen(this.data.list),

@@ -415,6 +415,12 @@ public class QualityConsultService {
         return out;
     }
 
+    /** 医护按 id 取单条咨询留言（回复草稿等场景）：不存在 404，姓名脱敏。 */
+    public Map<String, Object> staffConsultMessage(String token, String id) {
+        staffService.requireStaff(token);
+        return consultView(requireConsult(id), true);
+    }
+
     /**
      * S08 转人工：超出咨询服务范围时标记 transferred，记录说明/操作人/时间；
      * 仅待回复留言可转，已转人工重复调用幂等返回原记录；审计不记 note 正文。

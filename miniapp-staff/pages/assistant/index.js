@@ -5,12 +5,26 @@ const ENTRY_FILTERS = [
   { key: 'all', label: '全部' }, { key: 'pending', label: '待审核' },
   { key: 'approved', label: '已审核' }, { key: 'returned', label: '已退回' }
 ];
+const AI_ENTRIES = [
+  { key: 'checklist', title: '术前核查要点', desc: '在患者详情页生成，逐项本地确认', url: '/pages/patients/index', tab: true, ico: '✓', tone: 'g' },
+  { key: 'handover', title: '交接草稿', desc: '在交接班页生成，填入表单后人工发出', url: '/pages/handover/index', tab: false, ico: '↔', tone: 'a' },
+  { key: 'consult', title: '咨询回复草稿', desc: '在咨询留言页逐条生成，编辑后手动发送', url: '/pages/consult/index', tab: false, ico: '✉', tone: 'b' },
+  { key: 'quality', title: '质控分析草稿', desc: '在质控统计页按周期生成，可复制', url: '/pages/quality/index', tab: false, ico: '◎', tone: 'p' },
+  { key: 'visit', title: '访视记录整理', desc: '在患者详情页整理，可填入访视记录', url: '/pages/patients/index', tab: true, ico: '✎', tone: 'g' },
+  { key: 'schedule', title: '排班冲突解释', desc: '在排班页按日期生成，人工核对为准', url: '/pages/schedule/index', tab: true, ico: '▦', tone: 'b' }
+];
 Page({
-  data: { q: '', searching: false, searchError: '', results: [], searched: false,
+  data: { aiEntries: AI_ENTRIES, q: '', searching: false, searchError: '', results: [], searched: false,
     stages: STAGES, entryFilters: ENTRY_FILTERS, entryFilter: 'all',
     entries: [], entriesLoading: true, entriesError: '', comments: {},
     showForm: false, form: { title: '', body: '', stage: 'preop', source: '' }, creating: false, invalid: {}, commentInvalidId: '' },
   onShow() { if (api.ensureLogin()) this.loadEntries(); },
+  goAiEntry(e) {
+    const entry = AI_ENTRIES.find(x => x.key === e.currentTarget.dataset.key);
+    if (!entry) return;
+    if (entry.tab) wx.switchTab({ url: entry.url });
+    else wx.navigateTo({ url: entry.url });
+  },
   onPullDownRefresh() { this.loadEntries().then(() => wx.stopPullDownRefresh()); },
   onQ(e) { this.setData({ q: e.detail.value }); },
   async search() {

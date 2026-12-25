@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const ai = require('../../utils/ai');
 const DAYS = [{ key: 7, label: '近7天' }, { key: 14, label: '近14天' }, { key: 30, label: '近30天' }];
 function formatStatsAnswer(a) {
   if (!a) return null;
@@ -42,7 +43,8 @@ Page({
     byPerson: [], byPersonNote: '', workloadNote: '',
     statsQuestion: '', statsQuerying: false, statsAnswer: null, statsQueryError: '', definitionText: '', cancelReasonNoteText: '',
     issues: [], issuesLoading: true, issuesError: '', openCount: 0, notes: {},
-    showForm: false, form: { title: '', assignee: '', metricKey: '', detail: '', dueDate: '', dueDateText: '' }, creating: false, invalid: {}, noteInvalidId: '' },
+    showForm: false, form: { title: '', assignee: '', metricKey: '', detail: '', dueDate: '', dueDateText: '' }, creating: false, invalid: {}, noteInvalidId: '',
+    aiQuality: null, aiBusy: false, aiError: '' },
   onShow() { if (api.ensureLogin()) this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   setDays(e) { this.setData({ days: e.currentTarget.dataset.key }); this.loadStats(); },
@@ -138,6 +140,34 @@ Page({
     }
     if (seq === this._querySeq) this.setData({ statsQuerying: false });
   },
+  // ---- AI 质控分析草稿：findings + suggestions + 草稿，可复制，不自动登记整改 ----
+  async genAiQuality() {
+    if (this.data.aiBusy) return;
+    const days = this.data.days;
+    this.setData({ aiBusy: true, aiError: '' });
+    try {
+      const r = (await api.aiQualityAnalysis(days)) || {};
+      const findings = (Array.isArray(r.findings) ? r.findings : []).map(f => ({
+        label: (f && f.label) || '指标', value: ai.valueText(f && f.value),
+        comment: fmt.fmtEmbeddedTime((f && f.comment) || '') }));
+      const suggestions = (Array.isArray(r.suggestions) ? r.suggestions : [])
+        .map(ai.suggestionText).filter(Boolean);
+      const draft = (r.draftText || '').trim() || [
+        findings.map(f => f.label + '：' + f.value + (f.comment ? '（' + f.comment + '）' : '')).join('\n'),
+        suggestions.length ? '建议：\n' + suggestions.map((x, i) => (i + 1) + '. ' + x).join('\n') : ''
+      ].filter(Boolean).join('\n');
+      this.setData({ aiQuality: { modeLabel: ai.modeLabel(r.mode), modeClass: ai.modeTagClass(r.mode),
+        model: r.mode === 'llm' ? (r.model || '') : '',
+        note: fmt.fmtEmbeddedTime(r.note || ''), days, findings, suggestions, draft } });
+      wx.showToast({ title: findings.length || suggestions.length || draft ? '质控分析已生成' : '未生成质控分析',
+        icon: 'none', duration: 2000 });
+    } catch (e) {
+      this.setData({ aiError: e.message || '生成失败，请重试' });
+    }
+    this.setData({ aiBusy: false });
+  },
+  onAiQualityDraft(e) { this.setData({ 'aiQuality.draft': e.detail.value }); },
+  copyAiQuality() { ai.copyText(this.data.aiQuality && this.data.aiQuality.draft, '质控分析已复制'); },
   toggleForm() { this.setData({ showForm: !this.data.showForm }); },
   onForm(e) { this.setData({ ['form.' + e.currentTarget.dataset.field]: e.detail.value, invalid: {} }); },
   onDueDate(e) { this.setData({ 'form.dueDate': e.detail.value, 'form.dueDateText': fmt.fmtDate(e.detail.value, '') }); },

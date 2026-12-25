@@ -108,6 +108,53 @@
         </div>
       }
 
+      <section class="ai-panel" aria-label="排班冲突解释">
+        <div class="ai-head">
+          <span class="sec-ico tone-violet"><ui-icon name="spark" /></span>
+          <h2>排班冲突解释</h2>
+          @if (aiExplain) {
+            <span class="ai-mode" [class.is-template]="aiExplain.mode !== 'llm'">{{ aiModeText() }}</span>
+          }
+        </div>
+        <p class="source-note">按所选日期解释排班冲突与间隔，人工核对为准，不自动调整排班。</p>
+        @if (aiError) { <p class="error ai-error" role="alert">{{ aiError }}</p> }
+        @if (aiFeedback) { <p class="ai-feedback" role="status">{{ aiFeedback }}</p> }
+        @if (aiExplain; as x) {
+          <p class="muted">解释日期：<span class="num">{{ x.dateText }}</span></p>
+          @if (x.note) { <p class="ai-note">{{ x.note }}</p> }
+          @if (x.issues.length) {
+            <p class="ai-sub-title">冲突条目（{{ x.issues.length }}）</p>
+            <div class="ai-rows">
+              @for (it of x.issues; track $index) {
+                <div class="ai-row">
+                  <span class="ai-k">{{ it.roomText }}</span>
+                  <span class="ai-v"><span class="ai-tag is-warn">{{ it.type }}</span>@if (it.detail) { <small>{{ it.detail }}</small> }</span>
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="ai-empty">本次未返回冲突条目，请结合下方草稿与排班人工核对。</p>
+          }
+          @if (x.draft) {
+            <label class="ai-draft-label" for="ai-schedule-draft">解释草稿（可编辑）</label>
+            <textarea id="ai-schedule-draft" class="ai-draft" rows="6" maxlength="10000"
+              [(ngModel)]="x.draft" name="aiScheduleDraft" [disabled]="aiBusy"
+              placeholder="排班冲突解释草稿"></textarea>
+            <p class="char-count">{{ x.draft.length }}/10000</p>
+          }
+        } @else {
+          <p class="ai-empty">尚未生成，点下方按钮解释所选日期的排班冲突。</p>
+        }
+        <div class="ai-actions">
+          <button type="button" class="process-btn ai-btn" (click)="genAiExplain()" [disabled]="aiBusy">
+            {{ aiBusy ? '生成中…' : aiExplain ? '重新生成解释' : '生成冲突解释' }}
+          </button>
+          @if (aiExplain?.draft) {
+            <button type="button" class="note-link ai-btn" (click)="copyAiExplain()" [disabled]="aiBusy">复制解释</button>
+          }
+        </div>
+      </section>
+
       @if (loading && list.length) { <p class="refreshing-note" role="status">正在更新排班…</p> }
       @if (error && list.length) { <p class="error" role="alert">{{ error }}</p> }
       @if (loading && !list.length) {

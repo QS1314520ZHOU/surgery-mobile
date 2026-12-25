@@ -380,3 +380,17 @@ page {
 /* 按压反馈（WXML hover-class="is-hover"）与忙碌态 */
 .is-hover { opacity: .72; }
 .is-busy { opacity: .6; }
+
+/* ===== 医护 AI 草稿（核查要点/交接/咨询回复/质控分析/访视整理/排班解释） =====
+   复用白卡/胶囊/图标块；草稿可编辑、人工确认，不自动发送/保存。 */
+.ai-draft { min-height: 220rpx; line-height: 1.6; }
+.ai-input { min-height: 220rpx; line-height: 1.6; }
+.ai-check-main { flex: 1; min-width: 0; }
+.ai-check-detail { color: var(--muted); font-size: 24rpx; margin-top: 4rpx; line-height: 1.55; }
+.ai-counts { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 16rpx; }
+.ai-suggest { display: flex; gap: 14rpx; padding: 14rpx 0; border-bottom: 2rpx solid var(--line-soft); line-height: 1.6; }
+.ai-suggest:last-child { border-bottom: none; padding-bottom: 4rpx; }
+.ai-suggest .s-num { flex-shrink: 0; width: 44rpx; height: 44rpx; border-radius: 50%;
+  background: var(--ico-b-bg); color: var(--blue-deep); font-size: 24rpx; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; }
+.ai-suggest .s-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }

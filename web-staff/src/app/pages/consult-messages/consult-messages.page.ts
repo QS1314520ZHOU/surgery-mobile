@@ -7,7 +7,8 @@ import { ApiService, ConsultMessage } from '../../core/api.service';
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { TokenService } from '../../core/token.service';
-import { ListDatePipe, lengthError } from '../../core/format';
+import { ListDatePipe, formatEmbeddedDates, lengthError } from '../../core/format';
+import { aiModeLabel } from '../../core/ai-draft';
 import { cacheGet, cacheSet } from '../../core/page-cache';
 
 type ConsultFilter = 'pending' | 'all' | 'transferred' | 'resolved';
@@ -48,6 +49,9 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
   actionDone = '';
   replyInvalidId = '';
   transferInvalidId = '';
+  /** AI 回复草稿：正在生成的留言 id 与逐条元信息（mode/note/摘要/错误）。 */
+  aiBusyId = '';
+  aiMeta: Record<string, { mode: string; model: string; note: string; questionSummary: string; error: string }> = {};
   private seq = 0;
 
   get myName(): string {
@@ -175,6 +179,57 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
 
   contentOf(m: ConsultMessage): string {
     return m.content || m.message || m.question || '（无留言内容）';
+  }
+
+  aiModeText(m: ConsultMessage): string {
+    const meta = this.aiMeta[m.id];
+    if (!meta) return '';
+    return aiModeLabel(meta.mode) + (meta.mode === 'llm' && meta.model ? ` · ${meta.model}` : '');
+  }
+
+  /** AI 回复草稿：填入回复框可编辑，人工确认后手动发送，不自动发送。 */
+  genAiReply(m: ConsultMessage): void {
+    if (this.aiBusyId || this.submittingId) return;
+    this.aiBusyId = m.id;
+    const prev = this.aiMeta[m.id];
+    if (prev) prev.error = '';
+    this.api.aiConsultReplyDraft(m.id).subscribe({
+      next: (res) => {
+        this.aiBusyId = '';
+        if (res.code !== 0) {
+          this.aiMeta[m.id] = {
+            mode: prev?.mode || '', model: prev?.model || '',
+            note: prev?.note || '', questionSummary: prev?.questionSummary || '',
+            error: res.message || '回复草稿生成失败，回复框已有内容已保留，请重试',
+          };
+          return;
+        }
+        const r = res.data || {};
+        const draft = (r.draftText || '').trim();
+        this.aiMeta[m.id] = {
+          mode: r.mode || '', model: r.model || '',
+          note: formatEmbeddedDates(r.note || ''),
+          questionSummary: formatEmbeddedDates(r.questionSummary || ''),
+          error: draft ? '' : '未生成回复草稿，请人工填写回复。',
+        };
+        if (draft) {
+          this.drafts[m.id] = draft;
+          this.replyInvalidId = '';
+          this.actionDone = draft.length > 1000
+            ? '草稿已填入回复框，超过 1000 字请删减后发送（未自动发送）。'
+            : '草稿已填入回复框，未发送，请人工核对编辑后手动发送。';
+          this.actionError = '';
+        }
+      },
+      error: (err) => {
+        this.aiBusyId = '';
+        this.aiMeta[m.id] = {
+          mode: prev?.mode || '', model: prev?.model || '',
+          note: prev?.note || '', questionSummary: prev?.questionSummary || '',
+          error: err?.error?.message || '回复草稿生成失败，回复框已有内容已保留，请检查网络后重试',
+        };
+      },
+    });
   }
 
   reply(m: ConsultMessage): void {

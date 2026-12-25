@@ -1,6 +1,6 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   ApiService,
   CheckItem,
@@ -18,6 +18,19 @@ import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { DetailDatePipe, EmbeddedDatePipe, InitialLabelPipe, RoomLabelPipe, VersionLabelPipe, formatDetailDate, formatEmbeddedDates, lengthError, painLabel, parseDateValue, percentLabel, roomLabel, versionLabel } from '../../core/format';
 import { cacheGet, cacheSet } from '../../core/page-cache';
+import {
+  aiModeLabel, aiStatusInfo, aiValueText, copyAiText, setPendingVisitDraft,
+} from '../../core/ai-draft';
+
+interface AiCheckView {
+  key: string;
+  label: string;
+  detail: string;
+  source: string;
+  statusLabel: string;
+  statusKind: 'ok' | 'warn' | 'muted';
+  checked: boolean;
+}
 
 @Component({
   selector: 'app-patient-detail',
@@ -28,6 +41,7 @@ import { cacheGet, cacheSet } from '../../core/page-cache';
 export class PatientDetailPage implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
   operId = '';
   detail: PatientDetail | null = null;
@@ -100,6 +114,24 @@ export class PatientDetailPage implements OnInit, OnDestroy {
   prepPublishing = false;
   prepError = '';
   prepFeedback = '';
+
+  // AI 草稿：术前核查要点（勾选仅本地态）/ 访视记录整理（不自动保存）
+  aiCheck: {
+    title: string; mode: string; model: string; note: string;
+    items: AiCheckView[]; draft: string;
+  } | null = null;
+  aiCheckBusy = false;
+  aiCheckError = '';
+  aiCheckFeedback = '';
+  aiVisitInput = '';
+  aiVisit: {
+    mode: string; model: string; note: string;
+    entries: { label: string; value: string }[]; draft: string;
+  } | null = null;
+  aiVisitBusy = false;
+  aiVisitError = '';
+  aiVisitFeedback = '';
+  aiVisitInvalid = false;
 
   readonly checkItems = [
     '身份/腕带核对',
@@ -729,6 +761,128 @@ export class PatientDetailPage implements OnInit, OnDestroy {
     }
     if (cur == null || cur === '') return '—';
     return String(cur);
+  }
+
+  aiModeText(mode: string, model: string): string {
+    return aiModeLabel(mode) + (mode === 'llm' && model ? ` · ${model}` : '');
+  }
+
+  get aiCheckCheckedCount(): number {
+    return (this.aiCheck?.items || []).filter((i) => i.checked).length;
+  }
+
+  /** AI 术前核查要点：逐项展示 status，勾选仅本地确认，不保存。 */
+  genAiChecklist(): void {
+    if (this.aiCheckBusy) return;
+    this.aiCheckBusy = true;
+    this.aiCheckError = '';
+    this.aiCheckFeedback = '';
+    this.api.aiPreopChecklist(this.operId).subscribe({
+      next: (res) => {
+        this.aiCheckBusy = false;
+        if (res.code !== 0) {
+          this.aiCheckError = res.message || '核查要点生成失败，已有内容已保留，请重试';
+          return;
+        }
+        const r = res.data || {};
+        const items: AiCheckView[] = (r.items || []).map((it, i) => {
+          const st = aiStatusInfo(it?.status);
+          return {
+            key: it?.key || `item-${i}`,
+            label: it?.label || '核查要点',
+            detail: formatEmbeddedDates(it?.detail || ''),
+            source: formatEmbeddedDates(it?.source || ''),
+            statusLabel: st.label,
+            statusKind: st.kind,
+            checked: false,
+          };
+        });
+        const draft = (r.draftText || '').trim() ||
+          items.map((it) => `${it.label}${it.detail ? `：${it.detail}` : ''}（${it.statusLabel}）`).join('\n');
+        this.aiCheck = {
+          title: r.title || '', mode: r.mode || '', model: r.model || '',
+          note: formatEmbeddedDates(r.note || ''), items, draft,
+        };
+        this.aiCheckFeedback = items.length || draft
+          ? '核查要点已生成，请逐项人工确认（勾选仅在本页记录）。'
+          : '未生成核查要点，资料可能不足，请人工核对后重试。';
+      },
+      error: (err) => {
+        this.aiCheckBusy = false;
+        this.aiCheckError = err?.error?.message || '核查要点生成失败，已有内容已保留，请检查网络后重试';
+      },
+    });
+  }
+
+  async copyAiCheckDraft(): Promise<void> {
+    const ok = await copyAiText(this.aiCheck?.draft || '');
+    this.aiCheckFeedback = ok ? '核查要点已复制。' : '复制失败，请长按或选中文本手动复制。';
+    if (ok) this.aiCheckError = '';
+  }
+
+  /** AI 访视记录整理：输入文本 -> 结构化条目 + 草稿，可复制/填入访视记录。 */
+  genAiVisit(): void {
+    if (this.aiVisitBusy) return;
+    const text = this.aiVisitInput.trim();
+    if (!text) {
+      this.aiVisitInvalid = true;
+      this.aiVisitError = '请先输入访视记录文本。';
+      return;
+    }
+    const over = lengthError(text, 4000, '访视记录文本');
+    if (over) { this.aiVisitInvalid = true; this.aiVisitError = over; return; }
+    this.aiVisitBusy = true;
+    this.aiVisitError = '';
+    this.aiVisitFeedback = '';
+    this.api.aiVisitStructure(this.operId, text).subscribe({
+      next: (res) => {
+        this.aiVisitBusy = false;
+        if (res.code !== 0) {
+          this.aiVisitError = res.message || '访视记录整理失败，输入与已有结果已保留，请重试';
+          return;
+        }
+        const r = res.data || {};
+        const entries = (r.entries || []).map((en) => ({
+          label: en?.label || '条目',
+          value: aiValueText(en?.value),
+        }));
+        const draft = (r.draftText || '').trim() ||
+          entries.map((en) => `${en.label}：${en.value}`).join('\n');
+        this.aiVisit = {
+          mode: r.mode || '', model: r.model || '',
+          note: formatEmbeddedDates(r.note || ''), entries, draft,
+        };
+        this.aiVisitFeedback = entries.length || draft
+          ? '访视记录已整理，请人工核对后复制或填入访视记录。'
+          : '未整理出条目，请补充访视文本后重试。';
+      },
+      error: (err) => {
+        this.aiVisitBusy = false;
+        this.aiVisitError = err?.error?.message || '访视记录整理失败，输入与已有结果已保留，请检查网络后重试';
+      },
+    });
+  }
+
+  async copyAiVisitDraft(): Promise<void> {
+    const ok = await copyAiText(this.aiVisit?.draft || '');
+    this.aiVisitFeedback = ok ? '整理结果已复制。' : '复制失败，请长按或选中文本手动复制。';
+    if (ok) this.aiVisitError = '';
+  }
+
+  /** 填入访视记录：仅内存暂存并跳转访视页填表单，不自动保存。 */
+  fillVisitDraft(): void {
+    const text = (this.aiVisit?.draft || '').trim();
+    if (!text) {
+      this.aiVisitError = '暂无整理结果可填入。';
+      return;
+    }
+    const over = lengthError(text, 1000, '访视记录');
+    if (over) {
+      this.aiVisitError = `${over}，请删减后再填入（或复制后手动填写）。`;
+      return;
+    }
+    setPendingVisitDraft(this.operId, text);
+    void this.router.navigate(['/visits']);
   }
 
   /** 摘要来源定位：按 locator/target 或标签关键词滚动到详情对应区域。 */

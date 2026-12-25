@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const ai = require('../../utils/ai');
 const CHECK_ITEMS = ['身份/腕带核对', '禁食禁饮确认', '过敏史复核', '麻醉方式知情', '术前用药确认', '设备与抢救车就绪'];
 const DOC_TYPES = [
   { key: 'mazuiDan', label: '麻醉单' }, { key: 'shuQianDan', label: '术前单' },
@@ -23,7 +24,10 @@ Page({
     reviewComment: '', prep: null, prepHistory: [], prepError: '', prepItems: [{ title: '', detail: '' }], prepBusy: false,
     qCommentInvalid: false, reviewCommentInvalid: false, prepTitleInvalid: false, summaryInvalid: false,
     phaseLabel: '', docEmpty: false, docMeta: '', qStatusLabel: '', prepAckText: '',
-    summaryReview: '', summaryDisclaimer: ''
+    summaryReview: '', summaryDisclaimer: '',
+    // AI 草稿：术前核查要点（勾选仅本地态）/ 访视记录整理（不自动保存）
+    aiCheck: null, aiCheckBusy: false, aiCheckError: '',
+    aiVisitInput: '', aiVisit: null, aiVisitBusy: false, aiVisitError: '', aiVisitInvalid: false
   },
   onLoad(options) { this.setData({ operId: options.operId || '' }); },
   onShow() { if (api.ensureLogin() && this.data.operId) this.loadAll(); },
@@ -285,5 +289,76 @@ Page({
       this.loadSummary();
     } catch (err) { wx.showToast({ title: err.message || '审核失败（未保存的草稿不可审核）', icon: 'none', duration: 2500 }); }
     this.setData({ summaryBusy: '' });
+  },
+  // ---- AI 术前核查要点：逐项展示 status，勾选仅本地确认，不保存 ----
+  async genAiChecklist() {
+    if (this.data.aiCheckBusy) return;
+    this.setData({ aiCheckBusy: true, aiCheckError: '' });
+    try {
+      const r = (await api.aiPreopChecklist(this.data.operId)) || {};
+      const items = (Array.isArray(r.items) ? r.items : []).map((it, i) => {
+        const st = ai.statusInfo(it && it.status);
+        return { key: (it && it.key) || ('item-' + i), label: (it && it.label) || '核查要点',
+          detail: fmt.fmtEmbeddedTime((it && it.detail) || ''),
+          source: fmt.fmtEmbeddedTime((it && it.source) || ''),
+          statusLabel: st.label, tagClass: st.tagClass, checked: false };
+      });
+      const draft = (r.draftText || '').trim() ||
+        items.map(it => it.label + (it.detail ? '：' + it.detail : '') + '（' + it.statusLabel + '）').join('\n');
+      this.setData({ aiCheck: { title: r.title || '', modeLabel: ai.modeLabel(r.mode),
+        modeClass: ai.modeTagClass(r.mode), model: r.mode === 'llm' ? (r.model || '') : '',
+        note: fmt.fmtEmbeddedTime(r.note || ''), items, draft, checkedCount: 0 } });
+      wx.showToast({ title: items.length || draft ? '核查要点已生成' : '未生成核查要点', icon: 'none', duration: 2000 });
+    } catch (e) {
+      // 失败保留已有要点与编辑内容
+      this.setData({ aiCheckError: e.message || '生成失败，请重试' });
+    }
+    this.setData({ aiCheckBusy: false });
+  },
+  toggleAiCheckItem(e) {
+    const check = this.data.aiCheck;
+    const it = check && check.items[e.currentTarget.dataset.index];
+    if (!it) return;
+    it.checked = !it.checked;
+    check.checkedCount = check.items.filter(x => x.checked).length;
+    this.setData({ aiCheck: check });
+  },
+  onAiCheckDraft(e) { this.setData({ 'aiCheck.draft': e.detail.value }); },
+  copyAiCheckDraft() { ai.copyText(this.data.aiCheck && this.data.aiCheck.draft, '核查要点已复制'); },
+  // ---- AI 访视记录整理：输入文本 -> 结构化条目 + 草稿，可复制/填入访视记录 ----
+  onAiVisitInput(e) { this.setData({ aiVisitInput: e.detail.value, aiVisitInvalid: false }); },
+  async genAiVisit() {
+    if (this.data.aiVisitBusy) return;
+    const text = this.data.aiVisitInput.trim();
+    if (!text) { this.setData({ aiVisitInvalid: true });
+      wx.showToast({ title: '请先输入访视记录文本', icon: 'none', duration: 2500 }); return; }
+    const lenErr = fmt.lenError(text, 4000, '访视记录文本');
+    if (lenErr) { this.setData({ aiVisitInvalid: true });
+      wx.showToast({ title: lenErr, icon: 'none', duration: 2500 }); return; }
+    this.setData({ aiVisitBusy: true, aiVisitError: '' });
+    try {
+      const r = (await api.aiVisitStructure(this.data.operId, text)) || {};
+      const entries = (Array.isArray(r.entries) ? r.entries : []).map(en => ({
+        label: (en && en.label) || '条目', value: ai.valueText(en && en.value) }));
+      const draft = (r.draftText || '').trim() ||
+        entries.map(en => en.label + '：' + en.value).join('\n');
+      this.setData({ aiVisit: { modeLabel: ai.modeLabel(r.mode), modeClass: ai.modeTagClass(r.mode),
+        model: r.mode === 'llm' ? (r.model || '') : '',
+        note: fmt.fmtEmbeddedTime(r.note || ''), entries, draft } });
+      wx.showToast({ title: entries.length || draft ? '访视记录已整理' : '未整理出条目', icon: 'none', duration: 2000 });
+    } catch (e) {
+      this.setData({ aiVisitError: e.message || '整理失败，请重试' });
+    }
+    this.setData({ aiVisitBusy: false });
+  },
+  onAiVisitDraft(e) { this.setData({ 'aiVisit.draft': e.detail.value }); },
+  copyAiVisitDraft() { ai.copyText(this.data.aiVisit && this.data.aiVisit.draft, '整理结果已复制'); },
+  fillVisitDraft() {
+    const text = ((this.data.aiVisit && this.data.aiVisit.draft) || '').trim();
+    if (!text) { wx.showToast({ title: '暂无整理结果可填入', icon: 'none', duration: 2500 }); return; }
+    const lenErr = fmt.lenError(text, 500, '访视记录');
+    if (lenErr) { wx.showToast({ title: lenErr + '，请删减后再填入', icon: 'none', duration: 3000 }); return; }
+    ai.setPendingVisitDraft(this.data.operId, text);
+    wx.navigateTo({ url: '/pages/visits/index' });
   }
 });

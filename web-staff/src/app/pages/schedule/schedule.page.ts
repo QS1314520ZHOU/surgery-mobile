@@ -6,7 +6,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, ScheduleRow, TodaySummary } from '../../core/api.service';
 import { TokenService } from '../../core/token.service';
-import { DayLabelPipe, ListDatePipe, RoomLabelPipe, TimeLabelPipe, parseDateValue } from '../../core/format';
+import { DayLabelPipe, ListDatePipe, RoomLabelPipe, TimeLabelPipe, formatDay, formatEmbeddedDates, parseDateValue, roomLabel } from '../../core/format';
+import { aiIssueTypeLabel, aiModeLabel, copyAiText } from '../../core/ai-draft';
 import { cacheGet, cacheSet } from '../../core/page-cache';
 
 @Component({
@@ -33,6 +34,15 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
   loading = true;
   error = '';
   user = this.tokens.user;
+
+  // AI 排班冲突解释：issues 列表 + 草稿，仅提示人工核对
+  aiExplain: {
+    mode: string; model: string; note: string; dateText: string;
+    issues: { type: string; roomText: string; detail: string }[]; draft: string;
+  } | null = null;
+  aiBusy = false;
+  aiError = '';
+  aiFeedback = '';
 
   private loadSeq = 0;
   private queryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -393,6 +403,56 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
   percentWidth(rate: number): number {
     return typeof rate === 'number' && Number.isFinite(rate)
       ? Math.min(100, Math.max(0, rate)) : 0;
+  }
+
+  aiModeText(): string {
+    if (!this.aiExplain) return '';
+    return aiModeLabel(this.aiExplain.mode) +
+      (this.aiExplain.mode === 'llm' && this.aiExplain.model ? ` · ${this.aiExplain.model}` : '');
+  }
+
+  /** AI 排班冲突解释：按当前所选日期生成，人工核对为准。 */
+  genAiExplain(): void {
+    if (this.aiBusy) return;
+    const date = this.date;
+    this.aiBusy = true;
+    this.aiError = '';
+    this.aiFeedback = '';
+    this.api.aiScheduleExplain(date).subscribe({
+      next: (res) => {
+        this.aiBusy = false;
+        if (res.code !== 0) {
+          this.aiError = res.message || '排班解释生成失败，已有解释已保留，请重试';
+          return;
+        }
+        const r = res.data || {};
+        const issues = (r.issues || []).map((it) => ({
+          type: aiIssueTypeLabel(it?.type),
+          roomText: roomLabel(it?.roomName, '手术间未记录'),
+          detail: formatEmbeddedDates(it?.detail || ''),
+        }));
+        const draft = (r.draftText || '').trim() ||
+          issues.map((it) => `${it.roomText} · ${it.type}${it.detail ? `：${it.detail}` : ''}`).join('\n');
+        this.aiExplain = {
+          mode: r.mode || '', model: r.model || '',
+          note: formatEmbeddedDates(r.note || ''),
+          dateText: formatDay(r.date || date), issues, draft,
+        };
+        this.aiFeedback = issues.length || draft
+          ? '排班解释已生成，请结合排班人工核对。'
+          : '未生成排班解释，该日排班可能暂无数据。';
+      },
+      error: (err) => {
+        this.aiBusy = false;
+        this.aiError = err?.error?.message || '排班解释生成失败，已有解释已保留，请检查网络后重试';
+      },
+    });
+  }
+
+  async copyAiExplain(): Promise<void> {
+    const ok = await copyAiText(this.aiExplain?.draft || '');
+    this.aiFeedback = ok ? '排班解释已复制。' : '复制失败，请长按或选中文本手动复制。';
+    if (ok) this.aiError = '';
   }
 
   logout(): void {

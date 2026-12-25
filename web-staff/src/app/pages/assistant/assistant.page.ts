@@ -17,6 +17,15 @@ import { cacheGet, cacheSet } from '../../core/page-cache';
 export class AssistantPage implements OnInit {
   private http = inject(HttpClient);
   private api = inject(ApiService);
+  /** AI 功能总览入口：跳转各业务页生成草稿，人工确认，不自动发送/保存。 */
+  readonly aiEntries: { title: string; desc: string; link: string; icon: string; tone: string }[] = [
+    { title: '术前核查要点', desc: '在患者详情页生成，逐项本地确认', link: '/patients', icon: 'check', tone: 'tone-green' },
+    { title: '交接草稿', desc: '在交接班页生成，填入表单后人工发出', link: '/handover', icon: 'swap', tone: 'tone-amber' },
+    { title: '咨询回复草稿', desc: '在咨询留言页逐条生成，编辑后手动发送', link: '/consult-messages', icon: 'message', tone: 'tone-blue' },
+    { title: '质控分析草稿', desc: '在质控看板按周期生成，可复制', link: '/stats', icon: 'chart', tone: 'tone-violet' },
+    { title: '访视记录整理', desc: '在患者详情页整理，可填入访视记录', link: '/patients', icon: 'clipboard', tone: 'tone-green' },
+    { title: '排班冲突解释', desc: '在排班页按日期生成，人工核对为准', link: '/schedule', icon: 'calendar', tone: 'tone-blue' },
+  ];
   question = '';
   busy = false;
   askError = '';

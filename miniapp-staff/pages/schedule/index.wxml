@@ -15,6 +15,36 @@
       </view>
     </picker>
   </view>
+  <view class="card">
+    <view class="sec-head"><view class="ico p">✦</view>
+      <view class="sec-main"><view class="h2">排班冲突解释</view><view class="sec-sub">按所选日期解释冲突与间隔，人工核对为准</view></view>
+      <text wx:if="{{aiExplain}}" class="tag {{aiExplain.modeClass}}">{{aiExplain.modeLabel}}{{aiExplain.model ? ' · ' + aiExplain.model : ''}}</text></view>
+    <view wx:if="{{aiError}}" class="notice danger">{{aiError}}（已有解释已保留）</view>
+    <block wx:if="{{aiExplain}}">
+      <view class="muted small">解释日期：{{aiExplain.dateText}}</view>
+      <view wx:if="{{aiExplain.note}}" class="note-block" style="margin-top:12rpx">{{aiExplain.note}}</view>
+      <view wx:if="{{aiExplain.issues.length}}" class="sub-h">冲突条目（{{aiExplain.issues.length}}）</view>
+      <view wx:for="{{aiExplain.issues}}" wx:key="index" class="list-row">
+        <view class="ico ico-sm a">!</view>
+        <view class="lr-main">
+          <view class="lr-title" style="font-size:27rpx">{{item.roomText}}<text class="tag amber">{{item.type}}</text></view>
+          <view wx:if="{{item.detail}}" class="lr-sub">{{item.detail}}</view>
+        </view>
+      </view>
+      <view wx:if="{{!aiExplain.issues.length}}" class="empty-inline" style="margin-top:12rpx"><text class="e-ico">○</text><text>本次未返回冲突条目，请结合下方草稿与排班人工核对。</text></view>
+      <block wx:if="{{aiExplain.draft}}">
+        <view class="group-label">解释草稿（可编辑）</view>
+        <textarea placeholder-class="ph" class="textarea ai-draft" placeholder="排班冲突解释草稿" value="{{aiExplain.draft}}"
+          maxlength="10000" bindinput="onAiExplainDraft" />
+        <view class="len-hint">{{aiExplain.draft.length}}/10000</view>
+      </block>
+    </block>
+    <view wx:else class="empty-inline"><text class="e-ico">○</text><text>尚未生成，点下方按钮解释 {{dateText}} 的排班冲突。</text></view>
+    <view class="btn-row">
+      <button class="btn sm mint" loading="{{aiBusy}}" disabled="{{aiBusy}}" bindtap="genAiExplain" hover-class="is-hover" hover-stay-time="80">{{aiBusy ? '生成中…' : aiExplain ? '重新生成解释' : '生成冲突解释'}}</button>
+      <button wx:if="{{aiExplain && aiExplain.draft}}" class="btn sm ghost" disabled="{{aiBusy}}" bindtap="copyAiExplain" hover-class="is-hover" hover-stay-time="80">复制解释</button>
+    </view>
+  </view>
   <view wx:if="{{loading}}" class="state">
     <view class="s-ico">◎</view>
     <view class="s-title">加载中…</view>

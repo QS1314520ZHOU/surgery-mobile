@@ -12,6 +12,7 @@ import { IconComponent } from '../../core/icon.component';
 import { TokenService } from '../../core/token.service';
 import { DetailDatePipe, InitialLabelPipe, ListDatePipe, PainLabelPipe, RoomLabelPipe, lengthError } from '../../core/format';
 import { cacheGet, cacheSet } from '../../core/page-cache';
+import { peekPendingVisitDraft, takePendingVisitDraft } from '../../core/ai-draft';
 
 /**
  * 术后访视（S08）：待访视列表、问卷回收查看、访视记录与分配。
@@ -98,6 +99,13 @@ export class VisitsPage implements OnInit {
             if (this.drafts[v.operId] === undefined) {
               this.drafts[v.operId] = v.visitNote || '';
             }
+          }
+          // 患者详情「访视记录整理」填入：仅填表单待人工确认，不自动保存；消费后即清
+          const pending = peekPendingVisitDraft();
+          if (pending && this.list.some((v) => v.operId === pending.operId)) {
+            this.drafts[pending.operId] = takePendingVisitDraft(pending.operId);
+            this.expandedId = pending.operId;
+            this.actionDone = '整理结果已填入访视记录，未保存，请人工核对后手动记录。';
           }
           cacheSet(`visits:${this.filter}`, { list: this.list, pendingCount: this.pendingCount, surveyPendingCount: this.surveyPendingCount });
         } else {

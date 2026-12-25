@@ -13,6 +13,60 @@
       }
     </div>
 
+    <section class="ai-panel" aria-label="质控分析草稿">
+      <div class="ai-head">
+        <span class="sec-ico tone-violet"><ui-icon name="spark" /></span>
+        <h2>质控分析草稿</h2>
+        @if (aiQuality) {
+          <span class="ai-mode" [class.is-template]="aiQuality.mode !== 'llm'">{{ aiModeText() }}</span>
+        }
+      </div>
+      <p class="source-note">按所选统计周期生成分析草稿，人工核对后使用，不自动登记整改。</p>
+      @if (aiError) { <p class="error ai-error" role="alert">{{ aiError }}</p> }
+      @if (aiFeedback) { <p class="ai-feedback" role="status">{{ aiFeedback }}</p> }
+      @if (aiQuality; as q) {
+        <p class="muted">分析周期：近 <span class="num">{{ q.days }}</span> 天</p>
+        @if (q.note) { <p class="ai-note">{{ q.note }}</p> }
+        @if (q.findings.length) {
+          <p class="ai-sub-title">分析发现</p>
+          <div class="ai-rows">
+            @for (f of q.findings; track $index) {
+              <div class="ai-row">
+                <span class="ai-k">{{ f.label }}</span>
+                <span class="ai-v">{{ f.value }}@if (f.comment) { <small>{{ f.comment }}</small> }</span>
+              </div>
+            }
+          </div>
+        }
+        @if (q.suggestions.length) {
+          <p class="ai-sub-title">改进建议</p>
+          <ol class="ai-suggestions">
+            @for (sg of q.suggestions; track $index) { <li>{{ sg }}</li> }
+          </ol>
+        }
+        @if (!q.findings.length && !q.suggestions.length && !q.draft) {
+          <p class="ai-empty">未生成质控分析，该周期数据可能不足。</p>
+        }
+        @if (q.draft) {
+          <label class="ai-draft-label" for="ai-quality-draft">分析草稿（可编辑）</label>
+          <textarea id="ai-quality-draft" class="ai-draft" rows="7" maxlength="10000"
+            [(ngModel)]="q.draft" name="aiQualityDraft" [disabled]="aiBusy"
+            placeholder="质控分析草稿"></textarea>
+          <p class="char-count">{{ q.draft.length }}/10000</p>
+        }
+      } @else {
+        <p class="ai-empty">尚未生成，点下方按钮按近 {{ days }} 天数据生成分析草稿。</p>
+      }
+      <div class="ai-actions">
+        <button type="button" class="process-btn ai-btn" (click)="genAiQuality()" [disabled]="aiBusy">
+          {{ aiBusy ? '生成中…' : aiQuality ? '重新生成分析' : '生成质控分析' }}
+        </button>
+        @if (aiQuality?.draft) {
+          <button type="button" class="note-link ai-btn" (click)="copyAiQuality()" [disabled]="aiBusy">复制分析</button>
+        }
+      </div>
+    </section>
+
     @if (loading && !data) {
       <div class="state-view" role="status">正在加载质控数据…</div>
     } @else if (error && !data) {

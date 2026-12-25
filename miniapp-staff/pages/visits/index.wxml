@@ -55,7 +55,7 @@
     <view class="form-block" style="margin-top:20rpx">
     <view class="field">
       <label>访视记录</label>
-      <input placeholder-class="ph" class="input" placeholder="访视记录（完成/退回时提交）" data-oper-id="{{item.operId}}" bindinput="onNote" maxlength="500" />
+      <input placeholder-class="ph" class="input" placeholder="访视记录（完成/退回时提交）" value="{{item.noteValue}}" data-oper-id="{{item.operId}}" bindinput="onNote" maxlength="500" />
       <view class="len-hint">{{item.noteLen || 0}}/500</view>
     </view>
     <view class="btn-row">
