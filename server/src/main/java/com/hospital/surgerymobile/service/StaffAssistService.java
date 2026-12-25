@@ -197,9 +197,7 @@ public class StaffAssistService {
         out.put("result", result);
         out.put("meta", stats.get("meta"));
         out.put("cancelReasonNote", stats.get("cancelReasonNote"));
-        out.put("note", "固定指标映射查询（parseMode="
-                + out.getOrDefault("parseMode", "rule")
-                + "），未生成或执行任意数据库查询；口径见 result.definition 与 meta");
+        out.put("note", "按固定指标口径统计，未生成或执行任意数据库查询；口径见下方说明");
         return out;
     }
 

@@ -439,7 +439,7 @@ public class StaffService {
         out.put("type", type);
         out.put("operId", operId);
         out.put("found", doc != null);
-        out.put("source", "ORDB." + coll + "（原系统只读）");
+        out.put("source", "原手术麻醉系统");
         Map<String, Object> times = StaffWorkbenchService.documentTimes(doc);
         out.put("updatedAt", times.get("updatedAt"));
         out.put("updatedAtField", times.get("updatedAtField"));
@@ -591,7 +591,7 @@ public class StaffService {
         meta.put("definition", "统计周期以计划手术日期为准；比率分母为 0 时不显示。"
                 + "术前核查、随访、访视来自本系统记录；取消原因与手术量同周期。"
                 + "手术间周转为相邻台次计划时间间隔（非实际占用），样本不足不计算。");
-        meta.put("source", "手术麻醉系统（只读）+ 本系统业务记录");
+        meta.put("source", "手术麻醉系统 + 本系统业务记录");
         meta.put("generatedAt", Instant.now().toString());
         out.put("meta", meta);
         return out;
@@ -835,12 +835,12 @@ public class StaffService {
         occ.put("avgMinutes", occupancy.size() < 2 ? null : round1(mean(occupancy)));
         occ.put("medianMinutes", occupancy.size() < 2 ? null : round1(median(occupancy)));
         occ.put("definition", "占用时长仅统计进出室时间成对记录且时长在 24 小时内的台次；"
-                + "已取消不计，缺失/异常时间计入 excluded；样本不足 2 不展示");
+                + "已取消不计，缺失/异常时间的台次剔除；样本不足 2 不展示");
         Map<String, Object> person = new LinkedHashMap<>();
         person.put("available", personRows != null && !personRows.isEmpty());
         person.put("list", personRows == null ? List.of() : personRows);
         person.put("note", personRows == null || personRows.isEmpty()
-                ? "统计周期内自有库无可归属到人的应用内操作记录，人员工作量为空，不推算手术归属"
+                ? "统计周期内本系统无可归属到人的操作记录，人员工作量为空，不推算手术归属"
                 : "人员维度为应用内操作量（访视分配/完成、待办处理、核查确认、交接确认、"
                         + "咨询回复、准备发布），非临床工作量，不推算手术归属；"
                         + "部分记录仅有姓名，同名人员可能合并");
@@ -850,7 +850,7 @@ public class StaffService {
         out.put("byPerson", person);
         out.put("occupancy", occ);
         out.put("utilizationNote", "手术间利用率需院方提供开放时段，资料不足不展示推算值；"
-                + "周转间隔见 roomUtilization（计划口径）");
+                + "周转间隔见手术间周转（计划口径）");
         return out;
     }
 

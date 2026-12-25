@@ -84,7 +84,7 @@
     <view wx:if="{{item.body || item.snippet}}" class="quote">{{item.body || item.snippet}}</view>
     <view class="meta-row">
       <view><text wx:if="{{item.stageText}}" class="tag">{{item.stageText}}</text>
-      <text wx:if="{{item.builtin}}" class="tag grey">系统种子 · 只读</text></view>
+      <text wx:if="{{item.builtin}}" class="tag grey">系统内置</text></view>
       <text class="m-time">来源：{{item.source || '院内知识库'}}{{item.createdBy ? ' · 创建：' + item.createdBy : ''}}{{item.reviewedBy ? ' · 审核：' + item.reviewedBy : ''}}</text>
     </view>
     <view wx:if="{{item.reviewCommentText}}" class="notice" style="margin:14rpx 0 0">审核意见：{{item.reviewCommentText}}{{item.reviewedBy ? '（' + item.reviewedBy + '）' : ''}}</view>

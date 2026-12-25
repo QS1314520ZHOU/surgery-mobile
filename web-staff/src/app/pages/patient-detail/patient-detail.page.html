@@ -42,7 +42,7 @@
             <div><span class="k">体位</span><span class="v">{{ pv('mazuiSummary.bodyPosition') }}</span></div>
           }
         </div>
-        <p class="source-note">数据来源：手术麻醉系统（只读）· 进度由现有状态映射，预计时间可能变化；核查记录保存在应用自有库。</p>
+        <p class="source-note">预计时间可能变化，请以手术间实际安排为准。</p>
       </div>
 
       <div class="section-title" id="detail-completeness"><span class="sec-ico tone-blue"><ui-icon name="clipboard" /></span>术前资料完整性</div>
@@ -277,11 +277,11 @@
         <p class="char-count">{{ summaryContent.length }}/4000</p>
         @if (summarySources.length) {
           <div class="summary-sources">
-            <div class="summary-sources-title">来源字段（点击定位到对应区域）</div>
+            <div class="summary-sources-title">摘要依据（点击定位到对应区域）</div>
             @for (s of summarySources; track s.label) {
               <button type="button" class="doc-line source-line" (click)="scrollToSource(s)"
                 [attr.aria-label]="'定位来源：' + s.label">
-                <span class="k">{{ s.label | embeddedDate }}@if (s.locator || s.target) { <small class="source-locator">{{ (s.locator || s.target) | embeddedDate }}</small> }</span>
+                <span class="k">{{ s.label | embeddedDate }}</span>
                 <span class="v">{{ sourceValue(s) }} <span class="source-go">定位 ›</span></span>
               </button>
             }
@@ -362,7 +362,6 @@
         @if (docLoading) { <p class="refreshing-note" role="status">正在更新文书…</p> }
         @if (docError) { <p class="error" role="alert">{{ docError }}</p> }
         <p class="source-note">
-          来源：{{ sd.source || '原手术麻醉系统文书（只读）' }} ·
           更新时间：@if (sd.updatedAt) { <span class="num">{{ sd.updatedAt | detailDate }}</span> } @else { 未记录 }
           @if (sd.createdAt) { · 创建：<span class="num">{{ sd.createdAt | detailDate }}</span> }
         </p>

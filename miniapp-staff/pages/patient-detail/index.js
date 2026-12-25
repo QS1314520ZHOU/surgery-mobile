@@ -128,9 +128,8 @@ Page({
         rows: (sec.rows || []).map(r => Object.assign({}, r,
           { value: r.value ? fmt.fmtValueText(r.label, r.value) : r.value })) }));
       this.setData({ docLoading: false, doc: d, docEmpty: !!d.found && rows === 0,
-        docMeta: '来源：' + (d.source || '原手术麻醉系统文书（只读）') + ' · 更新时间：' +
+        docMeta: '更新时间：' +
           (d.updatedAt ? fmt.fmtDateTime(d.updatedAt, '未记录') : '未记录') +
-          (d.updatedAtField ? '（字段 ' + d.updatedAtField + '）' : '') +
           (d.createdAt ? ' · 创建：' + fmt.fmtDateTime(d.createdAt, '') : '') });
     } catch (err) {
       if (seq !== this._docSeq) return;

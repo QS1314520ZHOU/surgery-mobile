@@ -1596,17 +1596,17 @@ public class StaffExtrasService {
         m.put("applicability", "unknown".equals(status) ? "unknown"
                 : "not_applicable".equals(status) ? "not_applicable" : "applicable");
         String[] loc = switch (key) {
-            case "schedule" -> new String[]{"schedule", "#schedule", "operation.schedule"};
-            case "diagnosis" -> new String[]{"basic", "#basic", "operation.appliedInfo"};
+            case "schedule" -> new String[]{"schedule", "#schedule", "手术安排"};
+            case "diagnosis" -> new String[]{"basic", "#basic", "基本信息"};
             case "anesthesia", "asa", "fasting" ->
-                    new String[]{"documents/anesthesia", "#documents", "mazuiDan"};
+                    new String[]{"documents/anesthesia", "#documents", "麻醉单"};
             case "documents" -> new String[]{"documents", "#documents",
-                    "mazuiDan/shuQianDan/fuSuDan/shuHouZhenTongPeiFang"};
-            case "checks" -> new String[]{"checks", "#checks", "preop_checks（本系统）"};
-            case "prepAck" -> new String[]{"prep", "#prep", "prep_acknowledgements（本系统）"};
+                    "麻醉/术前/复苏/术后镇痛文书"};
+            case "checks" -> new String[]{"checks", "#checks", "术前核查（本系统）"};
+            case "prepAck" -> new String[]{"prep", "#prep", "准备确认（本系统）"};
             case "questionnaire" -> new String[]{"survey", "#survey",
-                    "preop_questionnaires（患者自报）"};
-            default -> new String[]{"basic", "#basic", "operation"};
+                    "术前问卷（患者自报）"};
+            default -> new String[]{"basic", "#basic", "基本信息"};
         };
         m.put("locator", loc[0]);
         m.put("target", loc[1]);

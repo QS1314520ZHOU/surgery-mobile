@@ -162,7 +162,7 @@
 
     <section class="knowledge knowledge-manage" aria-label="知识库管理">
       <h2 class="sec-h"><span class="sec-ico tone-amber"><ui-icon name="grid" /></span>知识库管理</h2>
-      <p class="notice">新建条目审核通过后进入检索与助手引用；系统种子条目只读。AI 仅整理检索，医疗判断由医护负责。</p>
+      <p class="notice">新建条目审核通过后进入检索与助手引用；系统内置条目不可修改。AI 仅整理检索，医疗判断由医护负责。</p>
       <div class="entry-filters" role="group" aria-label="按审核状态筛选">
         @for (f of entryFilters; track f.value) {
           <button type="button" [class.active]="entryFilter === f.value"
@@ -191,7 +191,7 @@
                 <span class="tag-chip" [class.is-done]="entryStatus(e) === 'reviewed'"
                   [class.is-pending]="entryStatus(e) === 'pending'"
                   [class.is-high]="entryStatus(e) === 'returned'">{{ entryStatusLabel(e) }}</span>
-                @if (isSeedEntry(e)) { <span class="tag-chip">系统种子 · 只读</span> }
+                @if (isSeedEntry(e)) { <span class="tag-chip">系统内置</span> }
               </div>
               @if (e.body || e.snippet) { <p class="knowledge-snippet">{{ e.body || e.snippet }}</p> }
               @if (e.source || e.version || e.createdBy || e.updatedAt || e.createdAt || e.reviewedBy) {

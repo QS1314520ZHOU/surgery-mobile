@@ -62,7 +62,7 @@
 
     <view class="card">
       <view class="sec-head"><view class="ico p">☰</view><view class="sec-main"><view class="h2">文书查询</view></view></view>
-      <view class="filter-label">文书类型（只读）</view>
+      <view class="filter-label">文书类型</view>
       <view class="chips">
         <view wx:for="{{docTypes}}" wx:key="key" class="chip {{docType === item.key ? 'on' : ''}}"
           data-type="{{item.key}}" bindtap="loadDoc" hover-class="is-hover" hover-stay-time="80">{{item.label}}</view>
@@ -81,7 +81,7 @@
           </view>
         </block>
       </block>
-      <view wx:else class="empty-inline"><text class="e-ico">○</text><text>尚未选择文书，点上方类型查看（只读）。</text></view>
+      <view wx:else class="empty-inline"><text class="e-ico">○</text><text>尚未选择文书，点上方类型查看。</text></view>
     </view>
 
     <view class="card">
@@ -162,9 +162,9 @@
       <view class="len-hint {{summary.length > 4000 ? 'over' : ''}}">{{summary.length}}/4000</view>
       <view wx:if="{{summaryMeta}}" class="note-block" style="margin:12rpx 0 0">{{summaryMeta}}</view>
       <view wx:if="{{summarySources.length}}" style="margin-top:16rpx">
-        <view class="sub-h">来源字段</view>
+        <view class="sub-h">摘要依据</view>
         <view wx:for="{{summarySources}}" wx:key="label" class="kv">
-          <text class="k">{{item.label}}{{item.locator ? '（' + item.locator + '）' : ''}}</text>
+          <text class="k">{{item.label}}</text>
           <text class="v">{{item.value || '未记录'}}</text></view>
       </view>
       </view>
