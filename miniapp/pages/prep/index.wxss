@@ -1,5 +1,5 @@
 
-.fasting { border-left: 10rpx solid #E8A13A; }
+.fasting { border-left: 6rpx solid var(--amber); }
 .prep-item { padding: 14rpx 0; border-bottom: 2rpx solid var(--line); }
 .prep-item .tag { margin-left: 12rpx; }
 .submit { width: 100%; margin-top: 16rpx; }

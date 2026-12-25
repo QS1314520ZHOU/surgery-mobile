@@ -4,7 +4,7 @@
   border-radius: var(--radius-sm);
   padding: 12px;
   font-size: 14px;
-  background: #fbfcfb;
+  background: #ffffff;
 }
 
 .pain-row {
@@ -40,7 +40,7 @@
 .seg button {
   border: 1.5px solid var(--line-strong);
   background: #fff;
-  border-radius: 999px;
+  border-radius: 6px;
   padding: 8px 14px;
   font-size: 13px;
   cursor: pointer;
@@ -60,7 +60,7 @@ textarea {
   border-radius: var(--radius-sm);
   padding: 12px;
   font-size: 14px;
-  font-family: inherit;
+  font-family: "PingFang SC", "Noto Sans SC", "Source Han Sans SC", sans-serif;
   resize: vertical;
 }
 

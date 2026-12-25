@@ -1,11 +1,7 @@
 <div class="page">
   <header class="page-header"><h1>应用助手</h1><div class="sub"><a routerLink="/" class="back">← 返回首页</a></div></header>
   <div class="content assistant-content">
-    <div class="intro"><span>✧</span><div><strong>需要什么帮助？</strong><p>查询功能操作和宣教资料。</p></div></div>
     <p class="notice">回答基于院方宣教/功能指南资料，并标注来源；资料如标注“待院方审核”，请以医护告知为准。医疗问题请联系医护，不要输入姓名、住院号或病历信息。</p>
-    <div class="suggestions">
-      @for (s of suggestions; track s) { <button type="button" (click)="ask(s)" [disabled]="busy">{{ s }}</button> }
-    </div>
     <div class="messages" aria-live="polite">
       @for (m of messages; track $index) {
         <div class="bubble" [class.user]="m.role === 'user'">
@@ -33,7 +29,6 @@
 
     <section class="knowledge" aria-label="查宣教资料">
       <h2>查宣教资料</h2>
-      <p class="knowledge-hint">按关键词检索院方宣教/功能指南条目，结果标注阶段、来源与版本。</p>
       <form (ngSubmit)="searchKnowledge()">
         <input name="kQuery" [(ngModel)]="kQuery" maxlength="60" placeholder="如：禁食、家属授权、随访" aria-label="宣教资料关键词" />
         <button class="send" type="submit" [disabled]="kBusy || !kQuery.trim()">搜索</button>
@@ -47,7 +42,7 @@
           <button type="button" class="retry" (click)="retryKnowledge()">重试</button>
         </div>
       } @else if (kSearched && !kResults.length) {
-        <p class="k-state">没有找到相关宣教条目，换个关键词试试，或到<a routerLink="/education">健康宣教</a>按阶段浏览。</p>
+        <p class="k-state">没有找到相关宣教条目。到<a routerLink="/education">健康宣教</a>按阶段浏览。</p>
       } @else if (kResults.length) {
         <div class="k-list">
           @for (item of kResults; track item.id) {

@@ -1,6 +1,6 @@
 <view class="page">
   <view class="hero"><view class="title">绑定住院信息</view>
-    <view class="sub">用于查看本人手术安排与进度，请填写与住院登记一致的信息。</view></view>
+    <view class="sub">请填写与住院登记一致的信息。</view></view>
   <view class="card">
     <view class="field"><label>住院号 *</label>
       <input class="input" data-k="visitID" bindinput="input" placeholder="请输入住院号" /></view>

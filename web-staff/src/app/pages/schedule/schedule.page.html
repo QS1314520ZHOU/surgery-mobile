@@ -24,7 +24,7 @@
         <div class="overview-metrics">
           <button type="button" (click)="setFilter('进行中', true)" [attr.aria-pressed]="filter === '进行中'"><strong>{{ s.inProgress }}</strong>进行中</button>
           <button type="button" (click)="setFilter('待接', true)" [attr.aria-pressed]="filter === '待接'"><strong>{{ s.pending }}</strong>待接</button>
-          <button type="button" (click)="setFilter('急诊', true)" [attr.aria-pressed]="filter === '急诊'"><strong>{{ s.urgent }}</strong>急诊</button>
+          <button type="button" (click)="setFilter('急诊', true)" [attr.aria-pressed]="filter === '急诊'"><strong class="urgent-num">{{ s.urgent }}</strong>急诊</button>
         </div>
       </section>
       @if (s.next; as n) {
@@ -101,7 +101,6 @@
               <button type="button" [class.active]="room === r" [attr.aria-pressed]="room === r" (click)="setRoom(r)">聚焦 {{ r }} 间</button>
             }
           </div>
-          @if (room) { <p class="conflict-note">已聚焦 {{ room }} 间时间轴，点击「全部手术间」恢复。</p> }
         }
         @if (grouped.length) {
           <div class="timeline-scroll" tabindex="0" aria-label="手术间时间轴，可横向滚动">

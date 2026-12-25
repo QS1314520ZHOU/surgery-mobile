@@ -57,7 +57,7 @@
 .notice-row a { color: var(--primary); font-weight: 700; }
 .menu .subscribe-btn {
   width: auto; min-height: 44px; margin-top: 4px; padding: 10px 18px;
-  border: 0; border-radius: 999px; background: var(--primary); color: #fff;
+  border: 0; border-radius: 6px; background: var(--primary); color: #fff;
   font-size: 14px; font-weight: 700; text-align: center;
 }
 .menu .subscribe-btn:disabled { opacity: .55; }

@@ -18,15 +18,15 @@
   ],
   "window": {
     "navigationBarTitleText": "手术服务",
-    "navigationBarBackgroundColor": "#0F2A44",
-    "navigationBarTextStyle": "white",
-    "backgroundColor": "#F4F6F8",
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#E6EDF8",
     "backgroundTextStyle": "dark",
     "enablePullDownRefresh": true
   },
   "tabBar": {
-    "color": "#7A8794",
-    "selectedColor": "#1769D6",
+    "color": "#66788C",
+    "selectedColor": "#1E6FD9",
     "backgroundColor": "#FFFFFF",
     "borderStyle": "white",
     "list": [

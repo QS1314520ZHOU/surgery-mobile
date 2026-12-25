@@ -1,7 +1,7 @@
-.msg.unread { border-left: 10rpx solid var(--blue); }
+.msg.unread { border-left: 6rpx solid var(--blue); }
 .msg .title { font-weight: 700; margin: 14rpx 0 8rpx; }
 .dot { display: inline-block; width: 16rpx; height: 16rpx; border-radius: 50%;
   background: var(--danger); margin-left: 12rpx; }
 .ack-row { display: flex; align-items: center; justify-content: space-between; margin-top: 20rpx; }
 .ack-btn { min-height: 72rpx; line-height: 72rpx; }
-.acked { margin-top: 16rpx; color: #07856B; }
+.acked { margin-top: 16rpx; color: var(--ok); }

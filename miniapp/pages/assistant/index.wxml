@@ -15,9 +15,6 @@
     </view>
   </view>
   <view wx:if="{{sending}}" class="muted">正在查询…</view>
-  <view class="quick">
-    <view wx:for="{{quick}}" wx:key="*this" class="chip" data-q="{{item}}" bindtap="askQuick">{{item}}</view>
-  </view>
   <view class="askbar">
     <input class="input ask-input" value="{{question}}" bindinput="input" maxlength="200"
       placeholder="输入您的问题" confirm-type="send" bindconfirm="send" />

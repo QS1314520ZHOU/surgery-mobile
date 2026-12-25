@@ -37,7 +37,7 @@
       <view wx:if="{{verifiedText}}" class="muted">医护已于 {{verifiedText}} 完成核查</view>
       <button wx:if="{{!ackText || versionChanged}}" class="btn submit" loading="{{acking}}" disabled="{{acking}}"
         bindtap="ack">我已阅读并确认</button>
-      <view class="muted note">阅读确认与医护核查分别记录；语音朗读小程序暂不支持，可在 H5 患者端使用。</view>
+      <view class="muted note">阅读确认与医护核查分别记录。</view>
       <view class="h2">我的备忘（仅自己可见）</view>
       <textarea class="input area" value="{{memo}}" bindinput="memoInput" maxlength="300"
         placeholder="个人备忘保存在本机，与正式阅读回执分开，不发送给医护" />

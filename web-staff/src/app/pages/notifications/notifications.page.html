@@ -1,7 +1,7 @@
 <div class="page">
   <div class="page-header">
     <h1>消息与待办</h1>
-    <div class="sub">待办工作台@if (pendingCount !== null) { · 待处理 {{ pendingCount }} 条 }</div>
+    <div class="sub">@if (pendingCount !== null) { 待处理 {{ pendingCount }} 条 }</div>
   </div>
   <div class="content">
     @if (hasNewEvents) {

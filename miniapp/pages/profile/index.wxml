@@ -13,7 +13,6 @@
     </view>
     <view class="card">
       <view class="h2">家属授权</view>
-      <view class="muted">生成分享链接，家属免登录查看脱敏进度（不含诊断与文书），可随时撤销。</view>
       <button class="btn mint create" loading="{{creating}}" disabled="{{creating}}" bindtap="createShare">创建授权（72小时）</button>
       <button wx:if="{{sharePath}}" class="btn ghost create" open-type="share">分享给家属</button>
       <view wx:for="{{shares}}" wx:key="shareToken" class="share-row">
@@ -42,11 +41,9 @@
         <text wx:for="{{fontOpts}}" wx:key="k" class="chip {{fontScale===item.k ? 'on' : ''}}"
           data-k="{{item.k}}" bindtap="setFont">{{item.label}}</text>
       </view>
-      <view class="muted note">字号偏好保存在本机，下次打开自动生效。</view>
     </view>
     <view class="card">
       <view class="h2">消息提醒</view>
-      <view class="muted">手术变更、进度与随访提醒可在站内消息查看。</view>
       <button class="btn ghost create" bindtap="subscribe">开启微信订阅提醒</button>
       <view wx:if="{{subscribeNote}}" class="muted note">{{subscribeNote}}</view>
     </view>

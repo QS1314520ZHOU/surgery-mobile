@@ -3,10 +3,8 @@ const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 Page({
   data: { question: '', sending: false, messages: [
-    { role: 'assistant', text: '您好，我可以帮您查询术前准备、宣教资料和功能使用说明。涉及诊断、用药和麻醉方案的问题，请直接咨询医护。' }],
-    quick: ['术前禁食多久？', '手术当天要带什么？', '术后疼痛怎么办？', '家属怎么查看进度？'] },
+    { role: 'assistant', text: '涉及诊断、用药和麻醉方案的问题，请直接咨询医护。' }] },
   input(e) { this.setData({ question: e.detail.value }); },
-  askQuick(e) { this.setData({ question: e.currentTarget.dataset.q }); this.send(); },
   async send() {
     const q = (this.data.question || '').trim();
     if (!q || this.data.sending) return;

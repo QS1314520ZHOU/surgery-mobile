@@ -16,7 +16,7 @@
           <view class="muted">{{item.timeText}}<text wx:if="{{item.sourceText}}"> · {{item.sourceText}}</text></view>
         </view>
       </view>
-      <view wx:if="{{updatedText}}" class="muted foot">最近刷新 {{updatedText}}（页面停留期间每分钟自动刷新）</view>
+      <view wx:if="{{updatedText}}" class="muted foot">最近刷新 {{updatedText}}</view>
     </view>
   </block>
 </view>

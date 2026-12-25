@@ -1,13 +1,12 @@
 <div class="page">
   <div class="page-header">
     <h1>康复日记</h1>
-    <div class="sub">记录术后恢复 · 患者自报</div>
   </div>
   <div class="content">
     @if (loading) { <div class="state-view" role="status">正在加载…</div> }
     @else if (loadError) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
       <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
-    @else if (!surgeries.length) { <div class="empty">暂无手术记录<br><span class="muted">术后可在这里记录恢复情况</span></div> }
+    @else if (!surgeries.length) { <div class="empty">暂无手术记录</div> }
     @else {
       <div class="section-title">记录今天的恢复情况</div>
       <div class="form-panel">
@@ -44,7 +43,7 @@
         </div>
         <p class="self-report-note">日记为患者自报记录，帮助您和医护了解恢复趋势；如疼痛明显加重或不适，请直接联系医护。</p>
         @if (error) { <p class="error" role="alert">{{ error }}</p> }
-        @if (submitted) { <p class="ok-tip">已记录，祝早日康复</p> }
+        @if (submitted) { <p class="ok-tip">已记录</p> }
         <button class="btn" type="button" [disabled]="submitting || !operId" (click)="submit()">
           {{ submitting ? '保存中…' : '保存日记' }}</button>
       </div>
@@ -68,7 +67,6 @@
           </div>
         }
       </div>
-      <p class="foot-note">随访问卷与康复日记分开记录，<a routerLink="/survey">查看随访历史</a></p>
     }
     <app-bottom-nav />
   </div>

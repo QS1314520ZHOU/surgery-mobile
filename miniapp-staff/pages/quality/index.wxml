@@ -8,7 +8,6 @@
   <block wx:else>
     <view class="card">
       <view class="h2">自然语言统计</view>
-      <view class="muted small" style="margin-bottom:14rpx">按固定指标查询，如「近7天取消率」「近30天科室手术量」；不生成任意数据库查询。</view>
       <view class="field">
         <input class="input" placeholder="输入统计问题" value="{{statsQuestion}}"
           bindinput="onStatsQuestion" confirm-type="search" bindconfirm="queryStats" />
@@ -76,7 +75,7 @@
   </block>
 
   <view class="row" style="margin:8rpx 0 20rpx">
-    <view class="h2" style="margin:0">整改闭环<text wx:if="{{openCount}}" class="tag danger">未关闭 {{openCount}}</text></view>
+    <view class="h2" style="margin:0">整改闭环<text wx:if="{{openCount}}" class="tag">未关闭 {{openCount}}</text></view>
     <button class="btn sm" bindtap="toggleForm">{{showForm ? '收起' : '登记问题'}}</button>
   </view>
   <view wx:if="{{showForm}}" class="card">

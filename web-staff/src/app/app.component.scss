@@ -5,12 +5,12 @@
   transform: translateX(-50%); z-index: 59;
   display: flex; align-items: center; gap: 8px;
   width: max-content; max-width: calc(100vw - 28px); min-height: 44px;
-  padding: 10px 14px; border-radius: 999px; cursor: pointer;
-  background: rgba(15, 42, 68, .96); border: 1px solid rgba(255,255,255,.18);
+  padding: 10px 14px; border-radius: 6px; cursor: pointer;
+  background: #1e6fd9; border: 1px solid rgba(255,255,255,.18);
   color: #fff; font-size: 13px; font-weight: 700; line-height: 1.4; text-align: left;
-  box-shadow: 0 12px 30px rgba(15, 42, 68, .30);
+  box-shadow: none;
 }
-.realtime-toast-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #0db894; }
+.realtime-toast-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #2e9e5b; }
 .realtime-toast-text { overflow-wrap: anywhere; }
-.realtime-toast-go { flex: none; color: #7fe3cb; }
+.realtime-toast-go { flex: none; color: #c9dbfa; }
 .realtime-toast-close { flex: none; padding: 4px 2px 4px 6px; opacity: .75; }

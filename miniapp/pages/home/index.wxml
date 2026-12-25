@@ -2,7 +2,7 @@
   <view wx:if="{{loading && !surgery}}" class="state">加载中…</view>
   <view wx:elif="{{!bound}}">
     <view class="hero"><view class="title">手术服务</view>
-      <view class="sub">绑定住院信息后，可查看手术安排、进度与准备事项。</view></view>
+</view>
     <button class="btn" bindtap="goBind">去绑定</button>
   </view>
   <view wx:elif="{{error}}" class="state">{{error}}
@@ -31,7 +31,7 @@
       <view wx:if="{{prep}}" class="next" catchtap="goPrep">下一步：{{prep.stageTitle}} ›</view>
     </view>
     <view wx:else class="card"><view class="h2">暂无手术安排</view>
-      <view class="muted">排班确定后会在这里显示，请留意消息通知。</view></view>
+</view>
     <view class="card">
       <view class="h2">快捷服务</view>
       <view class="grid">

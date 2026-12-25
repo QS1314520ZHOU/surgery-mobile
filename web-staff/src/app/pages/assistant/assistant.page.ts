@@ -18,7 +18,6 @@ export class AssistantPage implements OnInit {
   question = '';
   busy = false;
   messages: { role: 'user' | 'assistant'; text: string; mode?: string; model?: string; sources?: { title: string; version?: string; updatedAt?: string }[] }[] = [];
-  suggestions = ['如何查看今日排班？', '如何查找患者？', '在哪里查看消息？'];
 
   // 院内知识检索：只检索审核资料条目，不生成医疗结论
   knowledgeQuery = '';

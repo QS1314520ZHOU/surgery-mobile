@@ -1,7 +1,6 @@
 <div class="page">
   <div class="page-header">
     <h1>咨询留言</h1>
-    <div class="sub">向医护留言，回复会显示在这里</div>
   </div>
   <div class="content">
     <div class="urgent-note" role="alert">
@@ -52,7 +51,7 @@
     @else if (loadError) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
       <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
     @else if (!messages.length) {
-      <div class="empty">暂无留言<br><span class="muted">有问题可以在上方给医护留言</span></div>
+      <div class="empty">暂无留言</div>
     } @else {
       @for (m of messages; track m.id || $index) {
         <article class="msg-card" [class.replied]="isReplied(m)">

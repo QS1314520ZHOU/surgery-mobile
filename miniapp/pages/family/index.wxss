@@ -1,3 +1,4 @@
-.tip { margin-top: 24rpx; background: #E2F7F0; border-radius: 20rpx; padding: 22rpx; }
+.tip { margin-top: 20rpx; background: var(--ok-bg); border: 2rpx solid #c4e2cf;
+  border-left: 6rpx solid var(--ok); border-radius: 12rpx; padding: 20rpx 22rpx; }
 .foot { margin-top: 20rpx; }
 .center { text-align: center; }

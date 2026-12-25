@@ -1,6 +1,6 @@
 .wait-hero {
   background: var(--primary-deep);
-  color: #f3f7f5;
+  color: #ffffff;
   border-radius: var(--radius);
   margin: 0 12px 12px;
   padding: 28px 20px;
@@ -9,14 +9,14 @@
 }
 
 .wait-name {
-  font-size: 28px;
-  font-weight: 800;
+  font-size: 18px;
+  font-weight: 700;
   letter-spacing: 0.12em;
 }
 
 .wait-phase {
-  font-size: 36px;
-  font-weight: 800;
+  font-size: 24px;
+  font-weight: 700;
   margin-top: 10px;
   letter-spacing: 0.08em;
 }
@@ -31,7 +31,7 @@
   margin-top: 8px;
   font-size: 15px;
   font-weight: 700;
-  color: #9fe0cf;
+  color: #c9dbfa;
 }
 
 .wait-tag {
@@ -42,7 +42,7 @@
   letter-spacing: 0.1em;
   border: 1px solid rgba(255, 255, 255, 0.45);
   padding: 4px 12px;
-  border-radius: 999px;
+  border-radius: 6px;
 }
 
 .node {
@@ -67,7 +67,7 @@
 }
 
 .node.done .dot {
-  background: var(--primary);
+  background: var(--ok);
 }
 
 .node.done .lb {

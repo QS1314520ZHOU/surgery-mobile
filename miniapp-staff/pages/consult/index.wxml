@@ -18,7 +18,7 @@
     <view style="margin-top:12rpx">{{item.contentText}}</view>
     <view class="muted small" style="margin-top:10rpx">{{item.timeText}}</view>
     <view wx:if="{{item.transferText}}" class="notice" style="margin:12rpx 0 0">{{item.transferText}}</view>
-    <view wx:if="{{item.reply}}" class="notice" style="margin:16rpx 0 0;background:#E2F7F0;color:#07856B">
+    <view wx:if="{{item.reply}}" class="notice ok" style="margin:16rpx 0 0">
       回复：{{item.reply}}{{item.repliedBy ? '（' + item.repliedBy + '）' : ''}}</view>
     <block wx:if="{{!item.replied && item.transferStatus !== 'resolved'}}">
       <view class="field" style="margin-top:18rpx">

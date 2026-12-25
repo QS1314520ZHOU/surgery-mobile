@@ -9,26 +9,24 @@
   width: max-content;
   max-width: calc(100vw - 28px);
   padding: 10px 16px;
-  border-radius: 999px;
+  border-radius: 6px;
   font-size: 13px;
   font-weight: 700;
   line-height: 1.45;
   text-align: center;
   overflow-wrap: anywhere;
   pointer-events: none;
-  box-shadow: 0 12px 30px rgba(15, 42, 68, .22);
-  backdrop-filter: blur(14px) saturate(1.25);
-  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  box-shadow: none;
 }
 .network-banner.offline {
-  background: rgba(255, 244, 221, .96);
+  background: #fdf3e0;
   border: 1px solid #f3ddae;
   color: #7a4d08;
 }
 .network-banner.recovered {
-  background: rgba(226, 247, 241, .96);
-  border: 1px solid #bfe9dc;
-  color: #08745d;
+  background: #e8f4ec;
+  border: 1px solid #b9dcc6;
+  color: #22703f;
 }
 :host-context(html.large-text) .network-banner { font-size: 15px; }
 
@@ -38,13 +36,13 @@
   transform: translateX(-50%); z-index: 59;
   display: flex; align-items: center; gap: 8px;
   width: max-content; max-width: calc(100vw - 28px); min-height: 44px;
-  padding: 10px 14px; border-radius: 999px; cursor: pointer;
-  background: rgba(15, 42, 68, .96); border: 1px solid rgba(255,255,255,.18);
+  padding: 10px 14px; border-radius: 6px; cursor: pointer;
+  background: #1e6fd9; border: 1px solid rgba(255,255,255,.18);
   color: #fff; font-size: 13px; font-weight: 700; line-height: 1.4; text-align: left;
-  box-shadow: 0 12px 30px rgba(15, 42, 68, .30);
+  box-shadow: none;
 }
-.realtime-toast-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #0db894; }
+.realtime-toast-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #2e9e5b; }
 .realtime-toast-text { overflow-wrap: anywhere; }
-.realtime-toast-go { flex: none; color: #7fe3cb; }
+.realtime-toast-go { flex: none; color: #c9dbfa; }
 .realtime-toast-close { flex: none; padding: 4px 2px 4px 6px; opacity: .75; }
 :host-context(html.large-text) .realtime-toast { font-size: 15px; }

@@ -1,11 +1,10 @@
 <div class="page">
   <div class="page-header">
     <h1>术后随访</h1>
-    <div class="sub">疼痛与恢复情况反馈</div>
   </div>
   <div class="content">
     <a class="service-wide diary-entry" routerLink="/rehab-diary">
-      <span class="service-wide-main"><strong>康复日记</strong><small>随手记录疼痛与活动，与随访问卷分开</small></span>
+      <span class="service-wide-main"><strong>康复日记</strong></span>
       <span aria-hidden="true">›</span>
     </a>
     @if (tasks.length) {
@@ -35,7 +34,7 @@
     @if (loading) { <div class="state-view" role="status">正在加载随访信息…</div> }
     @else if (loadError) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
       <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
-    @else if (!eligible.length) { <div class="empty">暂无待填随访<br><span class="muted">术后完成手术后，这里会出现随访问卷</span></div> }
+    @else if (!eligible.length) { <div class="empty">暂无待填随访</div> }
     @else {
     <div class="section-title">填写问卷</div>
     <div class="form-panel">
@@ -93,7 +92,7 @@
         <p class="error">{{ error }}</p>
       }
       @if (submitted) {
-        <p class="ok-tip">已提交，感谢反馈</p>
+        <p class="ok-tip">已提交</p>
       }
       <button class="btn" type="button" [disabled]="submitting || !operId" (click)="submit()">
         {{ submitting ? '提交中…' : '提交反馈' }}</button>

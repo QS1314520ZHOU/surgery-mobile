@@ -2,8 +2,8 @@
 .note { margin-bottom: 20rpx; }
 .msg-row { display: flex; margin-bottom: 18rpx; }
 .msg-row.user { justify-content: flex-end; }
-.bubble { max-width: 82%; background: #fff; border-radius: 28rpx; padding: 24rpx 28rpx;
-  box-shadow: 0 8rpx 32rpx rgba(15,42,68,.07); }
+.bubble { max-width: 82%; background: #fff; border: 2rpx solid var(--line);
+  border-radius: 16rpx; padding: 22rpx 26rpx; }
 .bubble.user { background: var(--blue); color: #fff; }
 .sources { margin-top: 18rpx; border-top: 2rpx solid var(--line); padding-top: 14rpx; }
 .src-title { font-size: 26rpx; color: var(--muted); margin-bottom: 8rpx; }
@@ -24,14 +24,14 @@
   box-sizing: border-box;
   padding: 14rpx 24rpx;
   border: 2rpx solid var(--line);
-  border-radius: 999rpx;
+  border-radius: 12rpx;
   background: #fff;
   font-size: 26rpx;
   line-height: 1.4;
-  color: var(--ink, #1f2937);
+  color: var(--ink);
 }
 .quick .chip:active {
-  background: #eef4fb;
+  background: var(--alt);
   border-color: var(--blue);
 }
 

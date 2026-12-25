@@ -9,8 +9,8 @@
   <view wx:for="{{shown}}" wx:key="id" class="card {{item.overdue ? 'overdue' : ''}}">
     <view class="row">
       <view style="font-weight:600;flex:1">{{item.title}}</view>
-      <text wx:if="{{item.overdue && item.status !== 'processed'}}" class="tag danger">已超时</text>
-      <text wx:elif="{{item.high}}" class="tag danger">{{item.levelLabel || '高优先级'}}</text>
+      <text wx:if="{{item.overdue && item.status !== 'processed'}}" class="tag overdue">已超时</text>
+      <text wx:elif="{{item.high}}" class="tag">{{item.levelLabel || '高优先级'}}</text>
     </view>
     <view wx:if="{{item.body}}" class="muted" style="margin-top:10rpx">{{item.body}}</view>
     <view class="muted small" style="margin-top:12rpx">

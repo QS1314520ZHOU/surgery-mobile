@@ -17,7 +17,7 @@
     <view wx:if="{{formOperId}}" class="card">
       <view class="h2">填写随访问卷</view>
       <view class="field"><label>疼痛程度（0 不痛 – 10 最痛）：{{painScore}}</label>
-        <slider min="0" max="10" step="1" value="{{painScore}}" show-value bindchange="painChange" activeColor="#1769D6" /></view>
+        <slider min="0" max="10" step="1" value="{{painScore}}" show-value bindchange="painChange" activeColor="#1e6fd9" /></view>
       <view class="field"><label>恶心呕吐</label><view class="chips">
         <text wx:for="{{nauseaOpts}}" wx:key="*this" class="chip {{nausea===item ? 'on' : ''}}"
           data-field="nausea" data-value="{{item}}" bindtap="chip">{{item}}</text></view></view>

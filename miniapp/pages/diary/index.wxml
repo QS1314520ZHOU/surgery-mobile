@@ -10,7 +10,7 @@
         <picker range="{{surgeries}}" range-key="label" value="{{surgeryIndex}}" bindchange="pickSurgery">
           <view class="input picker">{{surgeries[surgeryIndex].label}}</view></picker></view>
       <view class="field"><label>疼痛程度（0 不痛 – 10 最痛）：{{pain}}</label>
-        <slider min="0" max="10" step="1" value="{{pain}}" show-value bindchange="painChange" activeColor="#1769D6" /></view>
+        <slider min="0" max="10" step="1" value="{{pain}}" show-value bindchange="painChange" activeColor="#1e6fd9" /></view>
       <view class="field"><label>活动情况</label><view class="chips">
         <text wx:for="{{activityOpts}}" wx:key="*this" class="chip {{activity===item ? 'on' : ''}}"
           data-value="{{item}}" bindtap="chip">{{item}}</text></view></view>
@@ -18,7 +18,6 @@
         <textarea class="input area" value="{{note}}" bindinput="input" maxlength="500"
           placeholder="饮食、睡眠、伤口等情况" /></view>
       <button class="btn submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submit">保存日记</button>
-      <view class="muted note">日记为患者自报记录，帮助了解恢复趋势；如疼痛明显加重或不适，请直接联系医护。</view>
     </view>
     <view class="card">
       <view class="h2">术后镇痛服务说明</view>

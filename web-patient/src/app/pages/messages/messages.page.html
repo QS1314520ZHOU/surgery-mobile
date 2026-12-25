@@ -1,6 +1,6 @@
 <div class="page">
   <div class="page-header header-actions"><div><h1>消息</h1>
-    <div class="sub">手术通知与进度提醒 @if (unreadCount>0) { · {{ unreadCount }} 条未读 }</div></div>
+    <div class="sub">@if (unreadCount>0) { {{ unreadCount }} 条未读 }</div></div>
     <button type="button" class="refresh-btn" (click)="load()" [disabled]="loading" aria-label="刷新消息">刷新</button></div>
   <div class="content">
     @if (loading) { <div class="state-view" role="status">正在加载消息…</div> }

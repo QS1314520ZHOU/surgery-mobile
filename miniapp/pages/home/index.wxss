@@ -1,10 +1,10 @@
-.next { margin-top: 20rpx; background: rgba(255,255,255,.14); border-radius: 20rpx; padding: 18rpx 22rpx; }
+.next { margin-top: 18rpx; background: var(--alt); border: 2rpx solid var(--line); border-radius: 12rpx; padding: 16rpx 20rpx; }
 .grid { display: flex; flex-wrap: wrap; }
-.grid-item { width: 50%; box-sizing: border-box; padding: 28rpx 12rpx; text-align: center;
+.grid-item { width: 25%; box-sizing: border-box; padding: 20rpx 4rpx; text-align: center; font-size: 26rpx;
   font-weight: 600; position: relative; }
-.badge { background: #D64545; color: #fff; border-radius: 999rpx; font-size: 22rpx;
-  padding: 2rpx 14rpx; margin-left: 10rpx; }
-.ack-card { border-left: 10rpx solid #E8A13A; }
+.badge { background: var(--danger); color: #fff; border-radius: 8rpx; font-size: 22rpx;
+  padding: 2rpx 12rpx; margin-left: 10rpx; }
+.ack-card { border-left: 6rpx solid var(--amber); }
 .ack-title { font-weight: 700; margin: 14rpx 0 8rpx; }
 .ack-card .btn { margin-top: 22rpx; }
 .prep-item { padding: 14rpx 0; border-bottom: 2rpx solid var(--line); }

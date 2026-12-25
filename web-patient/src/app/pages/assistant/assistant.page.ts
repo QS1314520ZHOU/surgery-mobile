@@ -23,12 +23,6 @@ export class AssistantPage {
   question = '';
   busy = false;
   messages: ChatMessage[] = [];
-  suggestions = [
-    '家属授权怎么开通和撤销？',
-    '消息未读在哪里看？',
-    '术后随访任务在哪里填？',
-    '手术前禁食禁饮要注意什么？'
-  ];
 
   // 查宣教资料
   kQuery = '';

@@ -1,6 +1,6 @@
 <view class="page">
   <view class="card row">
-    <view><view style="font-weight:600">排班日期</view><view class="muted small">共 {{total}} 台 · 按手术间分组</view></view>
+    <view><view style="font-weight:600">排班日期</view><view class="muted small">共 {{total}} 台</view></view>
     <picker mode="date" value="{{date}}" bindchange="onDateChange">
       <view class="tag" style="font-size:30rpx;padding:14rpx 30rpx">{{date}}</view>
     </picker>

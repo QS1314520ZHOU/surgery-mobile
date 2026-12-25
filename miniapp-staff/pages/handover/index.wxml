@@ -52,7 +52,7 @@
       data-id="{{h.id}}" data-hindex="{{hindex}}" data-index="{{index}}" bindtap="confirmItem">
       <view class="check-box {{item.confirmed ? 'on' : ''}}">{{item.confirmed ? '✓' : ''}}</view>
       <view style="flex:1">
-        <view>{{item.title}}<text wx:if="{{item.priority === 'high'}}" class="tag danger">高优先级</text></view>
+        <view>{{item.title}}<text wx:if="{{item.priority === 'high'}}" class="tag">高优先级</text></view>
         <view wx:if="{{item.detail}}" class="muted small">{{item.detail}}</view>
         <view wx:if="{{item.confirmedBy}}" class="muted small">{{item.confirmedBy}} 已确认</view>
       </view>

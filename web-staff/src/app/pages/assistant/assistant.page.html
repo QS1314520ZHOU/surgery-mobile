@@ -1,11 +1,7 @@
 <div class="page">
   <header class="page-header"><h1>应用助手</h1><div class="sub"><a routerLink="/" class="back">← 返回首页</a></div></header>
   <div class="content assistant-content">
-    <div class="intro"><span>✧</span><div><strong>需要什么帮助？</strong><p>查询小程序功能和操作方法。</p></div></div>
     <p class="notice">请勿输入姓名、住院号或病历信息。医疗问题请咨询医护人员。</p>
-    <div class="suggestions">
-      @for (s of suggestions; track s) { <button type="button" (click)="ask(s)" [disabled]="busy">{{ s }}</button> }
-    </div>
     <div class="messages" aria-live="polite">
       @for (m of messages; track $index) {
         <div class="bubble" [class.user]="m.role === 'user'">
@@ -97,7 +93,7 @@
 
     <section class="knowledge" aria-label="院内知识检索">
       <h2>院内知识检索</h2>
-      <p class="notice">检索院方审核的宣教与流程资料，展示来源与版本；检索结果不构成诊疗建议。</p>
+      <p class="notice">检索结果不构成诊疗建议。</p>
       <form class="knowledge-form" (ngSubmit)="searchKnowledge()">
         <input name="knowledgeQuery" [(ngModel)]="knowledgeQuery" maxlength="100"
           placeholder="输入关键词，如：禁食、术后镇痛" aria-label="知识检索关键词" />
