@@ -1,6 +1,7 @@
 <div class="page">
   <div class="page-header">
     <h1>咨询留言</h1>
+    <div class="sub">给医护留言，回复会显示在下方</div>
   </div>
   <div class="content">
     <div class="urgent-note" role="alert">
@@ -11,7 +12,7 @@
 
     @if (hasNewReply) {
       <button type="button" class="new-reply-banner" (click)="hasNewReply=false; load(true)">
-        医护有新回复，列表已更新 · 点击确认
+        <ui-icon name="bell" aria-hidden="true" /><span>医护有新回复，列表已更新 · 点击确认</span>
       </button>
     }
     <div class="form-panel">
@@ -46,7 +47,7 @@
         @if (pendingCount) { <span class="pending-badge">{{ pendingCount }} 条待回复</span> }
       </div>
       <button type="button" class="refresh-btn" [disabled]="loading" (click)="load()">
-        {{ loading ? '刷新中…' : '刷新' }}</button>
+        <ui-icon name="refresh" aria-hidden="true" />{{ loading ? '刷新中…' : '刷新' }}</button>
     </div>
     @if (loading) { <div class="state-view" role="status">正在加载留言…</div> }
     @else if (loadError) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
@@ -61,7 +62,7 @@
             <span class="status-tag" [class.done]="isReplied(m)">{{ statusLabel(m) }}</span>
             <span class="muted num">{{ (m.createdAt || m.submittedAt) | date:'yyyy-MM-dd HH:mm' }}</span>
           </div>
-          <div class="muted surgery-line">{{ surgeryName(m) }}</div>
+          <div class="surgery-line"><span class="meta-chip">{{ surgeryName(m) }}</span></div>
           <p class="msg-content">{{ m.content }}</p>
           @if (m.reply) {
             <div class="reply-box">

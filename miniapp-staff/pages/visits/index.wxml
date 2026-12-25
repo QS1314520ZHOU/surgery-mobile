@@ -9,8 +9,6 @@
       <view wx:for="{{filters}}" wx:key="key" class="chip {{filter === item.key ? 'on' : ''}}"
         data-key="{{item.key}}" bindtap="setFilter">{{item.label}}</view>
     </view>
-  </view>
-  <view class="filter-card">
     <view class="filter-label">责任人</view>
     <view class="chips"><view wx:for="{{assignees}}" wx:key="*this" class="chip {{assigneeFilter === item ? 'on' : ''}}" data-name="{{item}}" bindtap="setAssignee">{{item}}</view></view>
   </view>
@@ -30,6 +28,7 @@
     <view class="s-title">该筛选下暂无术后访视任务</view>
     <view class="s-desc">可切换访视状态或责任人筛选查看其他任务。</view>
   </view>
+  <block wx:else>
   <view wx:if="{{selectedCount}}" class="card card-accent">
     <view class="row"><view class="search-row" style="gap:16rpx"><view class="ico ico-sm g">✓</view><view>已选 {{selectedCount}} 台待访视</view></view>
       <button class="btn sm mint" loading="{{batchBusy}}" bindtap="batchAssign">批量分配给我</button></view>
@@ -67,4 +66,5 @@
     </view>
     </view>
   </view>
+  </block>
 </view>

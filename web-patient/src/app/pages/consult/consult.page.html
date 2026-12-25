@@ -7,6 +7,10 @@
     @if (loading) { <div class="state-view" role="status">正在加载访视摘要…</div> }
     @if (error) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
       <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
+    @if (!loading && !error && !data) {
+      <div class="empty">暂无访视摘要<br><span class="muted">术前访视完成后，摘要会显示在这里</span>
+        <br><button type="button" class="retry-btn empty-retry" (click)="load()">刷新</button></div>
+    }
     @if (data; as d) {
       <div class="panel">
         <div class="card-head"><span class="ico-block blue" aria-hidden="true"><ui-icon name="clipboard" /></span><span class="card-head-main"><strong>手术信息</strong></span></div>
@@ -26,7 +30,7 @@
             <span class="v">{{ row.value || '—' }}</span>
           </div>
         } @empty {
-          <p class="muted">暂无评估摘要</p>
+          <p class="empty-inline">暂无评估摘要，访视完成后会补充</p>
         }
       </div>
 
@@ -38,11 +42,11 @@
             <span class="v num">{{ row.value }}</span>
           </div>
         } @empty {
-          <p class="muted">暂无结构化检验数据</p>
+          <p class="empty-inline">暂无结构化检验数据</p>
         }
       </div>
 
-      <p class="foot-note">{{ d.note }}</p>
+      @if (d.note) { <p class="foot-note">{{ d.note }}</p> }
     }
     <app-bottom-nav />
   </div>

@@ -7,7 +7,7 @@
     <a class="service-wide diary-entry" routerLink="/rehab-diary">
       <span class="service-icon mint"><ui-icon name="book" /></span>
       <span class="service-wide-main"><strong>康复日记</strong></span>
-      <span aria-hidden="true">›</span>
+      <ui-icon name="arrow" aria-hidden="true" />
     </a>
     @if (tasks.length) {
       <section class="task-banner" aria-label="随访任务">
@@ -104,6 +104,10 @@
 
     @if (historyError) { <div class="state-view error-view" role="alert"><p>{{ historyError }}</p>
       <button type="button" class="retry-btn" (click)="loadHistory()">重试</button></div> }
+    @if (!loading && !loadError && !historyLoading && !historyError && !history.length) {
+      <div class="section-title">历史反馈</div>
+      <div class="empty">暂无历史反馈<br><span class="muted">提交随访问卷后，记录会显示在这里</span></div>
+    }
     @if (history.length) {
       <div class="section-title">历史反馈</div>
       <div class="panel">
@@ -113,11 +117,13 @@
               <strong class="num">疼痛 {{ h.painScore ?? '—' }}</strong>
               <span class="muted num">{{ (h.submittedAt || h.createdAt) | date: 'yyyy-MM-dd HH:mm' }}</span>
             </div>
-            <div class="muted">
-              @if (h.operName) { {{ h.operName }} · }
-              恶心呕吐：{{ h.nausea || '—' }} · 活动：{{ h.mobility || '—' }} · 睡眠：{{ h.sleep || '—' }}
+            <div class="hist-chips meta-chips">
+              @if (h.operName) { <span class="meta-chip">{{ h.operName }}</span> }
+              <span class="meta-chip">恶心呕吐 {{ h.nausea || '—' }}</span>
+              <span class="meta-chip">活动 {{ h.mobility || '—' }}</span>
+              <span class="meta-chip">睡眠 {{ h.sleep || '—' }}</span>
             </div>
-            @if (h.comment) { <div class="muted">补充：{{ h.comment }}</div> }
+            @if (h.comment) { <div class="hist-note">补充：{{ h.comment }}</div> }
           </div>
         }
       </div>

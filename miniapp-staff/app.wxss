@@ -342,3 +342,8 @@ page {
 .quick { flex: 1 1 22%; text-align: center; font-size: 25rpx; padding: 10rpx 0 4rpx;
   box-sizing: border-box; }
 .quick .ico { margin: 0 auto 10rpx; }
+
+/* 审计补齐：日期选择胶囊底、核查行标题与优先级胶囊间距 */
+.picker-pill { background: var(--next-bg); border: 2rpx solid var(--sel);
+  border-radius: 999rpx; padding: 12rpx 22rpx; }
+.check-row .tag { margin-left: 12rpx; }

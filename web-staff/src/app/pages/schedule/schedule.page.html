@@ -51,15 +51,24 @@
             </div>
           </section>
         }
+      } @else {
+        <section class="next-card next-empty"><span class="next-icon"><ui-icon name="calendar" /></span>
+          <div class="next-body"><small>下一台</small><strong>暂无后续台次</strong><p>今日排班已全部完成或尚未安排。</p></div>
+        </section>
       }
     } @else if (!isToday) {
       <section class="scope-note" role="note">
-        <div>
+        <span class="ico-block ico-sm tone-amber"><ui-icon name="calendar" /></span>
+        <div class="scope-note-main">
           <strong>当前查看 {{ date }} 的排班</strong>
           <p>上方概览口径仅统计今日（{{ todayStr }}），非今日日期不展示今日概览与下一台。</p>
         </div>
         <button type="button" class="retry-btn" (click)="goToday()">回到今天</button>
       </section>
+    } @else if (loading) {
+      <div class="state-view" role="status">正在加载今日概览…</div>
+    } @else if (!error) {
+      <div class="state-view"><p>暂无今日概览数据。</p></div>
     }
 
     <section class="shortcuts" aria-label="快捷入口">
@@ -70,6 +79,7 @@
       <a routerLink="/stats"><span class="shortcut-icon tone-violet"><ui-icon name="chart" /></span>质控</a>
       <a routerLink="/consult-messages"><span class="shortcut-icon tone-blue"><ui-icon name="message" /></span>咨询留言</a>
       <a routerLink="/assistant"><span class="shortcut-icon tone-green"><ui-icon name="spark" /></span>助手</a>
+      <a routerLink="/my-cases"><span class="shortcut-icon tone-amber"><ui-icon name="calendar" /></span>我的台次</a>
     </section>
 
     <section class="schedule-section" id="schedule-list">
@@ -114,7 +124,7 @@
             }
           </div>
         }
-        @if (grouped.length) {
+        @if (grouped.length && unscheduled.length < visible.length) {
           <div class="timeline-scroll" tabindex="0" aria-label="手术间时间轴，可横向滚动">
             <div class="timeline-board">
               <div class="timeline-axis" aria-hidden="true">
@@ -164,7 +174,14 @@
           }
         } @else {
           <div class="state-view">
-            @if (list.length) {
+            @if (visible.length && unscheduled.length === visible.length) {
+              <p>当前台次均未定计划时间，无法排入时间轴。</p>
+              <p class="timeline-unscheduled">
+                @for (s of unscheduled; track s.operId) {
+                  <a [routerLink]="['/patients', s.operId]">{{ s.name || '—' }} · {{ s.operRoom || '未分配' }} 间</a>
+                }
+              </p>
+            } @else if (list.length) {
               <p>没有符合当前筛选条件的排班。</p>
               <button type="button" class="retry-btn" (click)="clearFilters()">清除筛选</button>
             } @else {
@@ -222,7 +239,7 @@
             @if (s.urgent) { <span class="urgent-tag">急诊</span> }
             <ui-icon class="arrow" name="arrow" />
           </div>
-          <p>{{ s.srcDeptName || '科室待确认' }} @if (s.mazuiMethod) { · {{ s.mazuiMethod }} }</p>
+          <p class="case-dept"><span>{{ s.srcDeptName || '科室待确认' }}</span>@if (s.mazuiMethod) { <span>{{ s.mazuiMethod }}</span> }</p>
           @if (showConflict && conflictNote(s)) {
             <p class="conflict-line"><span class="conflict-tag">{{ isOverlap(s) ? overlapLabel(s) : '间隔提示' }}</span> {{ conflictNote(s) }}，请人工核对</p>
           }

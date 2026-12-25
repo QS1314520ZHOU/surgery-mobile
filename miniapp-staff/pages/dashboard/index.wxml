@@ -6,9 +6,9 @@
     </view>
     <view class="search-row" style="gap:20rpx;margin-top:14rpx">
       <view class="hero-ava">◉</view>
-      <view class="title" style="margin:0">{{user.trueName || user.loginName || '医护工作台'}}</view>
+      <view><view class="title" style="margin:0">{{user.trueName || user.loginName || '医护工作台'}}</view>
+      <view class="sub">{{user.officeName || user.role || '手术麻醉协同'}}</view></view>
     </view>
-    <view class="sub">{{user.officeName || user.role || '手术麻醉协同'}}</view>
   </view>
   <view wx:if="{{loading}}" class="state">
     <view class="s-ico">◎</view>
@@ -44,7 +44,7 @@
         <view class="sec-main"><view class="h2">今日工作汇总</view></view>
         <text wx:if="{{workSummary}}" class="tag mint">待处理 {{workSummary.pendingCount || 0}}</text></view>
       <block wx:if="{{workSummary}}">
-        <view style="margin-top:16rpx"><text class="tag {{workSummary.mode==='llm' ? 'mint' : ''}}">{{workSummary.modeLabel}}</text><text wx:if="{{workSummary.model}}" class="muted small"> {{workSummary.model}}</text></view>
+        <view><text class="tag {{workSummary.mode==='llm' ? 'mint' : ''}}">{{workSummary.modeLabel}}</text><text wx:if="{{workSummary.model}}" class="muted small"> {{workSummary.model}}</text></view>
         <view class="quote">{{workSummary.summaryText}}</view>
         <view class="note-block" style="margin-top:12rpx">
           {{workSummary.date || ''}} · 高优先级 {{workSummary.highPriorityCount || 0}} · 已超时 {{workSummary.overdueCount || 0}} · 仅辅助导航，处理状态以业务记录为准</view>
@@ -61,7 +61,7 @@
       <view wx:else class="empty-inline" style="margin-top:8rpx">
         <text class="e-ico">○</text>
         <text style="flex:1">{{summaryError || '工作汇总加载中…'}}</text>
-        <button class="btn sm ghost" bindtap="load">重试</button>
+        <button wx:if="{{summaryError}}" class="btn sm ghost" bindtap="load">重试</button>
       </view>
     </view>
     <view wx:if="{{next}}" class="card {{next.urgent ? 'urgent' : ''}}" bindtap="openNext">

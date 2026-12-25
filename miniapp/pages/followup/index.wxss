@@ -14,3 +14,7 @@
 .due-row { margin-top: 10rpx; }
 .due-rule { margin-top: 6rpx; }
 .hist-comment { margin-top: 14rpx; color: var(--ink); }
+
+/* 审计：任务卡选中加边框不再撑高跳动；历史记录头带图标块 */
+.task { border: 2rpx solid transparent; box-sizing: border-box; }
+.hist-head { display: flex; align-items: center; gap: 16rpx; }

@@ -7,22 +7,26 @@
   </div>
   <div class="content">
     @if (loading) { <div class="state-view" role="status">正在加载等候进度…</div> }
-    @if (error) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
+    @if (error && !data) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
       <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
+    @if (error && data) { <div class="state-view error-view" role="alert"><p>刷新失败，显示的是上次更新的进度</p>
+      <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
+    @if (!loading && !error && !data) {
+      <div class="empty">暂无等候进度<br><span class="muted">手术安排确定后，进度会显示在这里</span>
+        <br><button type="button" class="retry-btn empty-retry" (click)="load()">刷新</button></div>
+    }
     @if (updatedAt) { <p class="updated-line num">更新于 {{ updatedAt | date:'MM-dd HH:mm:ss' }}</p> }
     @if (data; as w) {
       <div class="wait-hero">
         <span class="ico-block blue lg wait-ava" aria-hidden="true"><ui-icon name="users" /></span>
         <div class="wait-name">{{ w.maskedName }}</div>
         <div class="wait-phase">{{ w.phaseLabel }}</div>
-        <div class="wait-meta num">
-          @if (w.operRoom) {
-            <span>手术间 {{ w.operRoom }}</span>
-          }
-          @if (w.planTime) {
-            <span> · {{ w.planTime | date: 'MM-dd HH:mm' }}</span>
-          }
-        </div>
+        @if (w.operRoom || w.planTime) {
+          <div class="wait-meta meta-chips num">
+            @if (w.operRoom) { <span class="meta-chip">手术间 {{ w.operRoom }}</span> }
+            @if (w.planTime) { <span class="meta-chip">计划 {{ w.planTime | date: 'MM-dd HH:mm' }}</span> }
+          </div>
+        }
         @if (w.estimatedEndTime) {
           <div class="wait-eta num">预计结束 {{ w.estimatedEndTime | date: 'MM-dd HH:mm' }}（可能变化）</div>
         }
@@ -31,8 +35,8 @@
         }
       </div>
 
-      <div class="section-title">手术间状态</div>
       <div class="panel">
+        <div class="card-head"><span class="ico-block mint" aria-hidden="true"><ui-icon name="users" /></span><span class="card-head-main"><strong>手术间状态</strong></span></div>
         @for (n of w.nodes; track n.label) {
           <div class="node" [class.done]="n.done">
             <span class="dot"></span>
@@ -45,6 +49,8 @@
               }
             </span>
           </div>
+        } @empty {
+          <p class="empty-inline">暂无进度节点，手术开始后会逐步更新</p>
         }
       </div>
 

@@ -286,3 +286,49 @@ page {
 .timeline .node.pending .time { background: var(--bg); color: var(--faint); }
 /* 滑杆浅底块 */
 .slider-box { background: var(--alt); border-radius: 20rpx; padding: 10rpx 22rpx; }
+
+/* ---- 审计补齐：状态层级 / 信息行去表格化 / 页签均分 / 素条带图标 ---- */
+/* 错误态与加载态区分：错误淡橙感叹号，按钮整行居中不再与文字同行悬空 */
+.state.err::before { content: '!'; background: var(--amber-bg); color: var(--amber); }
+.state .s-desc { word-break: break-word; }
+.state .btn { display: block; margin: 30rpx auto 0; }
+/* 信息行标签做定宽胶囊，值列对齐；hero 内半透明白胶囊 */
+.info-row { align-items: center; }
+.info-row .k { width: 128rpx; box-sizing: border-box; text-align: center;
+  background: var(--ico-b-bg); color: var(--blue-deep); font-weight: 600;
+  padding: 4rpx 10rpx; border-radius: 999rpx; }
+.hero .info-row .k { background: rgba(255, 255, 255, .2); color: #fff; }
+/* 页签均分一行，避免末行孤儿页签+右侧大空白 */
+.tabs { flex-wrap: nowrap; }
+.tab { flex: 1; min-width: 0; text-align: center; padding: 12rpx 6rpx;
+  white-space: nowrap; box-sizing: border-box; }
+/* 手术切换胶囊收进白卡（与 tabs 同容器），长名不溢出 */
+.switch-row { background: #fff; border-radius: 24rpx; box-shadow: var(--shadow);
+  padding: 20rpx; }
+.chip { max-width: 100%; box-sizing: border-box; word-break: break-all; }
+/* picker 长标签省略号，箭头不被挤走 */
+.picker > text:first-child { flex: 1; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+/* 禁用输入框灰底，与可填白框区分 */
+.input[disabled] { background: var(--bg); color: var(--muted); }
+/* 空状态行内版：浅底盒 + 图标徽标，不再纯文字一行 */
+.empty-inline { background: var(--alt); border-radius: 20rpx;
+  padding: 18rpx 22rpx; }
+.empty-inline .e-ico { width: 52rpx; height: 52rpx; border-radius: 16rpx;
+  background: var(--ico-b-bg); color: var(--blue); text-align: center;
+  line-height: 52rpx; font-size: 26rpx; }
+.empty-inline + .timeline { margin-top: 8rpx; }
+/* 过期/版本提示条：图标徽标 + 文字 + 独立重试入口 */
+.stale { display: flex; align-items: center; gap: 14rpx; }
+.stale::before { content: '!'; width: 44rpx; height: 44rpx; flex-shrink: 0;
+  border-radius: 50%; background: var(--amber); color: #fff; text-align: center;
+  line-height: 44rpx; font-size: 26rpx; font-weight: 700; }
+.stale-text { flex: 1; min-width: 0; }
+.retry-link { flex-shrink: 0; color: var(--amber-ink); font-weight: 700;
+  padding: 10rpx 6rpx 10rpx 16rpx; }
+/* 说明浅底块带图标版 */
+.with-ico { display: flex; align-items: center; gap: 16rpx; }
+.with-ico-text { flex: 1; min-width: 0; word-break: break-word; }
+.desc-box { word-break: break-word; }
+/* 时间线来源行与节点标签拉开 */
+.node .muted { margin-top: 2rpx; }

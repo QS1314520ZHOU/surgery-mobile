@@ -29,9 +29,10 @@
       <view wx:if="{{statsQueryError}}" class="notice danger" style="margin-top:14rpx">{{statsQueryError}}</view>
       <block wx:if="{{statsAnswer}}">
         <block wx:if="{{statsAnswer.recognized}}">
-          <view class="muted small" style="margin-top:16rpx">查询条件：{{statsAnswer.conditionText}}<text wx:if="{{statsAnswer.parseModeLabel}}" class="tag {{statsAnswer.parseModeLabel==='AI识别' ? 'mint' : ''}}">{{statsAnswer.parseModeLabel}}</text></view>
-          <view wx:for="{{statsAnswer.lines}}" wx:key="index" class="kv">
-            <text class="k">{{item}}</text></view>
+          <view class="note-block" style="margin-top:16rpx">查询条件：{{statsAnswer.conditionText}}<text wx:if="{{statsAnswer.parseModeLabel}}" class="tag {{statsAnswer.parseModeLabel==='AI识别' ? 'mint' : ''}}">{{statsAnswer.parseModeLabel}}</text></view>
+          <view wx:for="{{statsAnswer.lines}}" wx:key="index" class="list-row">
+            <view class="ico ico-sm {{index % 4 === 1 ? 'g' : index % 4 === 2 ? 'a' : index % 4 === 3 ? 'p' : 'b'}}">✓</view>
+            <view class="lr-main"><view class="lr-title" style="font-size:27rpx">{{item}}</view></view></view>
           <view wx:if="{{statsAnswer.metaText}}" class="note-block">{{statsAnswer.metaText}}</view>
           <view wx:if="{{statsAnswer.cancelReasonNote}}" class="note-block">{{statsAnswer.cancelReasonNote}}</view>
           <view wx:if="{{statsAnswer.note}}" class="note-block">{{statsAnswer.note}}</view>
@@ -85,7 +86,7 @@
         <view class="ava p">◉</view>
         <view class="lr-main">
           <view class="lr-title" style="font-size:27rpx">{{item.staffName}}</view>
-          <view class="lr-sub">访视分配 {{item.visitAssigned || 0}} · 访视完成 {{item.visitCompleted || 0}} · 待办认领 {{item.taskClaimed || 0}} · 待办处理 {{item.taskProcessed || 0}} · 核查 {{item.checkConfirmed || 0}} · 交接确认 {{item.handoverConfirmed || 0}} · 咨询回复 {{item.consultReplied || 0}} · 准备发布 {{item.prepPublished || 0}}</view>
+          <view class="tag-row" style="margin-top:8rpx"><text class="tag grey">访视分配 {{item.visitAssigned || 0}}</text><text class="tag grey">访视完成 {{item.visitCompleted || 0}}</text><text class="tag grey">待办认领 {{item.taskClaimed || 0}}</text><text class="tag grey">待办处理 {{item.taskProcessed || 0}}</text><text class="tag grey">核查 {{item.checkConfirmed || 0}}</text><text class="tag grey">交接确认 {{item.handoverConfirmed || 0}}</text><text class="tag grey">咨询回复 {{item.consultReplied || 0}}</text><text class="tag grey">准备发布 {{item.prepPublished || 0}}</text></view>
         </view>
         <view class="lr-side"><view style="font-size:32rpx;font-weight:700">{{item.total || 0}}</view><view class="lr-time">操作量</view></view>
       </view>
@@ -133,6 +134,7 @@
     <view class="s-title">暂无整改问题</view>
     <view class="s-desc">当前没有登记的整改问题，发现问题可点「登记问题」。</view>
   </view>
+  <block wx:else>
   <view wx:for="{{issues}}" wx:key="id" class="card">
     <view class="card-head">
       <view class="ava a">!</view>
@@ -165,4 +167,5 @@
       </view>
     </block>
   </view>
+  </block>
 </view>

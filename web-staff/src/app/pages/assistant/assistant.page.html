@@ -16,8 +16,10 @@
             </div>
           }
         </div>
+      } @empty {
+        <div class="bubble chat-empty"><small>功能指南</small>可询问排班、患者、待办、访视等功能用法，在下方输入问题。</div>
       }
-      @if (busy) { <p class="muted">正在查询…</p> }
+      @if (busy) { <p class="bubble chat-busy" role="status">正在查询…</p> }
     </div>
     <form (ngSubmit)="ask(question)">
       <input name="question" [(ngModel)]="question" maxlength="300" placeholder="输入功能问题" aria-label="功能问题" />
@@ -42,14 +44,18 @@
           <span>已超时 {{ workSummary.overdueCount ?? 0 }}</span>
         </div>
         <div class="summary-sections">
-          @for (s of workSummary.sections; track s.key) {
+          @for (s of workSummary.sections || []; track s.key) {
             <a class="summary-section" [routerLink]="summaryLink(s.entry)">
               <strong>{{ s.label }}</strong>
               <span>{{ s.pendingCount }} 待处理 / 共 {{ s.count }} ›</span>
             </a>
+          } @empty {
+            <p class="inline-empty">暂无待处理事项分类。</p>
           }
         </div>
         @if (workSummary.note) { <p class="notice">{{ workSummary.note }}</p> }
+      } @else {
+        <div class="state-view knowledge-state"><p>暂无今日工作汇总。</p></div>
       }
     </section>
 
@@ -70,6 +76,8 @@
           <div class="knowledge-list">
             @for (line of statsResultLines(a); track $index) {
               <article class="knowledge-card"><p class="knowledge-snippet">{{ line }}</p></article>
+            } @empty {
+              <p class="inline-empty">未返回统计结果，请换个问法。</p>
             }
           </div>
           @if (a.meta?.period || a.meta?.source) {
@@ -83,8 +91,10 @@
         } @else {
           <p class="notice">{{ a.message || '无法识别该统计问题' }}@if (a.parseMode) {（{{ a.parseMode === 'llm' ? 'AI识别' : '规则识别' }}）}可选指标（点击查询）：</p>
           <div class="suggestions">
-            @for (o of a.options; track o.metricKey) {
+            @for (o of a.options || []; track o.metricKey) {
               <button type="button" (click)="queryStats(o.example)" [disabled]="statsQuerying">{{ o.label }}</button>
+            } @empty {
+              <p class="inline-empty">暂无可选指标，请换个问法。</p>
             }
           </div>
         }
@@ -123,11 +133,13 @@
                 </span>
               </div>
               @if (item.snippet) { <p class="knowledge-snippet">{{ item.snippet }}</p> }
+              @if (item.source || item.version || item.updatedAt) {
               <div class="knowledge-meta">
                 @if (item.source) { <span>来源：{{ item.source }}</span> }
                 @if (item.version) { <span>版本：{{ item.version }}</span> }
                 @if (item.updatedAt) { <span>更新：<span class="num">{{ item.updatedAt | date: 'yyyy-MM-dd' }}</span></span> }
               </div>
+              }
             </article>
           }
         </div>
@@ -167,6 +179,7 @@
                 @if (isSeedEntry(e)) { <span class="tag-chip">系统种子 · 只读</span> }
               </div>
               @if (e.body || e.snippet) { <p class="knowledge-snippet">{{ e.body || e.snippet }}</p> }
+              @if (e.source || e.version || e.createdBy || e.updatedAt || e.createdAt || e.reviewedBy) {
               <div class="knowledge-meta">
                 @if (e.source) { <span>来源：{{ e.source }}</span> }
                 @if (e.version) { <span>版本：{{ e.version }}</span> }
@@ -174,6 +187,7 @@
                 @if (e.updatedAt || e.createdAt) { <span>更新：<span class="num">{{ (e.updatedAt || e.createdAt) | date: 'yyyy-MM-dd' }}</span></span> }
                 @if (e.reviewedBy) { <span>审核：{{ e.reviewedBy }}@if (e.reviewedAt) { · <span class="num">{{ e.reviewedAt | date: 'MM-dd HH:mm' }}</span> }</span> }
               </div>
+              }
               @if (e.reviewComment) { <p class="knowledge-snippet">审核意见：{{ e.reviewComment }}</p> }
               @if (!isSeedEntry(e) && entryStatus(e) !== 'reviewed') {
                 <div class="entry-review">

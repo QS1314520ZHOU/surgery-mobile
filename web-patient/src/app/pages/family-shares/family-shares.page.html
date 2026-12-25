@@ -1,6 +1,7 @@
 <div class="page">
   <div class="page-header">
     <h1>家属授权</h1>
+    <div class="sub">生成链接发给家人，查看手术进度</div>
   </div>
   <div class="content">
     <div class="privacy-note" role="note">
@@ -79,9 +80,9 @@
                 [class.expired]="statusOf(share) === 'expired'"
                 [class.revoked]="statusOf(share) === 'revoked'">{{ statusLabel(share) }}</span>
             </div>
-            <p class="muted">{{ scopeLabel(share.scope) }}
-              @if (share.expiresAt) { · 到期 {{ share.expiresAt | date:'yyyy-MM-dd HH:mm' }} }
-              @if (share.createdAt) { · 创建 {{ share.createdAt | date:'MM-dd HH:mm' }} }
+            <p class="share-meta meta-chips"><span class="meta-chip">{{ scopeLabel(share.scope) }}</span>
+              @if (share.expiresAt) { <span class="meta-chip num">到期 {{ share.expiresAt | date:'yyyy-MM-dd HH:mm' }}</span> }
+              @if (share.createdAt) { <span class="meta-chip num">创建 {{ share.createdAt | date:'MM-dd HH:mm' }}</span> }
             </p>
             @if (statusOf(share) === 'active') {
               <p class="share-link num">{{ shareLink(share.shareToken) }}</p>

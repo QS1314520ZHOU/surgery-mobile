@@ -14,3 +14,10 @@
 .read-row { background: var(--next-bg); border: 2rpx solid var(--sel); border-radius: 20rpx;
   padding: 16rpx 20rpx; color: var(--blue-deep); font-weight: 600; }
 .read-chev { margin-left: auto; color: var(--blue); }
+
+/* 审计：展开正文 desc-box 圆角盒内不再叠一条顶边线；右侧胶囊不挤标题 */
+.body { border-top: none; padding: 20rpx 22rpx; }
+.edu-head { align-items: flex-start; }
+.edu-head .ico { margin-top: 2rpx; }
+.edu-head .tag-row { flex-shrink: 0; justify-content: flex-end; max-width: 42%; }
+.title { word-break: break-word; }

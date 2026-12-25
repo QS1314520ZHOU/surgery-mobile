@@ -69,7 +69,7 @@
           </div>
         </div>
       }
-      <p class="source-note" style="margin: 0 20px">占比分母为统计周期内符合条件的手术数；分母为 0 时不计算完成率。正式质控口径需院方确认后固化。</p>
+      <p class="source-note">占比分母为统计周期内符合条件的手术数；分母为 0 时不计算完成率。正式质控口径需院方确认后固化。</p>
 
       @if (d.deptVolume?.length) {
         <div class="section-title"><span class="sec-ico tone-violet"><ui-icon name="grid" /></span>科室手术量</div>
@@ -82,18 +82,21 @@
             </div>
           }
         </div>
+      } @else {
+        <div class="section-title"><span class="sec-ico tone-violet"><ui-icon name="grid" /></span>科室手术量</div>
+        <p class="inline-empty inline-empty--card">暂无科室手术量数据。</p>
       }
 
       <div class="section-title"><span class="sec-ico tone-blue"><ui-icon name="calendar" /></span>每日手术量</div>
       <div class="chart">
-        @for (row of d.dailyVolume; track row.date) {
+        @for (row of d.dailyVolume || []; track row.date) {
           <div class="bar-row">
             <span class="date num">{{ row.date.slice(5) }}</span>
             <div class="bar-track"><div class="bar" [style.width.%]="(row.count / maxDaily()) * 100"></div></div>
             <span class="cnt num">{{ row.count }}</span>
           </div>
         } @empty {
-          <p class="muted">暂无该周期手术量数据。</p>
+          <p class="inline-empty">暂无该周期手术量数据。</p>
         }
       </div>
 
@@ -114,7 +117,10 @@
             </div>
           }
         </div>
-        <p class="source-note" style="margin: 0 20px">周转时间为相邻台次间隔的平均值（应用口径），样本不足时不计算，正式口径需院方确认。</p>
+        <p class="source-note">周转时间为相邻台次间隔的平均值（应用口径），样本不足时不计算，正式口径需院方确认。</p>
+      } @else {
+        <div class="section-title"><span class="sec-ico tone-green"><ui-icon name="grid" /></span>手术间利用与周转</div>
+        <p class="inline-empty inline-empty--card">暂无手术间利用与周转数据。</p>
       }
 
       <div class="section-title"><span class="sec-ico tone-amber"><ui-icon name="user" /></span>工作量 · 人员维度（应用内操作量）</div>
@@ -132,10 +138,10 @@
         <div class="state-view"><p>该周期暂无可归属到人的应用内操作记录。</p></div>
       }
       @if (d.workload?.byPerson?.note) {
-        <p class="source-note" style="margin: 0 20px">{{ d.workload?.byPerson?.note }}</p>
+        <p class="source-note">{{ d.workload?.byPerson?.note }}</p>
       }
       @if (d.workload?.utilizationNote) {
-        <p class="source-note" style="margin: 0 20px">{{ d.workload?.utilizationNote }}</p>
+        <p class="source-note">{{ d.workload?.utilizationNote }}</p>
       }
 
       @if (d.trend?.length) {
@@ -163,10 +169,13 @@
             文书 {{ trendPointLabel(d.trend![d.trend!.length - 1].documentRate) }}
           </div>
         </div>
+      } @else {
+        <div class="section-title"><span class="sec-ico tone-violet"><ui-icon name="book" /></span>趋势 · 急诊与文书率</div>
+        <p class="inline-empty inline-empty--card">暂无该周期趋势数据。</p>
       }
 
       <div class="section-title"><span class="sec-ico tone-blue"><ui-icon name="alert" /></span>取消手术原因</div>
-      @for (c of d.cancelReasons; track c.reason) {
+      @for (c of d.cancelReasons || []; track c.reason) {
         <div class="reason-row">
           <span>{{ c.reason || '（未填写原因）' }}</span>
           <span class="c num">{{ c.count }} · {{ cancelPercent(c.rate, c.count) }}</span>
@@ -174,7 +183,9 @@
       } @empty {
         <div class="state-view"><p>暂无质控取消记录。</p></div>
       }
-    } }
+    } } @else {
+      <div class="state-view"><p>暂无质控数据。</p><button type="button" class="retry-btn" (click)="load()">重试</button></div>
+    }
 
     <div class="section-title"><span class="sec-ico tone-green"><ui-icon name="swap" /></span>质控整改闭环</div>
     <form class="handover-form quality-form" (ngSubmit)="createIssue()" aria-label="登记质控问题">

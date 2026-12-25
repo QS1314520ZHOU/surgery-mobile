@@ -19,7 +19,7 @@
           <div class="board-op">{{ s.operName || '—' }}</div>
           <div class="board-meta">
             <span class="status" [class.is-done]="s.phaseLabel === '已完成'" [class.is-alert]="s.urgent && s.phaseLabel !== '已完成'">{{ s.phaseLabel || s.scheduleFlag || '待确认' }}</span>
-            <span class="sep">|</span>{{ s.srcDeptName || '科室待确认' }}
+            <span class="meta-dept">{{ s.srcDeptName || '科室待确认' }}</span>
           </div>
         </div>
         <ui-icon class="row-arrow" name="arrow" />
@@ -29,5 +29,5 @@
       }
     }
   </div>
-  <app-bottom-nav active="" />
+  <app-bottom-nav active="/" />
 </div>

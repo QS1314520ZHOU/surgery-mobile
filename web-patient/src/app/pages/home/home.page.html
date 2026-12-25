@@ -70,17 +70,17 @@
       <div class="service-list">
       <a class="service-wide" routerLink="/family-shares">
         <span class="service-icon mint"><ui-icon name="users" /></span>
-        <span class="service-wide-main"><strong>家属授权</strong></span>
+        <span class="service-wide-main"><strong>家属授权</strong><small>生成链接，家人看脱敏进度</small></span>
         <ui-icon name="arrow" />
       </a>
       <a class="service-wide" routerLink="/preop-questionnaire">
         <span class="service-icon blue"><ui-icon name="clipboard" /></span>
-        <span class="service-wide-main"><strong>术前问卷</strong></span>
+        <span class="service-wide-main"><strong>术前问卷</strong><small>过敏、用药等情况自报</small></span>
         <ui-icon name="arrow" />
       </a>
       <a class="service-wide" routerLink="/rehab-diary">
         <span class="service-icon violet"><ui-icon name="book" /></span>
-        <span class="service-wide-main"><strong>康复日记</strong></span>
+        <span class="service-wide-main"><strong>康复日记</strong><small>记录疼痛与下床活动</small></span>
         <ui-icon name="arrow" />
       </a>
       <a class="service-wide" routerLink="/consult-messages">
@@ -127,9 +127,11 @@
               @if (p.updatedAt) { · 更新于 {{ p.updatedAt | date:'MM-dd HH:mm' }} }</p>
           }
           @if (p.fasting) {
-            <div class="fasting-info"><strong>{{ fastingLabel() }}</strong>
+            <div class="fasting-info"><span class="ico-block sand" aria-hidden="true"><ui-icon name="bell" /></span>
+              <span class="fasting-main"><strong>{{ fastingLabel() }}</strong>
               @if (p.fasting.noFoodBy) { <small>禁食截止 {{ p.fasting.noFoodBy | date:'MM-dd HH:mm' }}
                 @if (p.fasting.noWaterBy) { · 禁饮截止 {{ p.fasting.noWaterBy | date:'MM-dd HH:mm' }} }</small> }
+              </span>
             </div>
           }
           <p class="memo-title">我的备忘（仅保存在本机）</p>
@@ -154,6 +156,9 @@
         </div>
       </section>
     }
+    @if (!loading && !error && !list.length) {
+      <div class="empty">暂无手术记录<br><span class="muted">手术安排确定后会显示在这里，可稍后刷新查看</span></div>
+    }
     @if (list.length > 1) {
       <section class="prep-section"><div class="section-head"><h2>其他手术安排</h2><a routerLink="/surgeries">全部</a></div>
         @for (s of list; track s.operId) {
@@ -163,7 +168,6 @@
         }
       </section>
     }
-    @if (!loading && !error && !list.length) { <p class="state">暂无手术记录，可稍后刷新查看。</p> }
   </main>
   <app-bottom-nav />
 </div>

@@ -13,3 +13,6 @@
 .hist:nth-child(4n+3) .hist-head .ico { background: var(--ico-b-bg); color: var(--ico-b); }
 .hist:nth-child(4n) .hist-head .ico { background: var(--ico-a-bg); color: var(--ico-a); }
 .hist:nth-child(4n+1) .hist-head .ico { background: var(--ico-p-bg); color: var(--ico-p); }
+
+/* 审计：长说明图标顶对齐 */
+.with-ico { align-items: flex-start; }

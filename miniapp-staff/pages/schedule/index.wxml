@@ -8,7 +8,7 @@
       </view>
     </view>
     <picker mode="date" value="{{date}}" bindchange="onDateChange">
-      <view class="picker-row">
+      <view class="picker-row picker-pill">
         <text style="font-size:30rpx;font-weight:600;color:#174a8b">{{date}}</text>
         <text class="muted small">切换</text>
         <text class="arrow">›</text>
@@ -32,13 +32,11 @@
     <view class="s-desc">所选日期没有手术排班，可切换上方日期查看其他日期。</view>
   </view>
   <block wx:else>
-    <view class="card">
-      <view class="search-row">
-        <view class="ico ico-sm g">查</view>
-        <input class="input" placeholder="关键词：患者 / 手术 / 科室 / 手术间" value="{{keyword}}" bindinput="onKeyword" />
-      </view>
-    </view>
     <view class="filter-card">
+    <view class="search-row" style="margin-bottom:20rpx">
+      <view class="ico ico-sm g">查</view>
+      <input class="input" placeholder="关键词：患者 / 手术 / 科室 / 手术间" value="{{keyword}}" bindinput="onKeyword" />
+    </view>
     <view class="filter-label">科室</view>
     <view class="chips">
       <view wx:for="{{depts}}" wx:key="*this" class="chip {{deptFilter === item ? 'on' : ''}}" data-dept="{{item}}" bindtap="setDept">{{item}}</view>

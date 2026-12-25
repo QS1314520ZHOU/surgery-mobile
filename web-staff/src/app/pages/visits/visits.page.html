@@ -1,6 +1,7 @@
 <div class="page pg-visits">
   <div class="page-header">
     <h1>术后访视</h1>
+    <div class="sub">@if (pendingCount !== null) { 待访视 {{ pendingCount }} 例 } @else { 访视记录与问卷回收 }</div>
   </div>
   <div class="content">
     <section class="visit-summary" aria-label="访视概览">
@@ -47,6 +48,10 @@
       </section>
     }
 
+    @if (!loading && !error && !pendingVisible().length && !expandedId && (actionError || actionDone)) {
+      @if (actionError) { <p class="error handover-banner" role="alert">{{ actionError }}</p> }
+      @if (actionDone) { <p class="visit-feedback is-ok handover-banner" role="status">{{ actionDone }}</p> }
+    }
     @if (loading) {
       <div class="state-view" role="status">正在加载术后访视…</div>
     } @else if (error) {

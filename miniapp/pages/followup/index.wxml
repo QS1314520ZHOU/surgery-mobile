@@ -1,7 +1,7 @@
 
 <view class="page {{fontClass}}">
-  <view wx:if="{{loading}}" class="state">加载中…</view>
-  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:if="{{loading}}" class="state loading">加载中…</view>
+  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
   <block wx:else>
     <view class="card">
       <view class="card-head"><text class="ico g">♡</text><view class="h2">随访任务</view></view>
@@ -13,7 +13,7 @@
             <view wx:if="{{item.dueText}}" class="due-row"><text class="tag amber">请于 {{item.dueText}} 前填写</text></view></view>
           <view class="tag-row"><text class="tag">{{item.statusLabel}}</text><text class="chev">›</text></view></view>
       </view>
-      <view wx:if="{{dueRule}}" class="desc-box due-rule">{{dueRule}}</view>
+      <view wx:if="{{dueRule}}" class="desc-box due-rule with-ico"><text class="ico ico-sm b">◷</text><text class="with-ico-text">{{dueRule}}</text></view>
     </view>
     <view wx:if="{{formOperId}}" class="card">
       <view class="card-head"><text class="ico p">✎</text><view class="h2">填写随访问卷</view></view>
@@ -38,7 +38,7 @@
     <view wx:if="{{history.length}}" class="card">
       <view class="card-head"><text class="ico b">☰</text><view class="h2">已提交记录</view></view>
       <view wx:for="{{history}}" wx:key="id" class="hist">
-        <view class="row"><text class="task-name">{{item.operName || '随访'}}</text><text class="time">{{item.timeText}}</text></view>
+        <view class="hist-head"><text class="ico ico-sm b">☰</text><view class="head-main"><text class="task-name">{{item.operName || '随访'}}</text></view><text class="time">{{item.timeText}}</text></view>
         <view class="metric-row">
           <text class="metric">疼痛 <text class="mv">{{item.painScore}}</text></text>
           <text class="metric">恶心 <text class="mv">{{item.nausea || '—'}}</text></text>

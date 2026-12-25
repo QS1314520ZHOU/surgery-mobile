@@ -3,3 +3,9 @@
 .node-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16rpx; }
 .foot { margin-top: 20rpx; }
 .center { text-align: center; }
+
+/* 审计：底部说明带图标、更新时间与进度页同款分隔线 */
+.center { display: flex; align-items: center; gap: 16rpx; text-align: left; }
+.center-text { flex: 1; min-width: 0; }
+.foot { padding-top: 16rpx; border-top: 2rpx solid var(--line-soft); }
+.foot::before { content: '◷ '; color: var(--faint); }

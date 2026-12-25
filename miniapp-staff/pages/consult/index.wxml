@@ -1,8 +1,10 @@
 <view class="page">
   <view class="notice danger">咨询留言为非急诊通道；紧急情况请引导患者线下联系医护或急诊。</view>
-  <view wx:if="{{pendingCount}}" class="notice">有 {{pendingCount}} 条留言待回复</view>
-  <view wx:if="{{transferredCount}}" class="notice">有 {{transferredCount}} 条留言已转人工待办结</view>
   <view class="filter-card">
+    <view class="sec-head"><view class="ico a">✉</view>
+      <view class="sec-main"><view class="h2">咨询留言</view><view class="sec-sub">回复患者咨询 · 超出范围转人工</view></view>
+      <view><text wx:if="{{pendingCount}}" class="tag amber">{{pendingCount}} 待回复</text>
+      <text wx:if="{{transferredCount}}" class="tag">{{transferredCount}} 已转人工</text></view></view>
     <view class="filter-label">留言状态</view>
     <view class="chips">
       <view wx:for="{{filters}}" wx:key="key" class="chip {{filter === item.key ? 'on' : ''}}"
@@ -25,6 +27,7 @@
     <view class="s-title">暂无咨询留言</view>
     <view class="s-desc">当前筛选下没有留言，可切换上方状态查看其他留言。</view>
   </view>
+  <block wx:else>
   <view wx:for="{{list}}" wx:key="id" class="card">
     <view class="card-head">
       <view class="ava a">✉</view>
@@ -71,4 +74,5 @@
     </block>
   </view>
   <view wx:if="{{disclaimer}}" class="notice ok">{{disclaimer}}</view>
+  </block>
 </view>

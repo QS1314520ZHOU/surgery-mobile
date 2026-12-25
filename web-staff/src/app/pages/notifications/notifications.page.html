@@ -1,7 +1,7 @@
 <div class="page pg-notifications">
   <div class="page-header">
     <h1>消息与待办</h1>
-    <div class="sub">@if (pendingCount !== null) { 待处理 {{ pendingCount }} 条 }</div>
+    <div class="sub">@if (pendingCount !== null) { 待处理 {{ pendingCount }} 条 } @else { 认领 · 转交 · 处理 }</div>
   </div>
   <div class="content">
     @if (hasNewEvents) {
@@ -9,7 +9,7 @@
     }
 
     @if (processError) {
-      <p class="error" style="margin: 0 16px 10px" role="alert">{{ processError }}</p>
+      <p class="error handover-banner" role="alert">{{ processError }}</p>
     }
     @if (loading) {
       <div class="state-view" role="status">正在加载消息…</div>
@@ -93,7 +93,7 @@
             @if (isOverdue(n)) { <span class="tag-chip is-overdue-tag">已超时</span> }
             @if (n.claimedBy) { <span class="tag-chip is-claimed">已认领</span> }
           </div>
-          <div class="body">{{ n.body }}</div>
+          @if (n.body) { <div class="body">{{ n.body }}</div> }
           <div class="note-meta">
             <span>责任人：{{ assigneeOf(n) || '未分配' }}</span>
             @if (n.claimedBy) { <span>认领人：{{ n.claimedBy }}@if (n.claimedAt) { · <span class="num">{{ n.claimedAt | date: 'MM-dd HH:mm' }}</span> }</span> }
@@ -104,6 +104,7 @@
               @if (n.processedAt) { <span class="num">处理时间：{{ n.processedAt | date: 'MM-dd HH:mm' }}</span> }
             }
           </div>
+          @if (isHandover(n) || isVisit(n) || n.operId || isPending(n)) {
           <div class="note-actions">
             @if (isHandover(n)) {
               <a class="note-link" routerLink="/handover">去交接班</a>
@@ -127,6 +128,7 @@
               </button>
             }
           </div>
+          }
           @if (isPending(n) && transferOpenId === n.id) {
             <form class="transfer-form" (ngSubmit)="transfer(n)">
               <label [attr.for]="'transfer-' + n.id">转交接收人</label>

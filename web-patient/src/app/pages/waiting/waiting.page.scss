@@ -91,7 +91,10 @@
 .wait-name { font-size: 16px; font-weight: 600; letter-spacing: 0; color: var(--ink-2); }
 .wait-phase { font-size: 20px; font-weight: 600; letter-spacing: 0; color: var(--ink); }
 .wait-meta { color: var(--ink-2); opacity: 1; }
-.wait-eta { color: var(--primary-deep); font-weight: 600; }
+.wait-eta {
+  color: var(--primary-deep); font-weight: 600; margin-top: 12px; padding: 11px 12px;
+  border-radius: 10px; background: #eef5ff; border: 1px solid var(--primary-line);
+}
 .wait-tag {
   border: 0; border-radius: 20px; padding: 3px 10px; letter-spacing: 0;
   background: var(--alert-soft); color: var(--alert); font-weight: 600;

@@ -1,17 +1,17 @@
 
 <view class="page">
-  <view wx:if="{{loading}}" class="state">加载中…</view>
-  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:if="{{loading}}" class="state loading">加载中…</view>
+  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
   <block wx:else>
     <view class="card">
       <view class="card-head"><text class="ico p">♡</text><view class="h2">新建家属授权</view></view>
-      <view class="desc-box">家属免登录查看脱敏进度，不含诊断、住院号与文书；到期自动失效，可随时撤销。</view>
+      <view class="desc-box with-ico"><text class="ico ico-sm p">♡</text><text class="with-ico-text">家属免登录查看脱敏进度，不含诊断、住院号与文书；到期自动失效，可随时撤销。</text></view>
       <view class="group-title gt"><text class="ico ico-sm b">☰</text><text>授权设置</text></view>
       <view class="field"><label>对应手术</label>
         <picker wx:if="{{surgeries.length}}" range="{{surgeries}}" range-key="label"
           value="{{surgeryIndex}}" bindchange="pickSurgery">
           <view class="input picker"><text>{{surgeries[surgeryIndex].label}}</text><text class="chev">›</text></view></picker>
-        <view wx:else class="muted">暂无手术安排</view></view>
+        <view wx:else class="empty-inline no-surg"><text class="e-ico">◷</text><text>暂无手术安排，排班确定后可创建授权。</text></view></view>
       <view class="field"><label>授权范围</label><view class="chips">
         <text wx:for="{{scopeOpts}}" wx:key="v" class="chip {{scope===item.v ? 'on' : ''}}"
           data-field="scope" data-value="{{item.v}}" bindtap="chip">{{item.label}}</text></view></view>

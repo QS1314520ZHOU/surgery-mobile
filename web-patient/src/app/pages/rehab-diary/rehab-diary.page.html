@@ -50,12 +50,15 @@
       </div>
     }
 
+    @if (!loading && !loadError && surgeries.length) {
     @if (historyError) { <div class="state-view error-view" role="alert"><p>{{ historyError }}</p>
       <button type="button" class="retry-btn" (click)="loadHistory()">重试</button></div> }
     <div class="section-title">康复日记历史</div>
-    @if (!entries.length && !historyError) {
+    @if (historyLoading && !entries.length) {
+      <div class="state-view" role="status">正在加载日记…</div>
+    } @else if (!entries.length && !historyError) {
       <div class="empty">暂无日记记录<br><span class="muted">随访问卷记录在<a routerLink="/survey">术后随访</a>页查看</span></div>
-    } @else {
+    } @else if (entries.length) {
       <div class="panel">
         @for (e of entries; track e.id || $index) {
           <div class="hist">
@@ -63,11 +66,16 @@
               <strong class="num">疼痛 {{ e.pain ?? '—' }}</strong>
               <span class="muted num">{{ (e.createdAt || e.submittedAt) | date:'yyyy-MM-dd HH:mm' }}</span>
             </div>
-            <div class="muted">{{ surgeryName(e) }} · 活动：{{ e.activity || '—' }} · 自报</div>
-            @if (e.note) { <div class="muted">备注：{{ e.note }}</div> }
+            <div class="hist-chips meta-chips">
+              <span class="meta-chip">{{ surgeryName(e) }}</span>
+              <span class="meta-chip">活动 {{ e.activity || '—' }}</span>
+              <span class="meta-chip">自报</span>
+            </div>
+            @if (e.note) { <div class="hist-note">备注：{{ e.note }}</div> }
           </div>
         }
       </div>
+    }
     }
     <app-bottom-nav />
   </div>

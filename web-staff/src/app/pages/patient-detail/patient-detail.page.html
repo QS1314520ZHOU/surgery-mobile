@@ -20,7 +20,7 @@
           <span class="sub num">{{ pv('patient.strAge') }}</span>
           @if (pv('applied.type') === 'urgent') { <span class="badge urgent">急诊</span> }
         </div>
-        <div class="sub num" style="margin-top: 4px">住院号 {{ pv('patient.visitID') }}</div>
+        <div class="visit-id num">住院号 {{ pv('patient.visitID') }}</div>
         <div class="kv">
           <div><span class="k">拟施手术</span><span class="v">{{ pvAny(['applied.nishiOper', 'schedule.operName', 'applied.operName']) }}</span></div>
           <div><span class="k">术前诊断</span><span class="v">{{ pv('applied.shuQianZhenDuan') }}</span></div>
@@ -48,7 +48,7 @@
       <div class="section-title" id="detail-completeness"><span class="sec-ico tone-blue"><ui-icon name="clipboard" /></span>术前资料完整性</div>
       <div class="panel loop-panel">
         @if (completenessLoading) {
-          <p class="muted" role="status">正在检查资料完整性…</p>
+          <p class="inline-empty" role="status">正在检查资料完整性…</p>
         } @else if (completenessError) {
           <p class="error" role="alert">{{ completenessError }}</p>
           <button type="button" class="retry-btn loop-retry" (click)="loadCompleteness()">重试</button>
@@ -74,15 +74,17 @@
                 [class.is-pending]="completenessStatus(item.status) === 'pending'">{{ completenessStatusLabel(item.status) }}</span>
             </div>
           } @empty {
-            <p class="muted">暂无完整性检查项。</p>
+            <p class="inline-empty">暂无完整性检查项。</p>
           }
+        } @else {
+          <p class="inline-empty">暂无资料完整性数据。</p>
         }
       </div>
 
       <div class="section-title" id="detail-questionnaire"><span class="sec-ico tone-green"><ui-icon name="book" /></span>术前问卷审核</div>
       <div class="panel loop-panel">
         @if (questionnaireLoading) {
-          <p class="muted" role="status">正在加载患者术前问卷…</p>
+          <p class="inline-empty" role="status">正在加载患者术前问卷…</p>
         } @else if (questionnaireError) {
           <p class="error" role="alert">{{ questionnaireError }}</p>
           <button type="button" class="retry-btn loop-retry" (click)="loadQuestionnaire()">重试</button>
@@ -98,7 +100,7 @@
           @for (a of questionnaireAnswers(); track a.key || a.label) {
             <div class="doc-line"><span class="k">{{ a.label || a.key }}</span><span class="v">{{ answerText(a) }}</span></div>
           } @empty {
-            <p class="muted">患者尚未提交术前问卷。</p>
+            <p class="inline-empty">患者尚未提交术前问卷。</p>
           }
           @if (reviewError) { <p class="error" role="alert">{{ reviewError }}</p> }
           @if (reviewFeedback) { <p class="summary-feedback" role="status">{{ reviewFeedback }}</p> }
@@ -118,7 +120,7 @@
       <div class="section-title" id="detail-prep"><span class="sec-ico tone-amber"><ui-icon name="check" /></span>准备事项发布</div>
       <div class="panel loop-panel">
         @if (prepLoading) {
-          <p class="muted" role="status">正在加载已发布准备事项…</p>
+          <p class="inline-empty" role="status">正在加载已发布准备事项…</p>
         }
         @if (prepPublished?.publishedAt || prepPublished?.items?.length) {
           <div class="loop-head">
@@ -154,6 +156,9 @@
           @if (!prepPublished) { <button type="button" class="retry-btn loop-retry" (click)="loadPrepPublish()">重试加载</button> }
         }
         @if (prepFeedback) { <p class="summary-feedback" role="status">{{ prepFeedback }}</p> }
+        @if (!prepLoading && !prepError && !prepPublished?.publishedAt && !prepPublished?.items?.length) {
+          <p class="inline-empty">尚未发布准备事项，可在下方填写发布。</p>
+        }
         @for (item of prepItems; track $index) {
           <fieldset class="handover-item-edit prep-item-edit">
             <legend>事项 {{ $index + 1 }}</legend>
@@ -192,7 +197,7 @@
             }
           </div>
         } @else {
-          <p class="muted" style="padding: 12px 0">暂无进度节点数据。</p>
+          <p class="inline-empty">暂无进度节点数据。</p>
         }
       </div>
 
@@ -208,7 +213,7 @@
       }
       <div class="panel check-panel">
         @if (checksLoading) {
-          <p class="muted" style="padding: 14px 16px" role="status">正在加载核查记录…</p>
+          <p class="inline-empty" role="status">正在加载核查记录…</p>
         }
         @for (item of checkItems; track item) {
           <label class="check-line" [class.is-saving]="isSaving(item)">
@@ -230,7 +235,7 @@
           </label>
         }
       </div>
-      <p class="source-note" style="margin: 0 20px 4px">正式多方核查与签名流程以院方确认的流程为准。</p>
+      <p class="source-note">正式多方核查与签名流程以院方确认的流程为准。</p>
 
       <div class="section-title"><span class="sec-ico tone-green"><ui-icon name="spark" /></span>摘要草稿</div>
       <div class="panel summary-panel">
@@ -239,7 +244,7 @@
           @if (summaryDisclaimer) { {{ summaryDisclaimer }} }
         </p>
         @if (summaryLoading) {
-          <p class="muted" role="status">正在加载已保存草稿…</p>
+          <p class="inline-empty" role="status">正在加载已保存草稿…</p>
         }
         @if (summaryError) {
           <p class="error summary-error" role="alert">{{ summaryError }}</p>
@@ -250,7 +255,7 @@
         @if (aiDraft) {
           <div class="summary-disclaimer" role="note">
             <strong>AI润色草稿，需医护审核</strong>@if (aiModel) { · {{ aiModel }} }
-            <p style="white-space: pre-wrap">{{ aiDraft }}</p>
+            <p class="ai-draft-text">{{ aiDraft }}</p>
             <button type="button" class="note-link summary-btn" (click)="adoptAiDraft()">采用到编辑区（不自动保存）</button>
           </div>
         }
@@ -316,7 +321,7 @@
             </button>
           </div>
           @if (!summarySavedAt) {
-            <p class="muted">保存草稿后可进行审核。</p>
+            <p class="inline-empty">保存草稿后可进行审核。</p>
           }
         </div>
 
@@ -350,18 +355,19 @@
           <div class="state-view"><p>该文书尚未生成 / 暂无记录。</p></div>
         } @else {
           <div class="doc-title-bar">{{ sd.title }}</div>
-          @for (sec of sd.sections; track sec.title) {
-            @if (sec.rows.length) {
+          @for (sec of sd.sections || []; track sec.title) {
+            @if ((sec.rows || []).length) {
               <div class="doc-sec-title">{{ sec.title }}</div>
               @for (row of sec.rows; track row.label) {
                 <div class="doc-line"><span class="k">{{ row.label }}</span><span class="v">{{ row.value }}</span></div>
               }
             }
-          } @empty {
-            <div class="state-view"><p>文书无展示字段。</p></div>
           }
+          <div class="state-view doc-empty-fallback"><p>文书无展示字段。</p></div>
         }
-      } }
+      } } @else {
+        <div class="state-view"><p>暂无文书数据。</p></div>
+      }
     }
   </div>
   <app-bottom-nav active="/patients" />

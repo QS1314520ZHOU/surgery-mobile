@@ -3,6 +3,13 @@
   <div class="content assistant-content">
     <div class="notice"><span class="ico-block violet" aria-hidden="true"><ui-icon name="spark" /></span><p>回答基于院方宣教/功能指南资料，并标注来源；资料如标注“待院方审核”，请以医护告知为准。医疗问题请联系医护，不要输入姓名、住院号或病历信息。</p></div>
     <div class="messages" aria-live="polite">
+      @if (!messages.length && !busy) {
+        <div class="chat-empty">
+          <span class="ico-block violet lg" aria-hidden="true"><ui-icon name="spark" /></span>
+          <strong>想问什么？</strong>
+          <span>如：禁食要注意什么、家属怎么看进度、随访怎么填</span>
+        </div>
+      }
       @for (m of messages; track $index) {
         <div class="bubble-row" [class.user]="m.role === 'user'">
           @if (m.role === 'assistant') { <span class="ico-block violet" aria-hidden="true"><ui-icon name="spark" /></span> }
@@ -23,7 +30,7 @@
           </div>
         </div>
       }
-      @if (busy) { <p class="muted">正在查询…</p> }
+      @if (busy) { <div class="bubble-row"><span class="ico-block violet" aria-hidden="true"><ui-icon name="spark" /></span><div class="bubble busy-bubble" role="status">正在查询<span class="busy-dots" aria-hidden="true"><i></i><i></i><i></i></span></div></div> }
     </div>
     <form (ngSubmit)="ask(question)">
       <input name="question" [(ngModel)]="question" maxlength="300" placeholder="输入功能问题" aria-label="功能问题" />

@@ -27,6 +27,7 @@
     <view class="s-title">未找到符合条件的患者</view>
     <view class="s-desc">可核对姓名、住院号或手术名称后重新查询。</view>
   </view>
+  <block wx:else>
   <view wx:for="{{shownList}}" wx:key="operId" class="card {{item.urgent ? 'urgent' : ''}}"
     data-oper-id="{{item.operId}}" bindtap="openPatient">
     <view class="list-row" style="border-bottom:none;padding:0">
@@ -34,7 +35,7 @@
       <view class="lr-main">
         <view class="lr-title" style="font-size:31rpx">{{item.name || '患者'}}<text class="muted small"> {{item.sex || ''}} {{item.strAge || ''}}</text>
           <text wx:if="{{item.urgent}}" class="tag danger">急诊</text></view>
-        <view style="margin-top:8rpx">{{item.operName || '手术名称未记录'}}</view>
+        <view style="margin-top:8rpx;font-weight:600">{{item.operName || '手术名称未记录'}}</view>
         <view class="info-line"><text class="i-k">手术间</text>
           <text class="i-v">{{item.operRoom || '手术间待定'}}{{item.srcDeptName ? ' · ' + item.srcDeptName : ''}}</text></view>
         <view class="info-line"><text class="i-k">计划时间</text>
@@ -49,4 +50,5 @@
     </view>
   </view>
   <button wx:if="{{shownList.length < list.length}}" class="btn ghost btn-block" bindtap="loadMore">加载更多</button>
+  </block>
 </view>

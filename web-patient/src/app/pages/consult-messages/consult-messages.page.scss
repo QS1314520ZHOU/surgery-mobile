@@ -42,5 +42,18 @@ html.large-text .reply-box p:last-child{font-size:16px}
 .reply-box { border-radius: 10px; background: #eef5ff; padding: 12px 14px; }
 .reply-title { color: var(--primary-deep); }
 .ok-tip { border-radius: 10px; background: var(--ok-soft); color: #22703f; }
-.new-reply-banner { border-radius: 10px; border: 0; background: var(--ok-soft); color: #22703f; }
+.new-reply-banner {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: calc(100% - 24px); margin: 0 12px 12px;
+  border-radius: 10px; border: 0; background: var(--ok-soft); color: #22703f;
+}
+.new-reply-banner ui-icon { width: 18px; height: 18px; flex: 0 0 auto; }
+.section-head-row { padding: 0 12px; }
+.section-title.inline { margin: 18px 0 10px; padding: 0; }
+.refresh-btn { display: inline-flex; align-items: center; gap: 5px; }
+.refresh-btn ui-icon { width: 16px; height: 16px; }
+.waiting-note {
+  padding: 9px 12px; border-radius: 10px; background: #f4f8ff;
+  border: 1px dashed var(--primary-line); color: var(--ink-2);
+}
 .char-count.over { color: var(--alert); }

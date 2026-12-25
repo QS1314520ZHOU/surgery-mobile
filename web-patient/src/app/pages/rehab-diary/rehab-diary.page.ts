@@ -13,7 +13,7 @@ export class RehabDiaryPage implements OnInit {
   surgeries:SurgerySummary[]=[]; operId='';
   pain=2; activity='可自主活动'; note='';
   entries:RehabDiaryEntry[]=[];
-  loading=true; loadError=''; historyError='';
+  loading=true; loadError=''; historyError=''; historyLoading=true;
   submitting=false; error=''; submitted=false;
 
   ngOnInit(){ this.load(); }
@@ -37,14 +37,15 @@ export class RehabDiaryPage implements OnInit {
       || ['已完成','术后','手术结束','返回病房'].some(k=>(s.scheduleFlag||'').includes(k)||(s.phaseLabel||'').includes(k));
   }
   loadHistory(){
-    this.historyError='';
+    this.historyError=''; this.historyLoading=true;
     this.api.rehabDiary().subscribe({
       next:res=>{
+        this.historyLoading=false;
         if(res.code!==0){ this.historyError=res.message||'日记加载失败'; return; }
         const data=res.data as {list:RehabDiaryEntry[]}|RehabDiaryEntry[];
         this.entries=Array.isArray(data)?data:(data?.list||[]);
       },
-      error:err=>{ this.historyError=err?.error?.message||'日记加载失败'; }
+      error:err=>{ this.historyLoading=false; this.historyError=err?.error?.message||'日记加载失败'; }
     });
   }
   surgeryName(e:RehabDiaryEntry){

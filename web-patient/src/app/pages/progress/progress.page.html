@@ -13,6 +13,10 @@
     }
     @if (error && data) { <div class="state-view error-view" role="alert"><p>刷新失败：{{ error }}</p>
       <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
+    @if (!loading && !error && !data) {
+      <div class="empty">暂无手术进度<br><span class="muted">手术安排确定后，进度会显示在这里</span>
+        <br><button type="button" class="retry-btn empty-retry" (click)="load()">刷新</button></div>
+    }
     @if (updatedAt) { <p class="updated-line num">更新于 {{ updatedAt | date:'MM-dd HH:mm:ss' }}</p> }
     @if (data; as d) {
       <div class="status-hero">
@@ -23,21 +27,18 @@
         @if (d.urgent) {
           <div style="margin-top: 8px"><span class="badge urgent">急诊</span></div>
         }
-        <div class="meta num">
-          @if (d.operRoom) {
-            <span>手术间 {{ d.operRoom }}</span>
-          }
-          @if (d.planTime) {
-            <span> · 计划 {{ d.planTime | date: 'MM-dd HH:mm' }}</span>
-          }
-        </div>
+        @if (d.operRoom || d.planTime) {
+          <div class="meta meta-chips num">
+            @if (d.operRoom) { <span class="meta-chip">手术间 {{ d.operRoom }}</span> }
+            @if (d.planTime) { <span class="meta-chip">计划 {{ d.planTime | date: 'MM-dd HH:mm' }}</span> }
+          </div>
+        }
         @if (d.estimatedEndTime) {
           <div class="eta num">预计结束 {{ d.estimatedEndTime | date: 'MM-dd HH:mm' }}<span class="eta-note">（预计时间可能随手术情况变化）</span></div>
         }
       </div>
 
       @if (prep; as p) {
-        <div class="section-title">当前说明</div>
         <div class="panel stage">
           <div class="card-head"><span class="ico-block mint" aria-hidden="true"><ui-icon name="book" /></span><span class="card-head-main"><strong>当前说明</strong></span></div>
           <div class="stage-title-sm">{{ p.stageTitle }}</div>
@@ -45,8 +46,9 @@
         </div>
       }
 
-      <div class="section-title">进度节点</div>
       <div class="panel">
+        <div class="card-head"><span class="ico-block blue" aria-hidden="true"><ui-icon name="pulse" /></span><span class="card-head-main"><strong>进度节点</strong></span></div>
+        @if (d.nodes.length) {
         <div class="timeline">
           @for (n of d.nodes; track n.id) {
             <div class="tl-item" [class.done]="n.done">
@@ -64,12 +66,15 @@
             </div>
           }
         </div>
+        } @else {
+          <p class="empty-inline">暂无进度节点，手术开始后会逐步更新</p>
+        }
       </div>
 
       @if (prep; as p2) {
         @if (p2.checklist && p2.checklist.length) {
-          <div class="section-title">注意事项</div>
           <div class="panel">
+            <div class="card-head"><span class="ico-block sand" aria-hidden="true"><ui-icon name="bell" /></span><span class="card-head-main"><strong>注意事项</strong></span></div>
             @for (c of p2.checklist; track c.id) {
               <div class="tip-row" [class.critical]="c.critical">
                 <div class="tip-title">{{ c.title }}</div>
@@ -80,8 +85,8 @@
         }
 
         @if (p2.postOp; as po) {
-          <div class="section-title">术后提示</div>
           <div class="panel">
+            <div class="card-head"><span class="ico-block violet" aria-hidden="true"><ui-icon name="spark" /></span><span class="card-head-main"><strong>术后提示</strong></span></div>
             @if (po.hasAnalgesiaPump) {
               <div class="tip-row critical">
                 <div class="tip-title">镇痛泵</div>
@@ -92,6 +97,8 @@
               <div class="tip-row">
                 <div class="tip-detail">{{ t }}</div>
               </div>
+            } @empty {
+              @if (!po.hasAnalgesiaPump) { <p class="empty-inline">暂无术后提示，术后医护会补充</p> }
             }
           </div>
         }

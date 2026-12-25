@@ -2018,3 +2018,158 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: 0; }
 .k-card:nth-of-type(4n+2) .ico-block { background: #fdf0e2; color: #e8710a; }
 .k-card:nth-of-type(4n+3) .ico-block { background: #f0e9fb; color: #7a5fc0; }
 .k-card:nth-of-type(4n) .ico-block { background: #e3eefc; color: #1e6fd9; }
+
+/* ============================================================
+   素面二次审计补齐（demo v2 浓度不变）
+   元信息胶囊 / 面板内空状态 / 首页状态行图标 / 成功提示盒 /
+   历史记录胶囊 / 按钮对齐 / 聊天空状态
+   ============================================================ */
+
+/* 元信息行：纯文字「A · B · C」改胶囊组 */
+.meta-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.meta-chip {
+  display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 20px;
+  background: #eef3fa; color: var(--ink-2); font-size: 12px; font-weight: 600; line-height: 1.5;
+}
+.status-hero .meta-chip, .family-hero .meta-chip { background: var(--primary-soft); color: var(--primary-deep); }
+.wait-hero .meta-chips { justify-content: center; }
+.share-meta { margin-top: 10px; }
+.profile-meta.meta-chips { margin-top: 12px; }
+.surgery-line .meta-chip { background: var(--primary-soft); color: var(--primary-deep); }
+
+/* 面板内空状态：虚线浅底 + 图标点，不再一行灰字悬空 */
+.empty-inline {
+  display: flex; align-items: center; gap: 10px;
+  margin: 2px 0 12px; padding: 13px 14px; border-radius: 10px;
+  background: #f4f8ff; border: 1px dashed var(--primary-line);
+  color: var(--ink-2); font-size: 13px; line-height: 1.55;
+}
+.empty-inline::before {
+  content: ""; flex: 0 0 auto; width: 30px; height: 30px; border-radius: 9px;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e6fd9' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12h5l3-8 4 16 3-8h5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: center; background-size: 17px 17px;
+}
+.empty { padding: 28px 20px; }
+.empty .muted { font-size: 13px; }
+.empty-retry { margin-top: 14px; }
+.home-content .empty, .family-content .empty { margin-left: 0; margin-right: 0; }
+.state-view:not(.error-view)::before { animation: state-pulse 1.2s ease-in-out infinite; }
+@keyframes state-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.92); opacity: .75; } }
+
+/* 首页加载/错误行：图标块打头，重试按钮靠右不悬空 */
+.state { display: flex; align-items: center; gap: 12px; }
+.state::before {
+  content: ""; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 10px;
+  background-color: #e3eefc;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e6fd9' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12h5l3-8 4 16 3-8h5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: center; background-size: 20px 20px;
+  animation: state-pulse 1.2s ease-in-out infinite;
+}
+.state[role="alert"]::before {
+  content: "!"; background-image: none; background-color: var(--amber-soft);
+  color: var(--amber); font-size: 18px; font-weight: 700; line-height: 36px;
+  text-align: center; animation: none;
+}
+.state button { margin-left: auto; flex: 0 0 auto; padding: 9px 16px; }
+
+/* 成功提示：问卷/日记/随访的 ok-tip 此前无样式，统一绿盒 */
+.ok-tip {
+  margin: 0 0 12px; padding: 11px 13px; border-radius: 10px;
+  background: var(--ok-soft); color: #22703f; font-size: 14px; font-weight: 600;
+}
+.ack-hint {
+  background: var(--amber-soft); color: #93500a; border-radius: 10px; padding: 10px 12px;
+}
+.ack-receipt { padding: 10px 12px; font-size: 13px; font-weight: 600; }
+.important-msg .ack-confirm-btn, .important-msg .ack-receipt { margin-top: 10px; }
+
+/* 首页准备卡：禁食行图标、发布标题点、备忘标题竖条、单项信息占满 */
+.fasting-info { display: flex; align-items: flex-start; gap: 12px; }
+.fasting-info .ico-block { background: #fff; color: var(--amber); }
+.fasting-main { flex: 1; min-width: 0; }
+.hero-info > div:only-child { grid-column: 1 / -1; }
+.published-title { display: flex; align-items: center; gap: 8px; }
+.published-title::before {
+  content: "✓"; width: 22px; height: 22px; border-radius: 7px; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--primary); color: #fff; font-size: 12px; font-weight: 700;
+}
+.memo-title { border-left: 3px solid var(--primary-line); padding-left: 8px; line-height: 1.4; }
+
+/* 绑定页底部保障行：填满表单下方大空白 */
+.bind-assure {
+  display: flex; margin: 0 12px 12px; padding: 14px 6px;
+  background: #fff; border-radius: 12px; box-shadow: var(--shadow);
+}
+.bind-assure > span {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 7px;
+  font-size: 12px; font-weight: 600; color: var(--ink-2); text-align: center;
+}
+.bind-assure > span + span { border-left: 1px solid #eef3fa; }
+
+/* 历史记录（随访/日记）：疼痛胶囊 + 属性胶囊 + 备注盒 */
+.hist-top { align-items: center; }
+.hist-top strong {
+  padding: 3px 11px; border-radius: 20px; background: var(--primary-soft);
+  color: var(--primary-deep); font-weight: 700;
+}
+.hist-chips { margin-top: 8px; }
+.hist-note {
+  margin-top: 9px; padding: 9px 12px; border-radius: 10px; background: #f4f8ff;
+  color: var(--ink-2); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere;
+}
+.service-wide.diary-entry > ui-icon { width: 18px; height: 18px; color: #b8c6da; flex: 0 0 auto; }
+
+/* 节点时间胶囊（等候/家属） */
+.panel .node .tm, .family-nodes .tm {
+  padding: 2px 9px; border-radius: 20px; background: #eef3fa; color: var(--ink-3);
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.panel .node.done .tm, .family-nodes .node.done .tm { background: var(--primary-soft); color: var(--primary-deep); }
+.family-expires {
+  display: table; margin: 14px auto 0; padding: 5px 13px; border-radius: 20px;
+  background: #fff; box-shadow: var(--shadow); color: var(--ink-2); font-weight: 600;
+}
+
+/* 按钮对齐：确认组/订阅按钮文字居中（此前被 .menu button 影响左对齐） */
+.confirm-actions button { justify-content: center; text-align: center; }
+.menu .subscribe-btn { justify-content: center; }
+
+/* 设置：资料卡内边距、提醒说明盒 */
+.profile-panel { padding: 16px 14px; }
+.notice-row .muted {
+  background: #f4f8ff; border-radius: 10px; padding: 9px 12px; line-height: 1.6;
+}
+.notice-row .subscribe-btn { margin-top: 10px; }
+
+/* 宣教展开符圆底、消息跳转胶囊、来源行分隔 */
+.edu-chev {
+  width: 28px; height: 28px; border-radius: 50%; background: #f4f8ff;
+  display: grid; place-items: center; font-size: 16px; color: var(--primary);
+}
+.msg-link {
+  display: inline-flex; margin-top: 10px; padding: 4px 12px; border-radius: 20px;
+  background: var(--primary-soft); color: var(--primary-deep); font-weight: 600;
+}
+.edu-body .source-line { border-top: 1px dashed var(--line); padding-top: 10px; }
+.stage-filter button { box-shadow: var(--shadow); }
+.stage-filter button.on { box-shadow: none; }
+
+/* 助手聊天空状态与查询中气泡 */
+.chat-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  padding: 30px 20px; background: #fff; border-radius: 12px; box-shadow: var(--shadow);
+  text-align: center;
+}
+.chat-empty strong { font-size: 15px; font-weight: 600; }
+.chat-empty span:last-child { color: var(--ink-2); font-size: 13px; line-height: 1.6; }
+.busy-bubble { display: inline-flex; align-items: center; gap: 3px; color: var(--ink-2); }
+.busy-dots { display: inline-flex; gap: 3px; margin-left: 3px; }
+.busy-dots i {
+  width: 5px; height: 5px; border-radius: 50%; background: var(--primary);
+  animation: busy-dot 1s ease-in-out infinite;
+}
+.busy-dots i:nth-child(2) { animation-delay: .15s; }
+.busy-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes busy-dot { 0%, 100% { opacity: .25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-2px); } }

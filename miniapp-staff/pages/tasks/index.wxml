@@ -24,6 +24,7 @@
     <view class="s-title">暂无符合条件的待办</view>
     <view class="s-desc">当前筛选下没有待办，可切换上方筛选查看其他状态。</view>
   </view>
+  <block wx:else>
   <view wx:for="{{shown}}" wx:key="id" class="card {{item.overdue ? 'overdue' : ''}}">
     <view class="card-head">
       <view class="ava {{item.overdue ? 'a' : 'b'}}">{{item.overdue ? '!' : '✓'}}</view>
@@ -44,7 +45,7 @@
       <text class="i-v">由 {{item.transferredFrom}} 转交</text></view>
     <view wx:if="{{item.processedBy}}" class="info-line"><text class="i-k">处理</text>
       <text class="i-v">{{item.processedBy}} {{item.processedAt || ''}}</text></view>
-    <view class="btn-row">
+    <view wx:if="{{item.operId || item.status !== 'processed'}}" class="btn-row">
       <button wx:if="{{item.operId}}" class="btn sm ghost" data-index="{{index}}" bindtap="openPatient">查看患者</button>
       <block wx:if="{{item.status !== 'processed'}}">
         <button wx:if="{{item.status !== 'processing'}}" class="btn sm ghost" loading="{{item.busy}}"
@@ -54,4 +55,5 @@
       </block>
     </view>
   </view>
+  </block>
 </view>

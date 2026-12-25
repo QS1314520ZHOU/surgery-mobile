@@ -24,3 +24,6 @@
 .revoke-link::after { border: none; }
 .note { margin-top: 16rpx; }
 .unbind { width: 100%; }
+
+/* 审计：家属授权说明改浅底盒（desc-box），不再纯文字一行 */
+.fam-desc { margin-top: 18rpx; }

@@ -1,6 +1,6 @@
 <view class="page {{fontClass}}">
-  <view wx:if="{{loading}}" class="state">加载中…</view>
-  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:if="{{loading}}" class="state loading">加载中…</view>
+  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!progress}}"><view class="empty"><view class="ico lg b">◷</view><view class="et">暂无手术进度</view><view class="ed">手术排班确定后，进度节点会显示在这里。</view><button class="btn ghost" bindtap="load">刷新</button></view></view>
   <block wx:else>
     <view class="hero">
@@ -16,6 +16,7 @@
     </view>
     <view class="card">
       <view class="card-head"><text class="ico b">◷</text><view class="h2">进度节点</view></view>
+      <view wx:if="{{!progress.nodes || !progress.nodes.length}}" class="empty-inline"><text class="e-ico">◷</text><text>进度节点尚未更新，排班确定后会显示在这里。</text></view>
       <view class="timeline">
         <view wx:for="{{progress.nodes}}" wx:key="id" class="node {{item.done ? 'done' : 'pending'}}">
           <view class="node-row"><text class="label">{{item.label}}<text wx:if="{{!item.done}}" class="muted"> · 待完成</text></text>

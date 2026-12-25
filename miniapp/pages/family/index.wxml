@@ -1,7 +1,7 @@
 <view class="page">
-  <view wx:if="{{loading}}" class="state">加载中…</view>
+  <view wx:if="{{loading}}" class="state loading">加载中…</view>
   <view wx:elif="{{invalid}}"><view class="empty"><view class="ico lg p">♡</view><view class="et">链接不可用</view><view class="ed">{{invalid}}</view></view></view>
-  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
   <block wx:elif="{{view}}">
     <view class="hero">
       <text class="phase">{{view.phaseLabel}}</text>
@@ -15,6 +15,7 @@
     </view>
     <view class="card">
       <view class="card-head"><text class="ico p">♡</text><view class="h2">手术进度节点</view></view>
+      <view wx:if="{{!view.nodes || !view.nodes.length}}" class="empty-inline"><text class="e-ico">◷</text><text>进度节点尚未更新，请稍后再查看。</text></view>
       <view class="timeline">
         <view wx:for="{{view.nodes}}" wx:key="label" class="node {{item.done ? 'done' : 'pending'}}">
           <view class="node-row"><text class="label">{{item.label}}<text wx:if="{{!item.done}}" class="muted"> · 待完成</text></text>
@@ -24,6 +25,12 @@
       <view wx:if="{{view.waitingTip}}" class="tip">{{view.waitingTip}}</view>
       <view wx:if="{{view.updatedText}}" class="time foot">更新于 {{view.updatedText}}</view>
     </view>
-    <view class="desc-box center">家属只读页，仅显示脱敏进度；如有疑问请联系病房医护。</view>
+    <view class="desc-box center"><text class="ico ico-sm p">♡</text><text class="center-text">家属只读页，仅显示脱敏进度；如有疑问请联系病房医护。</text></view>
   </block>
+  <view wx:else class="empty">
+    <view class="ico lg p">♡</view>
+    <view class="et">暂无手术进度</view>
+    <view class="ed">进度更新后会显示在这里，可稍后刷新查看。</view>
+    <button class="btn ghost" bindtap="load">刷新</button>
+  </view>
 </view>

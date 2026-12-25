@@ -1,16 +1,16 @@
 
 <view class="page {{fontClass}}">
-  <view wx:if="{{loading}}" class="state">加载中…</view>
-  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:if="{{loading}}" class="state loading">加载中…</view>
+  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!surgeries.length}}"><view class="empty"><view class="ico lg g">✎</view><view class="et">暂无手术安排</view><view class="ed">排班确定后，可在这里填写术前问卷。</view><button class="btn ghost" data-url="/pages/education/index" bindtap="goPage">先看健康宣教</button></view></view>
   <block wx:else>
-    <view class="muted note">以下为患者自报信息，供医护审核参考，不替代医护评估；如实填写，没有请填“无”。</view>
+    <view class="muted note with-ico"><text class="ico ico-sm a">!</text><text class="with-ico-text">以下为患者自报信息，供医护审核参考，不替代医护评估；如实填写，没有请填“无”。</text></view>
     <view wx:if="{{existing}}" class="card status-card">
       <view class="card-head flush"><text class="ico g">✎</text>
         <view class="head-main"><view class="h2">问卷审核状态</view></view>
         <text class="tag {{existing.reviewStatus==='need_more' ? 'overdue' : ''}}">{{reviewLabel}}</text></view>
       <view wx:if="{{existing.reviewStatus==='need_more' && existing.reviewComment}}" class="comment">医护留言：{{existing.reviewComment}}</view>
-      <view wx:if="{{!canEdit}}" class="desc-box status-note">问卷已提交，如需修改请联系医护或等待审核反馈。</view>
+      <view wx:if="{{!canEdit}}" class="desc-box status-note with-ico"><text class="ico ico-sm g">✓</text><text class="with-ico-text">问卷已提交，如需修改请联系医护或等待审核反馈。</text></view>
     </view>
     <view class="card">
       <view class="field"><label>对应手术</label>
@@ -23,7 +23,7 @@
         <textarea class="input area" value="{{answers[item.key]}}" data-key="{{item.key}}"
           bindinput="input" maxlength="500" placeholder="{{item.ph}}" disabled="{{!canEdit}}" />
       </view>
-      <view wx:if="{{formError}}" class="form-error">{{formError}}</view>
+      <view wx:if="{{formError}}" class="form-error"><text class="form-error-text">{{formError}}</text></view>
       <button wx:if="{{canEdit}}" class="btn submit" loading="{{submitting}}" disabled="{{submitting}}"
         bindtap="submit">{{existing ? '修改后重新提交' : '提交问卷'}}</button>
     </view>

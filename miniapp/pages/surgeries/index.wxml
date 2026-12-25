@@ -1,6 +1,6 @@
 <view class="page {{fontClass}}">
-  <view wx:if="{{loading}}" class="state">加载中…</view>
-  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:if="{{loading}}" class="state loading">加载中…</view>
+  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!list.length}}" class="empty">
     <view class="ico lg b">◷</view>
     <view class="et">暂无手术记录</view>

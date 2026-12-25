@@ -16,3 +16,6 @@
 .msg:nth-child(4n+3) .ico { background: var(--ico-g-bg); color: var(--ico-g); }
 .msg:nth-child(4n) .ico { background: var(--ico-p-bg); color: var(--ico-p); }
 .msg.read:nth-child(n) .ico { background: var(--bg); color: var(--faint); }
+
+/* 审计：未读圆点改宝蓝，红色只留急诊 */
+.dot { background: var(--blue); }

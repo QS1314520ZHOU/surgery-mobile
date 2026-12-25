@@ -8,3 +8,11 @@
 .hero-ico { background: rgba(255, 255, 255, .2); color: #fff; }
 .hero .hero-title { margin: 0 0 6rpx; }
 .hint { margin: 14rpx 0 0; }
+
+/* 审计：.card .btn{width:100%} 误伤短信按钮，输入框被挤压；短信按钮恢复自适应 */
+.card .sms-btn { width: auto; margin-top: 0; }
+.hint { display: flex; align-items: center; gap: 12rpx; }
+.hint::before { content: '✓'; width: 40rpx; height: 40rpx; flex-shrink: 0;
+  border-radius: 50%; background: var(--ok); color: #fff; text-align: center;
+  line-height: 40rpx; font-size: 24rpx; }
+.hint-text { flex: 1; min-width: 0; word-break: break-word; }

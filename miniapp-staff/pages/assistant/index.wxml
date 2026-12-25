@@ -9,13 +9,16 @@
       <button class="btn sm" loading="{{searching}}" bindtap="search">检索</button>
     </view>
     <view wx:if="{{searchError}}" class="notice danger" style="margin-top:16rpx">{{searchError}}</view>
-    <view wx:elif="{{searched && !results.length && !searching}}" class="empty-inline">
+    <view wx:elif="{{searching}}" class="empty-inline" style="margin-top:16rpx">
+      <text class="e-ico">◎</text><text>检索中…</text></view>
+    <view wx:elif="{{searched && !results.length}}" class="empty-inline" style="margin-top:16rpx">
       <text class="e-ico">○</text><text>未检索到相关条目，请换关键词或联系相关科室确认。</text></view>
+    <block wx:else>
     <view wx:for="{{results}}" wx:key="id" class="list-row">
       <view class="ico ico-sm {{index % 4 === 1 ? 'g' : index % 4 === 2 ? 'a' : index % 4 === 3 ? 'p' : 'b'}}">☰</view>
       <view class="lr-main">
         <view class="lr-title" style="font-size:28rpx">{{item.title}}</view>
-        <view wx:if="{{item.snippet}}" class="muted" style="margin-top:6rpx">{{item.snippet}}</view>
+        <view wx:if="{{item.snippet}}" class="lr-sub">{{item.snippet}}</view>
         <view class="meta-row">
           <view><text wx:if="{{item.stageText}}" class="tag">{{item.stageText}}</text>
           <text class="tag {{item.reviewText === '已审核' ? 'mint' : 'amber'}}">{{item.reviewText}}</text></view>
@@ -23,13 +26,18 @@
         </view>
       </view>
     </view>
+    </block>
   </view>
-
-  <view class="card">
-    <view class="sec-head flush"><view class="ico g">✎</view>
+  <view class="filter-card">
+    <view class="sec-head"><view class="ico g">✎</view>
       <view class="sec-main"><view class="h2">知识库管理</view>
       <view class="sec-sub">新建条目审核通过后参与检索</view></view>
       <button class="btn sm" bindtap="toggleForm">{{showForm ? '收起' : '新建条目'}}</button></view>
+    <view class="filter-label">审核状态</view>
+    <view class="chips">
+      <view wx:for="{{entryFilters}}" wx:key="key" class="chip {{entryFilter === item.key ? 'on' : ''}}"
+        data-key="{{item.key}}" bindtap="setEntryFilter">{{item.label}}</view>
+    </view>
   </view>
   <view wx:if="{{showForm}}" class="card card-accent">
     <view class="sec-head"><view class="ico g">✎</view><view class="sec-main"><view class="h2">新建条目</view></view></view>
@@ -47,15 +55,7 @@
     <view class="field"><label>正文（必填）</label>
       <textarea class="textarea" placeholder="条目正文" value="{{form.body}}" data-field="body" bindinput="onForm" maxlength="4000" /></view>
     <button class="btn mint btn-block" loading="{{creating}}" bindtap="createEntry">提交审核</button>
-    <view class="muted small" style="margin-top:14rpx">新建条目为待审核状态，审核通过后才参与患者端检索。</view>
-  </view>
-
-  <view class="filter-card">
-    <view class="filter-label">审核状态</view>
-    <view class="chips">
-      <view wx:for="{{entryFilters}}" wx:key="key" class="chip {{entryFilter === item.key ? 'on' : ''}}"
-        data-key="{{item.key}}" bindtap="setEntryFilter">{{item.label}}</view>
-    </view>
+    <view class="note-block" style="margin:14rpx 0 0">新建条目为待审核状态，审核通过后才参与患者端检索。</view>
   </view>
   <view wx:if="{{entriesLoading}}" class="state">
     <view class="s-ico">◎</view>
@@ -73,6 +73,7 @@
     <view class="s-title">暂无知识条目</view>
     <view class="s-desc">当前筛选下没有条目，可切换审核状态或点「新建条目」添加。</view>
   </view>
+  <block wx:else>
   <view wx:for="{{entries}}" wx:key="id" class="card">
     <view class="card-head">
       <view class="ava p">☰</view>
@@ -101,4 +102,5 @@
       </view>
     </block>
   </view>
+  </block>
 </view>

@@ -1,12 +1,12 @@
 <view class="page {{fontClass}}">
-  <view wx:if="{{loading && !surgery}}" class="state">加载中…</view>
+  <view wx:if="{{loading && !surgery}}" class="state loading">加载中…</view>
   <view wx:elif="{{!bound}}" class="empty">
     <view class="ico lg b">☰</view>
     <view class="et">手术服务</view>
     <view class="ed">绑定住院信息后，可查看手术安排、进度与术前准备。</view>
     <button class="btn" bindtap="goBind">去绑定</button>
   </view>
-  <view wx:elif="{{error}}" class="state">{{error}}
+  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view>
     <button class="btn ghost" bindtap="load">重试</button></view>
   <block wx:else>
     <view wx:if="{{needAck}}" class="card ack-card">
@@ -16,7 +16,7 @@
       <view class="desc-box ack-body">{{needAck.content}}</view>
       <button class="btn" loading="{{acking}}" disabled="{{acking}}" bindtap="ackNeed">确认收到</button>
     </view>
-    <view wx:if="{{staleText}}" class="stale">{{staleText}}<text bindtap="load"> · 点击重试</text></view>
+    <view wx:if="{{staleText}}" class="stale"><text class="stale-text">{{staleText}}</text><text class="retry-link" bindtap="load">点击重试</text></view>
     <view wx:if="{{pendingFollowup>0}}" class="card ack-card" bindtap="goFollowup">
       <view class="card-head flush"><text class="ico g">♡</text>
         <view class="head-main"><text class="tag">待随访</text>
@@ -38,14 +38,14 @@
           </view>
           <text class="chev">›</text>
         </view>
-        <view class="surg-name">{{surgery.operName || surgery.name || '我的手术'}}</view>
+        <view class="name-row"><text class="ico b">✚</text><view class="surg-name">{{surgery.operName || surgery.name || '我的手术'}}</view></view>
         <view class="info-rows">
           <view class="info-row"><text class="k">计划时间</text><text class="v strong">{{planTimeText}}</text></view>
           <view wx:if="{{surgery.srcDeptName}}" class="info-row"><text class="k">科室</text><text class="v">{{surgery.srcDeptName}}</text></view>
           <view wx:if="{{surgery.operRoom}}" class="info-row"><text class="k">手术间</text><text class="v">{{surgery.operRoom}}</text></view>
           <view wx:if="{{surgery.operIndex}}" class="info-row"><text class="k">台次</text><text class="v">第 {{surgery.operIndex}} 台</text></view>
         </view>
-        <view wx:if="{{cancelled}}" class="cancelled-note">该手术已取消，如有疑问请联系病房医护。</view>
+        <view wx:if="{{cancelled}}" class="cancelled-note"><text class="ico ico-sm">!</text><text class="cancelled-text">该手术已取消，如有疑问请联系病房医护。</text></view>
         <view wx:else class="steps">
           <view class="step {{phaseStep>0 ? 'done' : phaseStep===0 ? 'cur' : ''}}">
             <view class="dot">{{phaseStep>0 ? '✓' : ''}}</view><view class="step-label">已排班</view></view>

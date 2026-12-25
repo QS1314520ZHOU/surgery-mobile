@@ -13,13 +13,16 @@
             <span class="binding-tag">{{ bindingLabel() }}</span>
           </span>
         </div>
-        <p class="profile-meta">住院号 {{ profile.visitID || '—' }}@if (profile.boundAt) { · 绑定于 {{ profile.boundAt | date:'yyyy-MM-dd HH:mm' }} }</p>
+        <p class="profile-meta meta-chips"><span class="meta-chip num">住院号 {{ profile.visitID || '—' }}</span>@if (profile.boundAt) { <span class="meta-chip num">绑定于 {{ profile.boundAt | date:'yyyy-MM-dd HH:mm' }}</span> }</p>
         <div class="kpi-row" aria-label="我的记录概览">
           <a routerLink="/surgeries"><strong>{{ profile.surgeryCount || 0 }}<small>台</small></strong><span>手术</span></a>
           <a routerLink="/survey"><strong>{{ profile.surveyCount || 0 }}<small>条</small></strong><span>随访记录</span></a>
           <a routerLink="/messages"><strong>{{ profile.unreadCount || 0 }}<small>条</small></strong><span>未读消息</span></a>
         </div>
       </div>
+    } @else {
+      <div class="empty">暂无个人信息<br><span class="muted">绑定信息加载后会显示在这里</span>
+        <br><button type="button" class="retry-btn empty-retry" (click)="load()">刷新</button></div>
     }
     <div class="section-title">记录与服务</div>
     <div class="menu">
@@ -53,7 +56,7 @@
     <div class="section-title">显示</div>
     <div class="menu">
       <button type="button" class="switch-row" (click)="toggleLargeText()" [attr.aria-pressed]="prefs.largeText">
-<span class="ico-block violet" aria-hidden="true"><ui-icon name="spark" /></span><span class="switch-label">大字号</span>
+<span class="ico-block violet" aria-hidden="true"><ui-icon name="spark" /></span><span class="switch-label">大字号<small>增大正文字号，更易阅读</small></span>
         <span class="switch" [class.on]="prefs.largeText" aria-hidden="true"><i></i></span>
       </button>
     </div>

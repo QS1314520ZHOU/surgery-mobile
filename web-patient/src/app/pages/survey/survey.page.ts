@@ -13,7 +13,7 @@ export class SurveyPage implements OnInit {
   surgeries:SurgerySummary[]=[]; eligible:SurgerySummary[]=[]; operId='';
   painScore=2; nausea='无'; mobility='可自主活动'; sleep='尚可'; comment='';
   submitted=false; submitting=false; error='';
-  loading=true; loadError=''; history:SurveyHistory[]=[]; historyError='';
+  loading=true; loadError=''; history:SurveyHistory[]=[]; historyError=''; historyLoading=true;
   tasks:SurveyTask[]=[];
   private idempotencyKey=this.newKey();
 
@@ -57,10 +57,10 @@ export class SurveyPage implements OnInit {
       || ['已完成','术后','手术结束','返回病房'].some(k=>(s.scheduleFlag||'').includes(k)||(s.phaseLabel||'').includes(k));
   }
   loadHistory(){
-    this.historyError='';
+    this.historyError=''; this.historyLoading=true;
     this.api.surveys().subscribe({
-      next:res=>{ if(res.code===0) this.history=res.data.list||[]; else this.historyError=res.message||'历史记录加载失败'; },
-      error:err=>{ this.historyError=err?.error?.message||'历史记录加载失败'; }
+      next:res=>{ this.historyLoading=false; if(res.code===0) this.history=res.data.list||[]; else this.historyError=res.message||'历史记录加载失败'; },
+      error:err=>{ this.historyLoading=false; this.historyError=err?.error?.message||'历史记录加载失败'; }
     });
   }
   private newKey(){

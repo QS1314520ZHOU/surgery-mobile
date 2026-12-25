@@ -6,9 +6,9 @@
     </view>
     <view class="search-row" style="gap:20rpx;margin-top:14rpx">
       <view class="hero-ava">✚</view>
-      <view class="title" style="margin:0">手术麻醉协同</view>
+      <view><view class="title" style="margin:0">手术麻醉协同</view>
+      <view class="sub">使用院内工号登录，查看排班、待办与患者信息。</view></view>
     </view>
-    <view class="sub">使用院内工号登录，查看排班、待办与患者信息。</view>
   </view>
   <view class="card card-accent">
     <view class="group-label">账号登录</view>
@@ -22,10 +22,7 @@
     </view>
     <view wx:if="{{error}}" class="notice danger">{{error}}</view>
     <button class="btn btn-block" loading="{{loading}}" disabled="{{loading}}" bindtap="submit">登录</button>
-    <view class="info-line" style="margin-top:26rpx">
-      <text class="i-k">安全说明</text>
-      <text class="i-v muted small">小程序内不保存口令。仅限院内医护使用，患者数据请勿外传。</text>
-    </view>
+    <view class="note-block" style="margin:26rpx 0 0">安全说明：小程序内不保存口令。仅限院内医护使用，患者数据请勿外传。</view>
   </view>
   <view class="card">
     <view class="sec-head"><view class="ico b">◎</view>

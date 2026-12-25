@@ -42,7 +42,7 @@
           @if (m.createdAt) {
             <div class="note-meta"><span class="num">留言：{{ m.createdAt | date: 'MM-dd HH:mm' }}</span></div>
           }
-          <p class="consult-content">{{ contentOf(m) }}</p>
+          <p class="consult-content">{{ contentOf(m) || '（留言内容为空）' }}</p>
           @if (m.transferStatus === 'transferred') {
             <div class="note-meta">
               <span>已转人工 @if (m.transferredBy) { · {{ m.transferredBy }} }

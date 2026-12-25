@@ -18,3 +18,8 @@
 .prep-item:nth-child(4n) .prep-num, .prep-item:nth-child(4n) .prep-check { background: var(--ico-a-bg); color: var(--ico-a); }
 .prep-item:nth-child(4n+1) .prep-num, .prep-item:nth-child(4n+1) .prep-check { background: var(--ico-p-bg); color: var(--ico-p); }
 .ack-stale { margin: 18rpx 0 0; }
+
+/* 审计：禁食标签淡橙胶囊；发布/来源脚注加分隔线 */
+.fasting .info-row .k { background: var(--amber-bg); color: var(--amber-ink); }
+.prep-foot { padding-top: 14rpx; border-top: 2rpx solid var(--line-soft); }
+.fasting-note { margin-top: 16rpx; }

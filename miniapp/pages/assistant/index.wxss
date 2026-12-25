@@ -56,3 +56,10 @@
 .src-title { font-weight: 700; color: var(--blue-deep); }
 .askbar { position: sticky; bottom: 24rpx; background: #fff; border-radius: 24rpx;
   box-shadow: 0 8rpx 24rpx rgba(23, 74, 139, .12); padding: 16rpx; margin-top: 8rpx; }
+
+/* 审计：消息少时提问栏贴在气泡下方、下方大空白；整页纵向撑满，提问栏沉底 */
+.page { display: flex; flex-direction: column; min-height: 100vh; }
+.askbar { margin-top: auto; }
+.mode-line { margin-bottom: 12rpx; }
+.bubble { word-break: break-word; }
+.src .time { margin-top: 4rpx; }
