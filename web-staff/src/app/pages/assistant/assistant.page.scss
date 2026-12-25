@@ -34,3 +34,11 @@ input:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px
 .summary-section { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 0; border-radius: 10px; background: #f4f8ff; color: var(--primary-deep); text-decoration: none; font-size: 14px; font-weight: 600; }
 .summary-section span { color: var(--ink-2); }
 @media (max-width: 340px) { .bubble.user { margin-left: 46px; } }
+
+/* 第四次审计：窄屏下阶段下拉 + 来源输入挤压、禁用光标 */
+.entry-form-row { flex-wrap: wrap; }
+.entry-form-row select { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.entry-form-row input { flex: 1 1 140px; }
+.send, .suggestions button, .entry-filters button { cursor: pointer; }
+.send:disabled, .suggestions button:disabled, .entry-return-btn:disabled { cursor: not-allowed; }
+.summary-section span { overflow-wrap: anywhere; }

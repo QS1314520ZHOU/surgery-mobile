@@ -1,13 +1,13 @@
 <view class="page {{fontClass}}">
   <view class="tabs">
-    <text wx:for="{{filters}}" wx:key="k" class="tab {{filter===item.k ? 'active' : ''}}"
+    <text hover-class="tap-hover" hover-stay-time="80" wx:for="{{filters}}" wx:key="k" class="tab {{filter===item.k ? 'active' : ''}}"
       data-k="{{item.k}}" bindtap="setFilter">{{item.label}}</text>
   </view>
   <view wx:if="{{loading}}" class="state loading">加载中…</view>
-  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
-  <view wx:elif="{{!list.length}}"><view class="empty"><view class="ico lg a">✉</view><view class="et">该分类暂无消息</view><view class="ed">排班、进度与术后提醒会显示在这里。</view><button class="btn ghost" bindtap="load">刷新</button></view></view>
+  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:elif="{{!list.length}}"><view class="empty"><view class="ico lg a">✉</view><view class="et">该分类暂无消息</view><view class="ed">排班、进度与术后提醒会显示在这里。</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">刷新</button></view></view>
   <block wx:else>
-    <view wx:for="{{list}}" wx:key="id" class="card msg {{item.read ? 'read' : 'unread'}}"
+    <view hover-class="tap-hover" hover-stay-time="80" wx:for="{{list}}" wx:key="id" class="card msg {{item.read ? 'read' : 'unread'}}"
         data-index="{{index}}" bindtap="tapMessage">
       <view class="msg-head"><text class="ico a">✉</text>
         <view class="head-main">
@@ -18,7 +18,7 @@
       <view class="desc-box msg-body">{{item.content}}</view>
       <view wx:if="{{item.needAck && !item.ackedAt}}" class="ack-row">
         <text class="tag amber">需确认收到</text>
-        <button class="btn sm" loading="{{item.acking}}" disabled="{{item.acking}}"
+        <button hover-class="btn-hover" hover-stay-time="80" class="btn sm" loading="{{item.acking}}" disabled="{{item.acking}}"
           data-index="{{index}}" catchtap="ack">确认收到</button>
       </view>
       <view wx:if="{{item.ackedAt}}" class="ok-line"><text class="ok-ico">✓</text><text>已确认收到 · {{item.ackedText}}</text></view>

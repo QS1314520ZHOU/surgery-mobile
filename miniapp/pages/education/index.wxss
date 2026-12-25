@@ -20,3 +20,11 @@
 .edu-head .ico { margin-top: 2rpx; }
 .edu-head .tag-row { flex-shrink: 0; justify-content: flex-end; max-width: 42%; }
 .title { word-break: break-word; }
+
+/* 第四轮审计：展开箭头同字形旋转（原 ⌄ 与 › 大小基线不一致）；标题行点击区补高；朗读行断行 */
+.edu-head { min-height: 88rpx; box-sizing: border-box; }
+.edu-chev { display: inline-block; transition: transform .2s; }
+.edu-chev.open { transform: rotate(90deg); }
+.read-row { min-height: 88rpx; box-sizing: border-box; word-break: break-word; }
+.page.font-large .title { font-size: 33rpx; }
+.page.font-xlarge .title { font-size: 36rpx; }

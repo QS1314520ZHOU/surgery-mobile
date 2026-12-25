@@ -33,14 +33,14 @@
       @if (busy) { <div class="bubble-row"><span class="ico-block violet" aria-hidden="true"><ui-icon name="spark" /></span><div class="bubble busy-bubble" role="status">正在查询<span class="busy-dots" aria-hidden="true"><i></i><i></i><i></i></span></div></div> }
     </div>
     <form (ngSubmit)="ask(question)">
-      <input name="question" [(ngModel)]="question" maxlength="300" placeholder="输入功能问题" aria-label="功能问题" />
+      <input name="question" [(ngModel)]="question" maxlength="300" placeholder="输入功能问题" aria-label="功能问题" [disabled]="busy" />
       <button class="send" type="submit" [disabled]="busy || !question.trim()">发送</button>
     </form>
 
     <section class="knowledge" aria-label="查宣教资料">
       <div class="card-head"><span class="ico-block blue" aria-hidden="true"><ui-icon name="book" /></span><span class="card-head-main"><strong>查宣教资料</strong><small>按关键词检索院方宣教条目</small></span></div>
       <form (ngSubmit)="searchKnowledge()">
-        <input name="kQuery" [(ngModel)]="kQuery" maxlength="60" placeholder="如：禁食、家属授权、随访" aria-label="宣教资料关键词" />
+        <input name="kQuery" [(ngModel)]="kQuery" maxlength="60" placeholder="如：禁食、家属授权、随访" aria-label="宣教资料关键词" [disabled]="kBusy" />
         <button class="send" type="submit" [disabled]="kBusy || !kQuery.trim()">搜索</button>
       </form>
 

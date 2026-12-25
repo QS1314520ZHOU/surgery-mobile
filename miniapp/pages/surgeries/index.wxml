@@ -1,14 +1,14 @@
 <view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state loading">加载中…</view>
-  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!list.length}}" class="empty">
     <view class="ico lg b">◷</view>
     <view class="et">暂无手术记录</view>
     <view class="ed">排班确定后，手术安排会显示在这里。</view>
-    <button class="btn ghost" data-url="/pages/education/index" bindtap="goPage">先看健康宣教</button>
+    <button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" data-url="/pages/education/index" bindtap="goPage">先看健康宣教</button>
   </view>
   <block wx:else>
-    <view wx:for="{{list}}" wx:key="operId" class="card surg" data-id="{{item.operId}}" bindtap="goProgress">
+    <view hover-class="tap-hover" hover-stay-time="80" wx:for="{{list}}" wx:key="operId" class="card surg" data-id="{{item.operId}}" bindtap="goProgress">
       <view class="status-row">
         <view class="tag-row">
           <text class="tag">{{item.phaseLabel || '已排班'}}</text>
@@ -28,19 +28,19 @@
     </view>
     <view class="card">
       <view class="card-head"><text class="ico p">◷</text><view class="h2">进度与等候</view></view>
-      <view wx:if="{{current}}" class="list-row" data-id="{{current.operId}}" bindtap="goProgress">
+      <view hover-class="tap-hover" hover-stay-time="80" wx:if="{{current}}" class="list-row" data-id="{{current.operId}}" bindtap="goProgress">
         <text class="ico b">◷</text>
         <view class="main"><view class="t">查看手术进度</view>
           <view class="s">{{current.operName || current.name || '手术'}} · {{current.phaseLabel || '已排班'}}</view></view>
         <text class="chev">›</text>
       </view>
-      <view class="list-row" data-url="/pages/prep/index" bindtap="goPage">
+      <view hover-class="tap-hover" hover-stay-time="80" class="list-row" data-url="/pages/prep/index" bindtap="goPage">
         <text class="ico g">✓</text>
         <view class="main"><view class="t">术前准备</view>
           <view class="s">禁食提醒与准备清单</view></view>
         <text class="chev">›</text>
       </view>
-      <view class="list-row" data-url="/pages/family-manage/index" bindtap="goPage">
+      <view hover-class="tap-hover" hover-stay-time="80" class="list-row" data-url="/pages/family-manage/index" bindtap="goPage">
         <text class="ico a">♡</text>
         <view class="main"><view class="t">家属查看进度</view>
           <view class="s">授权家属免登录查看脱敏进度</view></view>

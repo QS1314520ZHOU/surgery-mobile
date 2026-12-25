@@ -5,7 +5,7 @@
     <view class="filter-label">待办筛选</view>
     <view class="chips">
       <view wx:for="{{filters}}" wx:key="key" class="chip {{filter === item.key ? 'on' : ''}}"
-        data-key="{{item.key}}" bindtap="setFilter">{{item.label}}</view>
+        data-key="{{item.key}}" bindtap="setFilter" hover-class="is-hover" hover-stay-time="80">{{item.label}}</view>
     </view>
   </view>
   <view wx:if="{{loading}}" class="state">
@@ -17,7 +17,7 @@
     <view class="s-ico">!</view>
     <view class="s-title">{{error}}</view>
     <view class="s-desc">待办未能加载，可重试。</view>
-    <button class="btn ghost" bindtap="load">重试</button>
+    <button class="btn ghost" bindtap="load" hover-class="is-hover" hover-stay-time="80">重试</button>
   </view>
   <view wx:elif="{{!shown.length}}" class="state">
     <view class="s-ico">✓</view>
@@ -46,12 +46,12 @@
     <view wx:if="{{item.processedBy}}" class="info-line"><text class="i-k">处理</text>
       <text class="i-v">{{item.processedBy}} {{item.processedAt || ''}}</text></view>
     <view wx:if="{{item.operId || item.status !== 'processed'}}" class="btn-row">
-      <button wx:if="{{item.operId}}" class="btn sm ghost" data-index="{{index}}" bindtap="openPatient">查看患者</button>
+      <button wx:if="{{item.operId}}" class="btn sm ghost" disabled="{{item.busy}}" data-index="{{index}}" bindtap="openPatient" hover-class="is-hover" hover-stay-time="80">查看患者</button>
       <block wx:if="{{item.status !== 'processed'}}">
-        <button wx:if="{{item.status !== 'processing'}}" class="btn sm ghost" loading="{{item.busy}}"
-          data-index="{{index}}" data-action="claim" bindtap="act">认领</button>
-        <button class="btn sm ghost" loading="{{item.busy}}" data-index="{{index}}" data-action="transfer" bindtap="act">转交</button>
-        <button class="btn sm mint" loading="{{item.busy}}" data-index="{{index}}" data-action="process" bindtap="act">标记处理</button>
+        <button wx:if="{{item.status !== 'processing'}}" class="btn sm ghost" loading="{{item.busy}}" disabled="{{item.busy}}"
+          data-index="{{index}}" data-action="claim" bindtap="act" hover-class="is-hover" hover-stay-time="80">认领</button>
+        <button class="btn sm ghost" loading="{{item.busy}}" disabled="{{item.busy}}" data-index="{{index}}" data-action="transfer" bindtap="act" hover-class="is-hover" hover-stay-time="80">转交</button>
+        <button class="btn sm mint" loading="{{item.busy}}" disabled="{{item.busy}}" data-index="{{index}}" data-action="process" bindtap="act" hover-class="is-hover" hover-stay-time="80">标记处理</button>
       </block>
     </view>
   </view>

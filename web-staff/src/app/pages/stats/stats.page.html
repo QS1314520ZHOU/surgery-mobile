@@ -193,12 +193,14 @@
       <div class="handover-field">
         <label for="qi-title">问题标题 *</label>
         <input id="qi-title" [(ngModel)]="newIssue.title" name="qiTitle" maxlength="200"
-          placeholder="如：术前核查记录不完整" autocomplete="off" [disabled]="creatingIssue" />
+          placeholder="如：术前核查记录不完整" autocomplete="off" [disabled]="creatingIssue" aria-required="true"
+          [attr.aria-invalid]="issueActionError && !newIssue.title.trim() ? true : null" />
       </div>
       <div class="handover-field">
         <label for="qi-assignee">整改责任人 *</label>
         <input id="qi-assignee" [(ngModel)]="newIssue.assignee" name="qiAssignee" maxlength="50"
-          placeholder="责任人姓名" autocomplete="off" [disabled]="creatingIssue" />
+          placeholder="责任人姓名" autocomplete="off" [disabled]="creatingIssue" aria-required="true"
+          [attr.aria-invalid]="issueActionError && !newIssue.assignee.trim() ? true : null" />
       </div>
       <div class="handover-field">
         <label for="qi-category">关联指标/分类（可选）</label>
@@ -211,7 +213,7 @@
           name="qiDesc" placeholder="问题现象与影响范围…" [disabled]="creatingIssue"></textarea>
       </div>
       <div class="note-actions">
-        <button type="submit" class="process-btn" [disabled]="creatingIssue">
+        <button type="submit" class="process-btn" [disabled]="creatingIssue || !newIssue.title.trim() || !newIssue.assignee.trim()">
           {{ creatingIssue ? '登记中…' : '登记问题' }}
         </button>
       </div>

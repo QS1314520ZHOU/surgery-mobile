@@ -25,7 +25,7 @@
     "enablePullDownRefresh": true
   },
   "tabBar": {
-    "color": "#98A8BC",
+    "color": "#5D6F83",
     "selectedColor": "#1E6FD9",
     "backgroundColor": "#FFFFFF",
     "borderStyle": "white",

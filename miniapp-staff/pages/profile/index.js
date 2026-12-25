@@ -15,6 +15,7 @@ Page({
   logout() {
     wx.showModal({
       title: '退出登录', content: '退出后需重新登录才能查看医护数据。',
+      confirmText: '退出', confirmColor: '#d93025', cancelText: '取消',
       success: (res) => {
         if (!res.confirm) return;
         api.clearSession();

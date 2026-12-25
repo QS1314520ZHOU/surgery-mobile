@@ -18,7 +18,7 @@ App({
         if (n > 0) wx.setTabBarBadge({ index: 3, text: String(Math.min(n, 99)) });
         else if (n === 0) wx.removeTabBarBadge({ index: 3 });
         if (d && d.events && d.events.length && this.globalData.baselined) {
-          wx.showToast({ title: d.events[0].title || '有新的待办动态', icon: 'none' });
+          wx.showToast({ title: d.events[0].title || '有新的待办动态', icon: 'none', duration: 2500 });
         }
         this.globalData.baselined = true;
       }).catch(() => {});

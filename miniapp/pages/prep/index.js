@@ -42,8 +42,8 @@ Page({
       try { wx.setStorageSync('prep_acked_version_' + this.data.operId,
         this.data.prep.contentVersion || ''); } catch (e) {}
       wx.showToast({ title: '已确认阅读' });
-      this.load();
-    } catch (e) { wx.showToast({ title: e.message || '确认失败', icon: 'none' }); }
+      await this.load();
+    } catch (e) { wx.showToast({ title: e.message || '确认失败', icon: 'none', duration: 2500 }); }
     this.setData({ acking: false });
   }
 });

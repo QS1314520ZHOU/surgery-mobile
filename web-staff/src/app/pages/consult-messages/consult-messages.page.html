@@ -90,10 +90,10 @@
             <div class="note-actions">
               @if (m.transferStatus === 'transferred') {
                 <button type="button" class="note-link" (click)="transferAct(m, 'resolve')"
-                  [disabled]="!!submittingId">转人工办结</button>
+                  [disabled]="!!submittingId">{{ submittingId === m.id ? '办结中…' : '转人工办结' }}</button>
               } @else {
                 <button type="button" class="note-link" (click)="transferAct(m, 'transfer')"
-                  [disabled]="!!submittingId">超出范围 · 转人工</button>
+                  [disabled]="!!submittingId">{{ submittingId === m.id ? '转交中…' : '超出范围 · 转人工' }}</button>
               }
             </div>
           }

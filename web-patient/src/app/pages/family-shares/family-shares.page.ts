@@ -15,6 +15,7 @@ export class FamilySharesPage implements OnInit {
   loading=true; loadError='';
   creating=false; createError='';
   createdLink=''; shareMessage=''; copyFailed=false; sharing=false;
+  shareFeedbackLink='';
   confirmRevokeToken=''; revokingToken=''; revokeError='';
 
   ngOnInit(){ this.load(); }
@@ -47,7 +48,7 @@ export class FamilySharesPage implements OnInit {
   }
   create(){
     if(this.creating||!this.operId) return;
-    this.creating=true; this.createError=''; this.shareMessage=''; this.copyFailed=false;
+    this.creating=true; this.createError=''; this.shareMessage=''; this.copyFailed=false; this.shareFeedbackLink='';
     this.api.createFamilyShare({operId:this.operId,scope:this.scope,expiresInHours:this.expiresInHours}).subscribe({
       next:res=>{
         this.creating=false;
@@ -62,9 +63,9 @@ export class FamilySharesPage implements OnInit {
       error:err=>{ this.creating=false; this.createError=err?.error?.message||'创建授权失败，请重试'; }
     });
   }
-  async shareFamilyLink(link:string){
+  async shareFamilyLink(link:string, feedbackKey=link){
     if(this.sharing) return;
-    this.sharing=true; this.shareMessage=''; this.copyFailed=false;
+    this.sharing=true; this.shareMessage=''; this.copyFailed=false; this.shareFeedbackLink=feedbackKey;
     try{
       // 小程序内通知宿主分享，网页走系统分享/复制兜底（见 PlatformService）。
       const result=await this.platform.shareLink({title:'家属查看手术进度',url:link,

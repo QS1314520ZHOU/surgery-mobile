@@ -20,7 +20,7 @@
     <view class="bubble sending">正在查询…</view></view>
   <view class="askbar">
     <input class="input ask-input" value="{{question}}" bindinput="input" maxlength="200"
-      placeholder="输入您的问题" confirm-type="send" bindconfirm="send" />
-    <button class="btn ask-btn" loading="{{sending}}" disabled="{{sending}}" bindtap="send">提问</button>
+      placeholder="输入您的问题" placeholder-class="ph" confirm-type="send" bindconfirm="send" />
+    <button hover-class="btn-hover" hover-stay-time="80" class="btn ask-btn" loading="{{sending}}" disabled="{{sending}}" bindtap="send">提问</button>
   </view>
 </view>

@@ -24,7 +24,8 @@
           <div class="handover-field">
             <label for="handover-to">接收人姓名 *</label>
             <input id="handover-to" [(ngModel)]="form.toStaff" name="toStaff"
-              placeholder="接班同事姓名" autocomplete="off" [disabled]="creating" />
+              placeholder="接班同事姓名" autocomplete="off" [disabled]="creating" aria-required="true"
+              [attr.aria-invalid]="formError && !form.toStaff.trim() ? true : null" />
           </div>
           <div class="handover-field">
             <label for="handover-to-id">接收人工号（可选）</label>
@@ -45,7 +46,8 @@
             <div class="handover-field">
               <label [attr.for]="'item-title-' + $index">标题 *</label>
               <input [id]="'item-title-' + $index" [(ngModel)]="item.title"
-                [name]="'itemTitle' + $index" placeholder="如：3 间术后患者需复查" autocomplete="off" />
+                [name]="'itemTitle' + $index" placeholder="如：3 间术后患者需复查" autocomplete="off" aria-required="true"
+                [attr.aria-invalid]="formError && !item.title.trim() ? true : null" />
             </div>
             <div class="handover-field">
               <label [attr.for]="'item-detail-' + $index">详情</label>
@@ -88,7 +90,7 @@
           <p class="error handover-feedback" role="alert">{{ formError }}</p>
         }
         <div class="note-actions">
-          <button type="submit" class="process-btn" [disabled]="creating">
+          <button type="submit" class="process-btn" [disabled]="creating || !createReady">
             {{ creating ? '发出中…' : '发出交接' }}
           </button>
           <button type="button" class="note-link" (click)="toggleForm()" [disabled]="creating">取消</button>

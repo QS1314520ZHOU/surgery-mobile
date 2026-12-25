@@ -23,7 +23,7 @@ export class LoginPage {
 
   submit(): void {
     this.error = '';
-    if (!this.loginName || !this.password) {
+    if (!this.loginName.trim() || !this.password) {
       this.error = '请输入工号和密码';
       return;
     }

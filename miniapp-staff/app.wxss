@@ -376,3 +376,72 @@ page {
 /* 内联硬编码色值收进类：排班日期、质控科室名 */
 .date-val { font-size: 30rpx; font-weight: 600; color: var(--blue-deep); }
 .kv .k.kv-name { color: var(--ink); font-size: 27rpx; }
+
+/* ===== 第四轮审计（溢出/禁用/点击态/对比度/窄屏）：只加覆盖，不动既有规则 ===== */
+/* 对比度：次级文字加深一档（白底 4.54→5.16、页面底 4.07→4.63）；
+   绿/橙图标字加深（淡底上 3.00→4.68 / 2.76→4.10）；危险红字加深（淡红底 4.06→5.56） */
+page { --muted: #5d6f83; --ico-g: #237a44; --ico-a: #b85c00; }
+.tag.danger, .notice.danger, .btn.danger-ghost { color: #b3261e; }
+.chev, .arrow { color: #7d95b3; }
+.node.pending .label { color: var(--muted); }
+.hero .sub { color: rgba(255, 255, 255, .92); }
+.hero .muted, .hero .small { color: rgba(255, 255, 255, .9); }
+.hero .info-row .k { color: rgba(255, 255, 255, .88); }
+.hero .phase { background: rgba(255, 255, 255, .14);
+  border: 2rpx solid rgba(255, 255, 255, .4); box-sizing: border-box;
+  max-width: 100%; overflow-wrap: anywhere; }
+/* placeholder 统一色（默认灰在白底对比不足），WXML 侧 placeholder-class="ph" */
+.ph { color: #5d6f83; }
+
+/* 长文本：正文类容器允许任意断行，长串（住院号/链接/JSON/英文手术名）不再撑出卡片 */
+.lr-title, .lr-sub, .e-title, .e-desc, .h2, .sub-h, .group-label, .field label,
+.quote, .note-block, .notice, .empty-inline, .state .s-title, .state .s-desc,
+.list-row .t, .list-row .s, .node .label, .hero .title, .hero .sub,
+.check-row, .stat .lab, .empty .et, .empty .ed { overflow-wrap: anywhere; }
+.info-line .i-v { word-break: normal; overflow-wrap: anywhere; }
+.kv .v { word-break: normal; overflow-wrap: anywhere; }
+
+/* flex 子项可收缩：标题类 min-width:0 后才会换行而不是把右侧胶囊/时间挤出 */
+.row, .meta-row, .status-row { flex-wrap: wrap; }
+.row > view, .row > text, .meta-row > view, .meta-row > text,
+.card-head > view, .check-row > view, .sec-head > view,
+.hero .row > view, .search-row > view, .empty-inline > text { min-width: 0; }
+.row > picker { flex-shrink: 0; }
+.meta-row .m-time { flex-shrink: 1; min-width: 0; overflow-wrap: anywhere; }
+.search-row .input { min-width: 0; }
+.search-row .btn { flex-shrink: 0; }
+.hero .search-row > view:last-child { flex: 1; }
+.lr-side { max-width: 46%; overflow-wrap: anywhere; }
+.sec-side { flex-shrink: 1; min-width: 0; text-align: right; }
+.node .tag, .tbl-head .tag { flex-shrink: 0; }
+/* kv 左列此前 flex-shrink:0，长指标名/事项标题会把右值挤没；改可收缩、上限 62% */
+.kv .k { flex-shrink: 1; min-width: 0; max-width: 62%; overflow-wrap: anywhere; }
+.kv .v { flex: 1; min-width: 0; }
+.info-row .v { min-width: 0; overflow-wrap: anywhere; }
+.stat { min-width: 0; }
+.stat .num { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.kv .v, .lr-time, .meta-row .m-time, .tag, .date-val { font-variant-numeric: tabular-nums; }
+
+/* 胶囊/筛选片长文案不超卡宽 */
+.tag { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; text-align: center; }
+.card-head .tag, .sec-head .tag { flex-shrink: 0; max-width: 60%; }
+.chip, .tab { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere;
+  display: flex; align-items: center; justify-content: center; text-align: center; }
+
+/* 点击区域：chip/tab 67→76rpx、btn.sm 70→76rpx、日期胶囊、时间线行、核查行；
+   按钮改上下内边距+1.45 行高，长按钮文案换行不再被固定行高裁切 */
+.chip, .tab { min-height: 76rpx; padding-top: 14rpx; padding-bottom: 14rpx; }
+.btn { line-height: 1.45; padding: 22rpx 36rpx; box-sizing: border-box;
+  white-space: normal; overflow-wrap: anywhere; }
+.btn.sm { min-height: 76rpx; line-height: 1.45; padding: 16rpx 28rpx; }
+.picker-pill { min-height: 76rpx; box-sizing: border-box; }
+.node { padding: 20rpx 0; }
+.check-row { min-height: 88rpx; }
+.tag-btn { display: inline-flex; align-items: center; justify-content: center;
+  min-height: 72rpx; padding: 10rpx 24rpx; box-sizing: border-box; vertical-align: middle; }
+/* 按压反馈（WXML hover-class="is-hover"）与忙碌态 */
+.is-hover { opacity: .72; }
+.is-busy { opacity: .6; }
+/* 表单校验错误态样式（供字段级提示接入；现校验仍以 toast/横幅为主） */
+.field.err .input, .field.err .textarea { border-color: var(--danger); }
+.field-err { color: #b3261e; font-size: 24rpx; margin-top: 8rpx; }

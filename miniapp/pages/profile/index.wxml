@@ -1,11 +1,11 @@
 <view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state loading">加载中…</view>
-  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!profile}}" class="empty">
     <view class="ico lg b">☰</view>
     <view class="et">尚未绑定住院信息</view>
     <view class="ed">绑定后可查看手术进度、消息与家属授权。</view>
-    <button class="btn" bindtap="goBind">去绑定</button>
+    <button hover-class="btn-hover" hover-stay-time="80" class="btn" bindtap="goBind">去绑定</button>
   </view>
   <block wx:else>
     <view class="card">
@@ -26,8 +26,8 @@
         <view class="head-main"><view class="h2 no-mb">家属授权</view></view>
         <text wx:if="{{shares.length}}" class="tag">{{shares.length}} 条记录</text></view>
       <view class="desc-box fam-desc with-ico"><text class="ico ico-sm p">♡</text><text class="with-ico-text">家属免登录看脱敏进度，到期失效，可随时撤销</text></view>
-      <button class="btn create" loading="{{creating}}" disabled="{{creating}}" bindtap="createShare">创建授权（72小时）</button>
-      <button wx:if="{{sharePath}}" class="btn ghost create" open-type="share">分享给家属</button>
+      <button hover-class="btn-hover" hover-stay-time="80" class="btn create" loading="{{creating}}" disabled="{{creating}}" bindtap="createShare">创建授权（72小时）</button>
+      <button hover-class="btn-hover" hover-stay-time="80" wx:if="{{sharePath}}" class="btn ghost create" open-type="share">分享给家属</button>
       <view wx:if="{{!shares.length}}" class="empty-inline"><text class="e-ico">♡</text><text>暂无授权记录，创建后可分享给家属。</text></view>
       <view wx:for="{{shares}}" wx:key="shareToken" class="share-row">
         <text class="ico ico-sm p">♡</text>
@@ -36,27 +36,27 @@
             <text class="share-scope">{{item.scopeLabel}}</text></view>
           <view class="time share-exp">到期 {{item.expiresText}}</view>
         </view>
-        <button wx:if="{{item.status==='active'}}" class="btn danger-ghost sm"
+        <button hover-class="btn-hover" hover-stay-time="80" wx:if="{{item.status==='active'}}" class="btn danger-ghost sm" loading="{{revoking===item.shareToken}}" disabled="{{!!revoking}}"
           data-token="{{item.shareToken}}" bindtap="revoke">撤销</button>
       </view>
     </view>
     <view class="card">
       <view class="card-head"><text class="ico b">☰</text><view class="h2">我的服务</view></view>
-      <view class="list-row" data-url="/pages/prep/index" bindtap="goPage"><text class="ico b">✓</text><view class="main"><view class="t">术前准备确认</view><view class="s">禁食提醒与准备清单</view></view><text class="chev">›</text></view>
-      <view class="list-row" data-url="/pages/education/index" bindtap="goPage"><text class="ico g">☰</text><view class="main"><view class="t">健康宣教</view><view class="s">术前、术后注意事项</view></view><text class="chev">›</text></view>
-      <view class="list-row" data-url="/pages/questionnaire/index" bindtap="goPage"><text class="ico a">✎</text><view class="main"><view class="t">术前问卷</view><view class="s">健康情况自报与审核反馈</view></view><text class="chev">›</text></view>
-      <view class="list-row" data-url="/pages/followup/index" bindtap="goPage"><text class="ico p">◷</text><view class="main"><view class="t">术后随访</view><view class="s">疼痛与恢复情况填写</view></view><text class="chev">›</text></view>
-      <view class="list-row" data-url="/pages/diary/index" bindtap="goPage"><text class="ico g">↗</text><view class="main"><view class="t">康复日记</view><view class="s">记录每天的恢复感受</view></view><text class="chev">›</text></view>
-      <view class="list-row" data-url="/pages/assistant/index" bindtap="goPage"><text class="ico b">?</text><view class="main"><view class="t">智能问答</view><view class="s">院内知识库问答与来源</view></view><text class="chev">›</text></view>
-      <view class="list-row" data-url="/pages/consult/index" bindtap="goPage"><text class="ico a">✉</text><view class="main"><view class="t">咨询留言</view><view class="s">给医护留言并查看回复</view></view><text class="chev">›</text></view>
-      <view class="list-row" data-url="/pages/family-manage/index" bindtap="goPage"><text class="ico p">♡</text><view class="main"><view class="t">家属授权管理</view><view class="s">授权范围、有效期与撤销</view></view><text class="chev">›</text></view>
+      <view hover-class="tap-hover" hover-stay-time="80" class="list-row" data-url="/pages/prep/index" bindtap="goPage"><text class="ico b">✓</text><view class="main"><view class="t">术前准备确认</view><view class="s">禁食提醒与准备清单</view></view><text class="chev">›</text></view>
+      <view hover-class="tap-hover" hover-stay-time="80" class="list-row" data-url="/pages/education/index" bindtap="goPage"><text class="ico g">☰</text><view class="main"><view class="t">健康宣教</view><view class="s">术前、术后注意事项</view></view><text class="chev">›</text></view>
+      <view hover-class="tap-hover" hover-stay-time="80" class="list-row" data-url="/pages/questionnaire/index" bindtap="goPage"><text class="ico a">✎</text><view class="main"><view class="t">术前问卷</view><view class="s">健康情况自报与审核反馈</view></view><text class="chev">›</text></view>
+      <view hover-class="tap-hover" hover-stay-time="80" class="list-row" data-url="/pages/followup/index" bindtap="goPage"><text class="ico p">◷</text><view class="main"><view class="t">术后随访</view><view class="s">疼痛与恢复情况填写</view></view><text class="chev">›</text></view>
+      <view hover-class="tap-hover" hover-stay-time="80" class="list-row" data-url="/pages/diary/index" bindtap="goPage"><text class="ico g">↗</text><view class="main"><view class="t">康复日记</view><view class="s">记录每天的恢复感受</view></view><text class="chev">›</text></view>
+      <view hover-class="tap-hover" hover-stay-time="80" class="list-row" data-url="/pages/assistant/index" bindtap="goPage"><text class="ico b">?</text><view class="main"><view class="t">智能问答</view><view class="s">院内知识库问答与来源</view></view><text class="chev">›</text></view>
+      <view hover-class="tap-hover" hover-stay-time="80" class="list-row" data-url="/pages/consult/index" bindtap="goPage"><text class="ico a">✉</text><view class="main"><view class="t">咨询留言</view><view class="s">给医护留言并查看回复</view></view><text class="chev">›</text></view>
+      <view hover-class="tap-hover" hover-stay-time="80" class="list-row" data-url="/pages/family-manage/index" bindtap="goPage"><text class="ico p">♡</text><view class="main"><view class="t">家属授权管理</view><view class="s">授权范围、有效期与撤销</view></view><text class="chev">›</text></view>
     </view>
     <view class="card">
       <view class="card-head"><text class="ico a">A</text>
         <view class="head-main"><view class="h2 no-mb">字号设置</view>
         <view class="head-sub">调整后全站页面字号同步变化</view></view></view>
       <view class="chips">
-        <text wx:for="{{fontOpts}}" wx:key="k" class="chip {{fontScale===item.k ? 'on' : ''}}"
+        <text hover-class="tap-hover" hover-stay-time="80" wx:for="{{fontOpts}}" wx:key="k" class="chip {{fontScale===item.k ? 'on' : ''}}"
           data-k="{{item.k}}" bindtap="setFont">{{item.label}}</text>
       </view>
     </view>
@@ -64,9 +64,9 @@
       <view class="card-head"><text class="ico g">✉</text>
         <view class="head-main"><view class="h2 no-mb">消息提醒</view>
         <view class="head-sub">排班、进度与术后提醒推送</view></view></view>
-      <button class="btn ghost create" bindtap="subscribe">开启微信订阅提醒</button>
+      <button hover-class="btn-hover" hover-stay-time="80" class="btn ghost create" loading="{{subscribing}}" disabled="{{subscribing}}" bindtap="subscribe">开启微信订阅提醒</button>
       <view wx:if="{{subscribeNote}}" class="desc-box note with-ico"><text class="ico ico-sm g">✉</text><text class="with-ico-text">{{subscribeNote}}</text></view>
     </view>
-    <button class="btn danger-ghost unbind" bindtap="unbind">解除绑定</button>
+    <button hover-class="btn-hover" hover-stay-time="80" class="btn danger-ghost unbind" loading="{{unbinding}}" disabled="{{unbinding}}" bindtap="unbind">解除绑定</button>
   </block>
 </view>

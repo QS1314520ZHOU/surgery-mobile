@@ -28,7 +28,7 @@
             </select>
           </div>
           <div class="field">
-            <label>授权范围</label>
+            <span class="field-label">授权范围</span>
             <div class="option-list" role="radiogroup" aria-label="授权范围">
               <button type="button" role="radio" [attr.aria-checked]="scope === 'progress'"
                 [class.on]="scope === 'progress'" [disabled]="creating" (click)="scope = 'progress'">
@@ -41,7 +41,7 @@
             </div>
           </div>
           <div class="field">
-            <label>有效期</label>
+            <span class="field-label">有效期</span>
             <div class="seg" role="radiogroup" aria-label="有效期">
               @for (h of [24, 72, 168]; track h) {
                 <button type="button" role="radio" [attr.aria-checked]="expiresInHours === h"
@@ -58,10 +58,10 @@
             <div class="share-result">
               <p class="share-ok">✓ 授权已创建，把下面链接发给家属即可</p>
               <p class="share-link num">{{ createdLink }}</p>
-              <button type="button" class="copy-btn" [disabled]="sharing" (click)="shareFamilyLink(createdLink)">
+              <button type="button" class="copy-btn" [disabled]="sharing" (click)="shareFamilyLink(createdLink, 'created')">
                 <ui-icon name="share" />{{ sharing ? '处理中…' : '分享链接' }}</button>
-              @if (shareMessage) { <p class="muted share-hint" role="status">{{ shareMessage }}</p> }
-              @if (copyFailed) { <p class="muted share-hint">自动分享失败，请长按上方链接手动复制</p> }
+              @if (shareMessage && shareFeedbackLink === 'created') { <p class="muted share-hint" role="status">{{ shareMessage }}</p> }
+              @if (copyFailed && shareFeedbackLink === 'created') { <p class="share-failed" role="alert">自动分享失败，请长按上方链接手动复制</p> }
             </div>
           }
         </div>
@@ -87,14 +87,14 @@
             @if (statusOf(share) === 'active') {
               <p class="share-link num">{{ shareLink(share.shareToken) }}</p>
               <div class="share-actions">
-                <button type="button" class="copy-btn" [disabled]="sharing" (click)="shareFamilyLink(shareLink(share.shareToken))">
+                <button type="button" class="copy-btn" [disabled]="sharing" (click)="shareFamilyLink(shareLink(share.shareToken), share.shareToken)">
                   <ui-icon name="share" />分享链接</button>
                 @if (confirmRevokeToken !== share.shareToken) {
                   <button type="button" class="revoke-btn" [disabled]="!!revokingToken" (click)="askRevoke(share)">撤销授权</button>
                 }
               </div>
-              @if (shareMessage) { <p class="muted share-hint" role="status">{{ shareMessage }}</p> }
-              @if (copyFailed) { <p class="muted share-hint">自动分享失败，请长按上方链接手动复制</p> }
+              @if (shareMessage && shareFeedbackLink === share.shareToken) { <p class="muted share-hint" role="status">{{ shareMessage }}</p> }
+              @if (copyFailed && shareFeedbackLink === share.shareToken) { <p class="share-failed" role="alert">自动分享失败，请长按上方链接手动复制</p> }
               @if (confirmRevokeToken === share.shareToken) {
                 <div class="confirm-box share-confirm" role="alert">
                   <p>确认撤销？撤销后家属将立即无法通过该链接查看进度。</p>

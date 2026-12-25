@@ -26,3 +26,7 @@
   border-radius: 50%; background: var(--amber); color: #fff; text-align: center;
   line-height: 44rpx; font-size: 26rpx; font-weight: 700; }
 .form-error-text { flex: 1; min-width: 0; word-break: break-word; }
+
+/* 第四轮审计：问题标签长时断行不挤编号；医护留言保留换行 */
+.q-head .q-label { min-width: 0; word-break: break-word; }
+.status-card .comment { white-space: pre-wrap; word-break: break-word; }

@@ -9,7 +9,8 @@ Page({
   input(e) { this.setData({ question: e.detail.value }); },
   async send() {
     const q = (this.data.question || '').trim();
-    if (!q || this.data.sending) return;
+    if (this.data.sending) return;
+    if (!q) { wx.showToast({ title: '请输入您的问题', icon: 'none', duration: 2500 }); return; }
     const messages = this.data.messages.concat([{ role: 'user', text: q }]);
     this.setData({ messages, question: '', sending: true });
     try {

@@ -21,7 +21,7 @@ Page({
   readAloud(e) {
     // 小程序无内置中文 TTS：退回文字版并展开全文，不假装朗读
     this.setData({ openId: e.currentTarget.dataset.id });
-    wx.showToast({ title: '小程序暂不支持朗读，已展开文字版', icon: 'none' });
+    wx.showToast({ title: '小程序暂不支持朗读，已展开文字版', icon: 'none', duration: 2500 });
   },
   toggle(e) {
     const id = e.currentTarget.dataset.id;

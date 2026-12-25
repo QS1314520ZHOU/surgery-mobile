@@ -4,31 +4,31 @@
     <view class="ico lg b">☰</view>
     <view class="et">手术服务</view>
     <view class="ed">绑定住院信息后，可查看手术安排、进度与术前准备。</view>
-    <button class="btn" bindtap="goBind">去绑定</button>
+    <button hover-class="btn-hover" hover-stay-time="80" class="btn" bindtap="goBind">去绑定</button>
   </view>
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view>
-    <button class="btn ghost" bindtap="load">重试</button></view>
+    <button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <block wx:else>
     <view wx:if="{{needAck}}" class="card ack-card">
       <view class="card-head flush"><text class="ico a">✉</text>
         <view class="head-main"><text class="tag amber">需确认收到</text>
           <view class="ack-title">{{needAck.title}}</view></view></view>
       <view class="desc-box ack-body">{{needAck.content}}</view>
-      <button class="btn" loading="{{acking}}" disabled="{{acking}}" bindtap="ackNeed">确认收到</button>
+      <button hover-class="btn-hover" hover-stay-time="80" class="btn" loading="{{acking}}" disabled="{{acking}}" bindtap="ackNeed">确认收到</button>
     </view>
-    <view wx:if="{{staleText}}" class="stale"><text class="stale-text">{{staleText}}</text><text class="retry-link" bindtap="load">点击重试</text></view>
-    <view wx:if="{{pendingFollowup>0}}" class="card ack-card" bindtap="goFollowup">
+    <view wx:if="{{staleText}}" class="stale"><text class="stale-text">{{staleText}}</text><text hover-class="tap-hover" hover-stay-time="80" class="retry-link" bindtap="load">点击重试</text></view>
+    <view hover-class="tap-hover" hover-stay-time="80" wx:if="{{pendingFollowup>0}}" class="card ack-card" bindtap="goFollowup">
       <view class="card-head flush"><text class="ico g">♡</text>
         <view class="head-main"><text class="tag">待随访</text>
           <view class="ack-title">您有 {{pendingFollowup}} 份术后随访问卷待填写</view></view>
         <text class="muted">去填写 <text class="chev">›</text></text></view>
     </view>
     <view wx:if="{{surgeries.length>1}}" class="switch-row">
-      <text wx:for="{{surgeries}}" wx:key="operId"
+      <text hover-class="tap-hover" hover-stay-time="80" wx:for="{{surgeries}}" wx:key="operId"
         class="chip {{surgery && item.operId===surgery.operId ? 'on' : ''}}"
         data-id="{{item.operId}}" bindtap="switchSurgery">{{item.operName || item.name || '手术'}} {{item.planText}}</text>
     </view>
-    <view wx:if="{{surgery}}" class="surg-card" bindtap="goProgress">
+    <view hover-class="tap-hover" hover-stay-time="80" wx:if="{{surgery}}" class="surg-card" bindtap="goProgress">
       <view class="surg-bar {{cancelled ? 'cancelled' : ''}}"></view>
       <view class="surg-body">
         <view class="status-row">
@@ -56,7 +56,7 @@
           <view class="step {{phaseStep===3 ? 'cur' : ''}}">
             <view class="dot"></view><view class="step-label">术后</view></view>
         </view>
-        <view wx:if="{{prep && !cancelled}}" class="next" catchtap="goPrep">
+        <view hover-class="tap-hover" hover-stay-time="80" wx:if="{{prep && !cancelled}}" class="next" catchtap="goPrep">
           <text class="next-k">下一步</text><text class="next-v">{{prep.stageTitle}}</text><text class="chev">›</text>
         </view>
       </view>
@@ -65,12 +65,12 @@
       <view class="ico lg g">◷</view>
       <view class="et">暂无手术安排</view>
       <view class="ed">排班确定后，手术时间与准备事项会显示在这里。</view>
-      <button class="btn ghost" data-url="/pages/education/index" bindtap="goPage">先看健康宣教</button>
+      <button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" data-url="/pages/education/index" bindtap="goPage">先看健康宣教</button>
     </view>
     <view class="card">
       <view class="card-head"><text class="ico b">☰</text><view class="h2">快捷服务</view></view>
       <view class="grid">
-        <view wx:for="{{shortcuts}}" wx:key="key" class="grid-item" data-index="{{index}}" bindtap="goShortcut">
+        <view hover-class="tap-hover" hover-stay-time="80" wx:for="{{shortcuts}}" wx:key="key" class="grid-item" data-index="{{index}}" bindtap="goShortcut">
           <view class="ico">{{item.icon}}</view>
           <view class="grid-label">{{item.label}}</view>
           <text wx:if="{{item.key==='messages' && unread>0}}" class="badge">{{unread}}</text>

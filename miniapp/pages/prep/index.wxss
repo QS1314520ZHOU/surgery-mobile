@@ -23,3 +23,10 @@
 .fasting .info-row .k { background: var(--amber-bg); color: var(--amber-ink); }
 .prep-foot { padding-top: 14rpx; border-top: 2rpx solid var(--line-soft); }
 .fasting-note { margin-top: 16rpx; }
+
+/* 第四轮审计：准备事项长标题/详情断行；编号徽标字色加深 */
+.prep-main { word-break: break-word; }
+.prep-num, .prep-check { color: var(--blue-deep); }
+.prep-item:nth-child(4n+3) .prep-num, .prep-item:nth-child(4n+3) .prep-check { color: #1e7a43; }
+.prep-item:nth-child(4n) .prep-num, .prep-item:nth-child(4n) .prep-check { color: #a85400; }
+.prep-item:nth-child(4n+1) .prep-num, .prep-item:nth-child(4n+1) .prep-check { color: #6548a8; }

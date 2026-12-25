@@ -3,7 +3,7 @@ const fmt = require('../../utils/format');
 const prefs = require('../../utils/prefs');
 Page({
   data: { loading: true, error: '', list: [], content: '', sending: false, fontClass: '',
-    surgeries: [], surgeryIndex: 0, operId: '',
+    surgeries: [], surgeryIndex: 0, operId: '', errContent: false,
     disclaimer: '这里不是急诊通道：如有紧急情况请立即联系病房医护或急诊，不要等待留言回复。' },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); this.startPoll(); },
   onHide() { this.stopPoll(); },
@@ -18,7 +18,7 @@ Page({
         if (first) return; // 首次只建基线，避免把近24h旧回复误报为新回复
         const evts = (r && r.events) || [];
         if (evts.some(e => e.type === 'consult_reply' || e.type === 'consult')) {
-          wx.showToast({ title: '医护有新回复', icon: 'none' });
+          wx.showToast({ title: '医护有新回复', icon: 'none', duration: 2500 });
           this.load();
         }
       } catch (e) { /* 静默，下个周期重试 */ }
@@ -46,21 +46,21 @@ Page({
         disclaimer: (data && data.disclaimer) || this.data.disclaimer });
     } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
-  input(e) { this.setData({ content: e.detail.value });
+  input(e) { this.setData({ content: e.detail.value, errContent: false });
     try { wx.setStorageSync('consult_draft', e.detail.value); } catch (err) {} },
   pickSurgery(e) { const idx = Number(e.detail.value);
     this.setData({ surgeryIndex: idx, operId: this.data.surgeries[idx].operId }); },
   async submit() {
     const content = (this.data.content || '').trim();
-    if (!content) { wx.showToast({ title: '请填写留言内容', icon: 'none' }); return; }
+    if (!content) { this.setData({ errContent: true }); wx.showToast({ title: '请填写留言内容', icon: 'none', duration: 2500 }); return; }
     if (this.data.sending) return;
     this.setData({ sending: true });
     try {
       await api.submitConsultMessage(content, this.data.operId || undefined);
       this.setData({ content: '' }); try { wx.removeStorageSync('consult_draft'); } catch (e) {}
       wx.showToast({ title: '留言已提交' });
-      this.load();
-    } catch (e) { wx.showToast({ title: e.message || '提交失败', icon: 'none' }); }
+      await this.load();
+    } catch (e) { wx.showToast({ title: e.message || '提交失败', icon: 'none', duration: 2500 }); }
     this.setData({ sending: false });
   }
 });

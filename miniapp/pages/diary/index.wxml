@@ -1,29 +1,29 @@
 
 <view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state loading">加载中…</view>
-  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
-  <view wx:elif="{{!surgeries.length}}"><view class="empty"><view class="ico lg g">↗</view><view class="et">暂无手术记录</view><view class="ed">术后可在这里记录疼痛与活动恢复情况。</view><button class="btn ghost" bindtap="goConsult">咨询留言</button></view></view>
+  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:elif="{{!surgeries.length}}"><view class="empty"><view class="ico lg g">↗</view><view class="et">暂无手术记录</view><view class="ed">术后可在这里记录疼痛与活动恢复情况。</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="goConsult">咨询留言</button></view></view>
   <block wx:else>
     <view class="card">
       <view class="card-head"><text class="ico g">↗</text><view class="h2">记录今天的恢复</view></view>
       <view class="field"><label>对应手术</label>
-        <picker range="{{surgeries}}" range-key="label" value="{{surgeryIndex}}" bindchange="pickSurgery">
+        <picker range="{{surgeries}}" range-key="label" value="{{surgeryIndex}}" bindchange="pickSurgery" disabled="{{submitting}}">
           <view class="input picker"><text>{{surgeries[surgeryIndex].label}}</text><text class="chev">›</text></view></picker></view>
       <view class="group-title gt"><text class="ico ico-sm a">♡</text><text>今天的感受</text></view>
       <view class="field"><label>疼痛程度（0 不痛 – 10 最痛）：{{pain}}</label>
-        <view class="slider-box"><slider min="0" max="10" step="1" value="{{pain}}" show-value bindchange="painChange" activeColor="#1e6fd9" /></view></view>
-      <view class="field"><label>活动情况</label><view class="chips">
-        <text wx:for="{{activityOpts}}" wx:key="*this" class="chip {{activity===item ? 'on' : ''}}"
+        <view class="slider-box"><slider min="0" max="10" step="1" value="{{pain}}" show-value bindchange="painChange" activeColor="#1e6fd9" disabled="{{submitting}}" /></view></view>
+      <view class="field"><label>活动情况</label><view class="chips {{submitting ? 'disabled' : ''}}">
+        <text hover-class="tap-hover" hover-stay-time="80" wx:for="{{activityOpts}}" wx:key="*this" class="chip {{activity===item ? 'on' : ''}}"
           data-value="{{item}}" bindtap="chip">{{item}}</text></view></view>
       <view class="field"><label>备注（选填）</label>
-        <textarea class="input area" value="{{note}}" bindinput="input" maxlength="500"
-          placeholder="饮食、睡眠、伤口等情况" /></view>
-      <button class="btn submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submit">保存日记</button>
+        <textarea class="input area" value="{{note}}" bindinput="input" maxlength="500" disabled="{{submitting}}"
+          placeholder="饮食、睡眠、伤口等情况" placeholder-class="ph" /></view>
+      <button hover-class="btn-hover" hover-stay-time="80" class="btn submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submit">保存日记</button>
     </view>
     <view class="card">
       <view class="card-head"><text class="ico b">♡</text><view class="h2">术后镇痛服务说明</view></view>
       <view class="desc-box with-ico"><text class="ico ico-sm b">♡</text><text class="with-ico-text">术后镇痛由麻醉医护根据您的情况评估安排；本页日记为患者自报记录，与医院镇痛记录分开保存，不替代医护评估。疼痛明显或镇痛泵报警时请直接联系病房医护，也可留言咨询（非紧急通道）。</text></view>
-      <button class="btn ghost submit" bindtap="goConsult">咨询留言</button>
+      <button hover-class="btn-hover" hover-stay-time="80" class="btn ghost submit" bindtap="goConsult">咨询留言</button>
     </view>
     <view class="card">
       <view class="card-head"><text class="ico a">☰</text><view class="h2">历史记录（患者自报）</view></view>

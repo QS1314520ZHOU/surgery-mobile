@@ -90,7 +90,7 @@ Page({
   async queryStats(qArg) {
     const question = (typeof qArg === 'string' ? qArg : this.data.statsQuestion || '').trim();
     if (!question || this.data.statsQuerying) {
-      if (!question) wx.showToast({ title: '请输入统计问题', icon: 'none' });
+      if (!question) wx.showToast({ title: '请输入统计问题', icon: 'none', duration: 2500 });
       return;
     }
     this.setData({ statsQuerying: true, statsQueryError: '', statsAnswer: null });
@@ -104,9 +104,10 @@ Page({
   onForm(e) { this.setData({ ['form.' + e.currentTarget.dataset.field]: e.detail.value }); },
   onDueDate(e) { this.setData({ 'form.dueDate': e.detail.value }); },
   async createIssue() {
+    if (this.data.creating) return;
     const f = this.data.form;
     if (!f.title.trim() || !f.assignee.trim()) {
-      wx.showToast({ title: '问题标题与责任人必填', icon: 'none' }); return;
+      wx.showToast({ title: '问题标题与责任人必填', icon: 'none', duration: 2500 }); return;
     }
     this.setData({ creating: true });
     try {
@@ -116,7 +117,7 @@ Page({
       wx.showToast({ title: '整改已登记' });
       this.setData({ showForm: false, form: { title: '', assignee: '', metricKey: '', detail: '', dueDate: '' } });
       this.loadIssues();
-    } catch (e) { wx.showToast({ title: e.message || '登记失败', icon: 'none' }); }
+    } catch (e) { wx.showToast({ title: e.message || '登记失败', icon: 'none', duration: 2500 }); }
     this.setData({ creating: false });
   },
   onNote(e) {
@@ -127,15 +128,15 @@ Page({
   async actIssue(e) {
     const { index, action } = e.currentTarget.dataset;
     const issue = this.data.issues[index];
+    if (!issue || issue.busy) return;
     const note = ((this.data.notes[issue.id]) || '').trim();
-    if (!note) { wx.showToast({ title: action === 'rectify' ? '请填写整改说明' : '请填写复核意见', icon: 'none' }); return; }
-    if (issue.busy) return;
+    if (!note) { wx.showToast({ title: action === 'rectify' ? '请填写整改说明' : '请填写复核意见', icon: 'none', duration: 2500 }); return; }
     issue.busy = true; this.setData({ issues: this.data.issues });
     try {
       if (action === 'rectify') await api.rectifyQualityIssue(issue.id, note);
       else await api.reviewQualityIssue(issue.id, action, note);
       wx.showToast({ title: '已提交' });
-    } catch (err) { wx.showToast({ title: err.message || '操作失败', icon: 'none' }); }
+    } catch (err) { wx.showToast({ title: err.message || '操作失败', icon: 'none', duration: 2500 }); }
     this.loadIssues();
   }
 });

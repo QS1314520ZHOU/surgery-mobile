@@ -14,3 +14,6 @@
 /* 审计：无手术空状态盒与字段对齐 */
 .no-surg { margin-top: 2rpx; }
 .share-row .btn { flex-shrink: 0; }
+
+/* 第四轮审计：授权范围长时断行 */
+.share-scope { word-break: break-word; }

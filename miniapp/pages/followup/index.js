@@ -27,11 +27,12 @@ Page({
   },
   chooseTask(e) { this.setData({ formOperId: e.currentTarget.dataset.operId }); },
   painChange(e) { this.setData({ painScore: e.detail.value }); },
-  chip(e) { const d = {}; d[e.currentTarget.dataset.field] = e.currentTarget.dataset.value; this.setData(d); },
+  chip(e) { if (this.data.submitting) return;
+    const d = {}; d[e.currentTarget.dataset.field] = e.currentTarget.dataset.value; this.setData(d); },
   input(e) { this.setData({ comment: e.detail.value }); },
   async submit() {
     if (this.data.submitting) return;
-    if (!this.data.formOperId) { wx.showToast({ title: '暂无待填随访任务', icon: 'none' }); return; }
+    if (!this.data.formOperId) { wx.showToast({ title: '暂无待填随访任务', icon: 'none', duration: 2500 }); return; }
     this.setData({ submitting: true });
     try {
       await api.submitSurvey({ operId: this.data.formOperId, painScore: this.data.painScore,
@@ -39,9 +40,9 @@ Page({
         comment: this.data.comment,
         idempotencyKey: 'mp-' + this.data.formOperId + '-' + Date.now() });
       this.setData({ comment: '', formOperId: '' });
-      wx.showToast({ title: '随访已提交，谢谢配合' });
-      this.load();
-    } catch (e) { wx.showToast({ title: e.message || '提交失败', icon: 'none' }); }
+      wx.showToast({ title: '随访已提交' });
+      await this.load();
+    } catch (e) { wx.showToast({ title: e.message || '提交失败', icon: 'none', duration: 2500 }); }
     this.setData({ submitting: false });
   }
 });

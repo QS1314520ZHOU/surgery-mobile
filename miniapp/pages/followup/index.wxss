@@ -21,3 +21,10 @@
 .hist:nth-child(4n+3) .hist-head .ico { background: var(--ico-g-bg); color: var(--ico-g); }
 .hist:nth-child(4n) .hist-head .ico { background: var(--ico-a-bg); color: var(--ico-a); }
 .hist:nth-child(4n+1) .hist-head .ico { background: var(--ico-p-bg); color: var(--ico-p); }
+
+/* 第四轮审计：任务名/历史名长时断行，状态胶囊不被挤走 */
+.task-name { word-break: break-word; }
+.task-head .tag-row { flex-shrink: 0; }
+.hist-comment { white-space: pre-wrap; word-break: break-word; }
+.page.font-large .task-name { font-size: 32rpx; }
+.page.font-xlarge .task-name { font-size: 35rpx; }

@@ -12,7 +12,7 @@
       @if (ackError) { <p class="error ack-error" role="alert">{{ ackError }}</p> }
       @for (m of list; track m.id) {
         <article class="msg-row" [class.unread]="!m.read" [class.read]="m.read" [class.need-ack]="m.needAck && !m.ackedAt">
-          <button type="button" class="msg-main" [disabled]="markingId===m.id" (click)="open(m)"
+          <button type="button" class="msg-main" [disabled]="!!markingId" (click)="open(m)"
             [attr.aria-label]="m.title + (m.read ? '，已读' : '，未读')">
             <span class="ico-block blue" aria-hidden="true"><ui-icon name="bell" /></span>
             <span class="msg-main-text">
@@ -33,7 +33,7 @@
                 <p class="ack-receipt">✓ 已确认收到 · {{ m.ackedAt | date:'MM-dd HH:mm' }}</p>
               } @else {
                 <p class="ack-hint">这是重要变更通知，请确认收到，医护端可查看回执。</p>
-                <button type="button" class="btn ack-confirm-btn" [disabled]="ackingId===m.id" (click)="ack(m)">
+                <button type="button" class="btn ack-confirm-btn" [disabled]="!!ackingId" (click)="ack(m)">
                   {{ ackingId===m.id ? '确认中…' : '确认收到' }}</button>
               }
             </div>

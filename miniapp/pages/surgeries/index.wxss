@@ -5,3 +5,8 @@
 .surg:nth-child(4n+2) .name-row .ico { background: var(--ico-g-bg); color: var(--ico-g); }
 .surg:nth-child(4n+3) .name-row .ico { background: var(--ico-a-bg); color: var(--ico-a); }
 .surg:nth-child(4n) .name-row .ico { background: var(--ico-p-bg); color: var(--ico-p); }
+
+/* 第四轮审计：长手术名断行；大字号跟随 */
+.surg .name { word-break: break-word; }
+.page.font-large .surg .name { font-size: 38rpx; }
+.page.font-xlarge .surg .name { font-size: 42rpx; }

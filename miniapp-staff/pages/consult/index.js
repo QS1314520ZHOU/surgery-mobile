@@ -44,12 +44,12 @@ Page({
   },
   async reply(e) {
     const m = this.data.list[e.currentTarget.dataset.index];
+    if (!m || m.busy) return;
     const text = ((this.data.replies[m.id]) || '').trim();
-    if (!text) { wx.showToast({ title: '请填写回复内容', icon: 'none' }); return; }
-    if (m.busy) return;
+    if (!text) { wx.showToast({ title: '请填写回复内容', icon: 'none', duration: 2500 }); return; }
     m.busy = true; this.setData({ list: this.data.list });
     try { await api.replyConsult(m.id, text); wx.showToast({ title: '已回复' }); }
-    catch (err) { wx.showToast({ title: err.message || '回复失败', icon: 'none' }); }
+    catch (err) { wx.showToast({ title: err.message || '回复失败', icon: 'none', duration: 2500 }); }
     this.load();
   },
   onTransferNote(e) {
@@ -67,7 +67,7 @@ Page({
       if (action === 'transfer') await api.transferConsult(m.id, note);
       else await api.resolveConsult(m.id, note);
       wx.showToast({ title: action === 'transfer' ? '已转人工' : '已办结' });
-    } catch (err) { wx.showToast({ title: err.message || '操作失败', icon: 'none' }); }
+    } catch (err) { wx.showToast({ title: err.message || '操作失败', icon: 'none', duration: 2500 }); }
     this.load();
   },
   openPatient(e) {

@@ -23,15 +23,19 @@ export class BindPage {
   demoCode = '';
   error = '';
   loading = false;
+  smsSending = false;
 
   sendSms(): void {
+    if (this.smsSending || this.loading) return;
     this.error = '';
-    if (!this.visitID || !this.name) {
+    if (!this.visitID.trim() || !this.name.trim()) {
       this.error = '请先填写住院号和姓名';
       return;
     }
-    this.api.sendSms({ visitID: this.visitID, name: this.name }).subscribe({
+    this.smsSending = true;
+    this.api.sendSms({ visitID: this.visitID.trim(), name: this.name.trim() }).subscribe({
       next: (res) => {
+        this.smsSending = false;
         if (res.code === 0) {
           this.demoCode = res.data.demoCode;
           this.smsCode = res.data.demoCode;
@@ -39,23 +43,26 @@ export class BindPage {
           this.error = res.message;
         }
       },
-      error: () => (this.error = '发送失败，请检查后端服务'),
+      error: () => {
+        this.smsSending = false;
+        this.error = '发送失败，请检查后端服务';
+      },
     });
   }
 
   submit(): void {
     this.error = '';
-    if (!this.visitID || !this.name) {
+    if (!this.visitID.trim() || !this.name.trim()) {
       this.error = '请输入住院号和姓名';
       return;
     }
     this.loading = true;
     this.api
       .bind({
-        visitID: this.visitID,
-        name: this.name,
-        idCardLast4: this.idCardLast4 || undefined,
-        smsCode: this.smsCode || undefined,
+        visitID: this.visitID.trim(),
+        name: this.name.trim(),
+        idCardLast4: this.idCardLast4.trim() || undefined,
+        smsCode: this.smsCode.trim() || undefined,
       })
       .subscribe({
         next: (res) => {

@@ -14,14 +14,14 @@
     <view class="group-label">账号登录</view>
     <view class="field">
       <label>工号</label>
-      <input class="input" placeholder="请输入工号" value="{{loginName}}" data-field="loginName" bindinput="onInput" />
+      <input placeholder-class="ph" class="input" placeholder="请输入工号" value="{{loginName}}" data-field="loginName" bindinput="onInput" confirm-type="next" />
     </view>
     <view class="field">
       <label>密码</label>
-      <input class="input" password placeholder="请输入密码" value="{{password}}" data-field="password" bindinput="onInput" confirm-type="done" bindconfirm="submit" />
+      <input placeholder-class="ph" class="input" password placeholder="请输入密码" value="{{password}}" data-field="password" bindinput="onInput" confirm-type="done" bindconfirm="submit" />
     </view>
     <view wx:if="{{error}}" class="notice danger">{{error}}</view>
-    <button class="btn btn-block" loading="{{loading}}" disabled="{{loading}}" bindtap="submit">登录</button>
+    <button class="btn btn-block" loading="{{loading}}" disabled="{{loading}}" bindtap="submit" hover-class="is-hover" hover-stay-time="80">登录</button>
     <view class="note-block" style="margin:26rpx 0 0">安全说明：小程序内不保存口令。仅限院内医护使用，患者数据请勿外传。</view>
   </view>
   <view class="card">

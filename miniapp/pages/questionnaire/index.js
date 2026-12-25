@@ -13,7 +13,7 @@ const FIELDS = [
 Page({
   data: { loading: true, error: '', surgeries: [], surgeryIndex: 0, operId: '',
     fields: FIELDS, answers: {}, existing: null, reviewLabel: '', canEdit: true,
-    submitting: false, formError: '' },
+    submitting: false, formError: '', missing: {} },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
@@ -46,20 +46,29 @@ Page({
   pickSurgery(e) {
     const idx = Number(e.detail.value);
     this.setData({ surgeryIndex: idx, operId: this.data.surgeries[idx].operId,
-      existing: null, answers: {}, formError: '' });
+      existing: null, answers: {}, formError: '', missing: {} });
     this.loadExisting();
   },
   input(e) {
+    const key = e.currentTarget.dataset.key;
     const answers = Object.assign({}, this.data.answers);
-    answers[e.currentTarget.dataset.key] = e.detail.value;
-    this.setData({ answers });
+    answers[key] = e.detail.value;
+    const missing = Object.assign({}, this.data.missing);
+    if (String(e.detail.value || '').trim()) delete missing[key];
+    this.setData({ answers, missing,
+      formError: Object.keys(missing).length ? this.data.formError : '' });
   },
   async submit() {
     if (this.data.submitting || !this.data.operId || !this.data.canEdit) return;
     const required = FIELDS.slice(0, 5);
-    const missing = required.filter(f => !String(this.data.answers[f.key] || '').trim()).map(f => f.label);
-    if (missing.length) { this.setData({ formError: '请填写：' + missing.join('、') + '（没有请填“无”）' }); return; }
-    this.setData({ submitting: true, formError: '' });
+    const missingFields = required.filter(f => !String(this.data.answers[f.key] || '').trim());
+    if (missingFields.length) {
+      const missing = {}; missingFields.forEach(f => { missing[f.key] = true; });
+      this.setData({ missing,
+        formError: '请填写：' + missingFields.map(f => f.label).join('、') + '（没有请填“无”）' });
+      return;
+    }
+    this.setData({ submitting: true, formError: '', missing: {} });
     try {
       await api.submitPreopQuestionnaire(this.data.operId, this.data.answers);
       wx.showToast({ title: '问卷已提交' });

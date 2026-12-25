@@ -23,7 +23,7 @@
     </div>
     <form (ngSubmit)="ask(question)">
       <input name="question" [(ngModel)]="question" maxlength="300" placeholder="输入功能问题" aria-label="功能问题" />
-      <button class="send" type="submit" [disabled]="busy || !question.trim()">发送</button>
+      <button class="send" type="submit" [disabled]="busy || !question.trim()">{{ busy ? '发送中…' : '发送' }}</button>
     </form>
 
     <section class="knowledge" aria-label="今日工作汇总">
@@ -197,7 +197,7 @@
                   <button type="button" class="send" [disabled]="!!reviewingId"
                     (click)="reviewEntry(e, 'reviewed')">{{ reviewingId === e.id ? '提交中…' : '审核通过' }}</button>
                   <button type="button" class="entry-return-btn" [disabled]="!!reviewingId"
-                    (click)="reviewEntry(e, 'returned')">退回</button>
+                    (click)="reviewEntry(e, 'returned')">{{ reviewingId === e.id ? '提交中…' : '退回' }}</button>
                 </div>
               }
             </article>
@@ -208,7 +208,8 @@
       <form class="entry-form" (ngSubmit)="createEntry()">
         <h3>新建知识条目</h3>
         <input name="entryTitle" [(ngModel)]="newEntry.title" maxlength="120"
-          placeholder="条目标题，如：术前禁食禁饮说明" aria-label="条目标题" [disabled]="creatingEntry" />
+          placeholder="条目标题，如：术前禁食禁饮说明" aria-label="条目标题" [disabled]="creatingEntry" aria-required="true"
+          [attr.aria-invalid]="entriesError && !newEntry.title.trim() ? true : null" />
         <div class="entry-form-row">
           <select name="entryStage" [(ngModel)]="newEntry.stage" aria-label="适用阶段" [disabled]="creatingEntry">
             <option value="preop">术前</option>
@@ -220,7 +221,8 @@
             placeholder="来源（可选，如：麻醉科宣教）" aria-label="条目来源" [disabled]="creatingEntry" />
         </div>
         <textarea name="entryBody" [(ngModel)]="newEntry.body" rows="4" maxlength="4000"
-          placeholder="条目正文（审核通过后供检索与助手引用）" aria-label="条目正文" [disabled]="creatingEntry"></textarea>
+          placeholder="条目正文（审核通过后供检索与助手引用）" aria-label="条目正文" [disabled]="creatingEntry" aria-required="true"
+          [attr.aria-invalid]="entriesError && !newEntry.body.trim() ? true : null"></textarea>
         <button class="send entry-create-btn" type="submit"
           [disabled]="creatingEntry || !newEntry.title.trim() || !newEntry.body.trim()">
           {{ creatingEntry ? '新建中…' : '新建条目（待审核）' }}

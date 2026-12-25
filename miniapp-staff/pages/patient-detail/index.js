@@ -86,7 +86,7 @@ Page({
       wx.showToast({ title: target ? '已确认' : '已取消' });
       this.loadChecks(); this.loadCompleteness();
     } catch (err) {
-      wx.showToast({ title: err.message || '保存失败，已回滚', icon: 'none' });
+      wx.showToast({ title: err.message || '保存失败，已回滚', icon: 'none', duration: 2500 });
       c.busy = false; this.setData({ checks: this.data.checks });
     }
   },
@@ -117,16 +117,17 @@ Page({
   },
   onQComment(e) { this.setData({ qComment: e.detail.value }); },
   async reviewQuestionnaire(e) {
+    if (this.data.qBusy) return;
     const status = e.currentTarget.dataset.status;
     if (status === 'need_more' && !this.data.qComment.trim()) {
-      wx.showToast({ title: '请填写需补充说明', icon: 'none' }); return;
+      wx.showToast({ title: '请填写需补充说明', icon: 'none', duration: 2500 }); return;
     }
     this.setData({ qBusy: status });
     try {
       await api.reviewQuestionnaire(this.data.operId, status, this.data.qComment.trim());
       wx.showToast({ title: status === 'reviewed' ? '已审核通过' : '已退回补充' });
       this.loadQuestionnaire();
-    } catch (err) { wx.showToast({ title: err.message || '审核失败', icon: 'none' }); }
+    } catch (err) { wx.showToast({ title: err.message || '审核失败', icon: 'none', duration: 2500 }); }
     this.setData({ qBusy: '' });
   },
   async loadPrep() {
@@ -156,14 +157,15 @@ Page({
   async publishPrep() {
     const items = this.data.prepItems.filter(i => i.title.trim())
       .map(i => ({ title: i.title.trim(), detail: i.detail.trim() }));
-    if (!items.length || this.data.prepBusy) { wx.showToast({ title: '至少填写一条准备事项', icon: 'none' }); return; }
+    if (this.data.prepBusy) return;
+    if (!items.length) { wx.showToast({ title: '至少填写一条准备事项', icon: 'none', duration: 2500 }); return; }
     this.setData({ prepBusy: true });
     try {
       await api.publishPrep(this.data.operId, items);
       wx.showToast({ title: '已发布给患者' });
       this.setData({ prepItems: [{ title: '', detail: '' }] });
       this.loadPrep(); this.loadCompleteness();
-    } catch (e) { wx.showToast({ title: e.message || '发布失败', icon: 'none' }); }
+    } catch (e) { wx.showToast({ title: e.message || '发布失败', icon: 'none', duration: 2500 }); }
     this.setData({ prepBusy: false });
   },
   async loadSummary() {
@@ -179,6 +181,7 @@ Page({
   onSummaryInput(e) { this.setData({ summary: e.detail.value }); },
   onReviewComment(e) { this.setData({ reviewComment: e.detail.value }); },
   async generateSummary() {
+    if (this.data.summaryBusy) return;
     this.setData({ summaryBusy: 'gen' });
     try {
       const s = await api.generateSummary(this.data.operId);
@@ -186,35 +189,37 @@ Page({
         aiDraft: (s && s.aiDraft) || '', aiMode: (s && s.aiMode) || '', aiModel: (s && s.aiModel) || '',
         summaryDisclaimer: (s && s.disclaimer) || '草稿需医护审核后使用，不构成医疗结论。' });
       wx.showToast({ title: '草稿已生成' });
-    } catch (e) { wx.showToast({ title: e.message || '生成失败', icon: 'none' }); }
+    } catch (e) { wx.showToast({ title: e.message || '生成失败', icon: 'none', duration: 2500 }); }
     this.setData({ summaryBusy: '' });
   },
   adoptAiDraft() {
     if (!this.data.aiDraft) return;
     this.setData({ summary: this.data.aiDraft });
-    wx.showToast({ title: '已填入编辑区，未自动保存', icon: 'none' });
+    wx.showToast({ title: '已填入编辑区，未自动保存', icon: 'none', duration: 2500 });
   },
   async saveSummary() {
-    if (!this.data.summary.trim()) { wx.showToast({ title: '草稿内容为空', icon: 'none' }); return; }
+    if (this.data.summaryBusy) return;
+    if (!this.data.summary.trim()) { wx.showToast({ title: '草稿内容为空', icon: 'none', duration: 2500 }); return; }
     this.setData({ summaryBusy: 'save' });
     try {
       await api.saveSummary(this.data.operId, this.data.summary);
-      wx.showToast({ title: '已保存（待审核）' });
+      wx.showToast({ title: '已保存（待审核）', icon: 'none', duration: 2500 });
       this.loadSummary();
-    } catch (e) { wx.showToast({ title: e.message || '保存失败', icon: 'none' }); }
+    } catch (e) { wx.showToast({ title: e.message || '保存失败', icon: 'none', duration: 2500 }); }
     this.setData({ summaryBusy: '' });
   },
   async reviewSummary(e) {
+    if (this.data.summaryBusy) return;
     const result = e.currentTarget.dataset.result;
     if (result === 'returned' && !this.data.reviewComment.trim()) {
-      wx.showToast({ title: '请填写退回意见', icon: 'none' }); return;
+      wx.showToast({ title: '请填写退回意见', icon: 'none', duration: 2500 }); return;
     }
     this.setData({ summaryBusy: result });
     try {
       await api.reviewSummary(this.data.operId, result, this.data.reviewComment.trim());
       wx.showToast({ title: result === 'approved' ? '审核通过' : '已退回' });
       this.loadSummary();
-    } catch (err) { wx.showToast({ title: err.message || '审核失败（未保存的草稿不可审核）', icon: 'none' }); }
+    } catch (err) { wx.showToast({ title: err.message || '审核失败（未保存的草稿不可审核）', icon: 'none', duration: 2500 }); }
     this.setData({ summaryBusy: '' });
   }
 });

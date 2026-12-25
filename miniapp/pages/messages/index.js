@@ -40,7 +40,7 @@ Page({
     if (m.type === 'schedule_change' || m.type === 'change') {
       // 变更详情：先展示变更内容，再进进度页
       wx.showModal({ title: m.title || '排班变更', content: m.content || '安排有变更，请查看手术进度确认。',
-        confirmText: '查看进度', cancelText: '知道了',
+        confirmText: '查看进度', cancelText: '知道了', confirmColor: '#1e6fd9',
         success: r => { if (r.confirm && m.operId) wx.navigateTo({
           url: '/pages/progress/index?operId=' + encodeURIComponent(m.operId) }); } });
       return;
@@ -54,7 +54,7 @@ Page({
     if (!m || m.acking) return;
     m.acking = true; this.setData({ list: this.data.list });
     try { await api.ackMessage(m.id); wx.showToast({ title: '已确认收到' }); }
-    catch (err) { wx.showToast({ title: err.message || '确认失败', icon: 'none' }); }
-    this.load();
+    catch (err) { wx.showToast({ title: err.message || '确认失败', icon: 'none', duration: 2500 }); }
+    await this.load();
   }
 });

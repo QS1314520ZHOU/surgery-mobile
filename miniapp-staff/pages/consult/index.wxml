@@ -3,12 +3,12 @@
   <view class="filter-card">
     <view class="sec-head"><view class="ico a">✉</view>
       <view class="sec-main"><view class="h2">咨询留言</view><view class="sec-sub">回复患者咨询 · 超出范围转人工</view></view>
-      <view><text wx:if="{{pendingCount}}" class="tag amber">{{pendingCount}} 待回复</text>
+      <view class="sec-side"><text wx:if="{{pendingCount}}" class="tag amber">{{pendingCount}} 待回复</text>
       <text wx:if="{{transferredCount}}" class="tag">{{transferredCount}} 已转人工</text></view></view>
     <view class="filter-label">留言状态</view>
     <view class="chips">
       <view wx:for="{{filters}}" wx:key="key" class="chip {{filter === item.key ? 'on' : ''}}"
-        data-key="{{item.key}}" bindtap="setFilter">{{item.label}}</view>
+        data-key="{{item.key}}" bindtap="setFilter" hover-class="is-hover" hover-stay-time="80">{{item.label}}</view>
     </view>
   </view>
   <view wx:if="{{loading}}" class="state">
@@ -20,7 +20,7 @@
     <view class="s-ico">!</view>
     <view class="s-title">{{error}}</view>
     <view class="s-desc">咨询留言未能加载，可重试。</view>
-    <button class="btn ghost" bindtap="load">重试</button>
+    <button class="btn ghost" bindtap="load" hover-class="is-hover" hover-stay-time="80">重试</button>
   </view>
   <view wx:elif="{{!list.length}}" class="state">
     <view class="s-ico">✉</view>
@@ -49,26 +49,26 @@
       <view class="form-block">
       <view class="field">
         <label>回复内容</label>
-        <textarea class="textarea" placeholder="填写回复（不作诊断/用药等医疗结论）"
+        <textarea placeholder-class="ph" class="textarea" placeholder="填写回复（不作诊断/用药等医疗结论）"
           data-id="{{item.id}}" bindinput="onReply" maxlength="1000" />
       </view>
       <view class="btn-row">
-        <button wx:if="{{item.operId}}" class="btn sm ghost" data-oper-id="{{item.operId}}" bindtap="openPatient">患者详情</button>
-        <button class="btn sm mint" loading="{{item.busy}}" data-index="{{index}}" bindtap="reply">发送回复</button>
+        <button wx:if="{{item.operId}}" class="btn sm ghost" disabled="{{item.busy}}" data-oper-id="{{item.operId}}" bindtap="openPatient" hover-class="is-hover" hover-stay-time="80">患者详情</button>
+        <button class="btn sm mint" loading="{{item.busy}}" disabled="{{item.busy}}" data-index="{{index}}" bindtap="reply" hover-class="is-hover" hover-stay-time="80">发送回复</button>
       </view>
       </view>
       <view class="group-label">转人工处理</view>
       <view class="form-block">
       <view class="field">
         <label>转人工 / 办结说明</label>
-        <input class="input" placeholder="{{item.transferStatus === 'transferred' ? '办结说明（可选）' : '转人工说明（可选）'}}"
+        <input placeholder-class="ph" class="input" placeholder="{{item.transferStatus === 'transferred' ? '办结说明（可选）' : '转人工说明（可选）'}}"
           data-id="{{item.id}}" bindinput="onTransferNote" maxlength="500" />
       </view>
       <view class="btn-row">
-        <button wx:if="{{item.transferStatus === 'none'}}" class="btn sm ghost" loading="{{item.busy}}"
-          data-index="{{index}}" data-action="transfer" bindtap="transferAct">超出范围 · 转人工</button>
-        <button wx:if="{{item.transferStatus === 'transferred'}}" class="btn sm mint" loading="{{item.busy}}"
-          data-index="{{index}}" data-action="resolve" bindtap="transferAct">转人工办结</button>
+        <button wx:if="{{item.transferStatus === 'none'}}" class="btn sm ghost" loading="{{item.busy}}" disabled="{{item.busy}}"
+          data-index="{{index}}" data-action="transfer" bindtap="transferAct" hover-class="is-hover" hover-stay-time="80">超出范围 · 转人工</button>
+        <button wx:if="{{item.transferStatus === 'transferred'}}" class="btn sm mint" loading="{{item.busy}}" disabled="{{item.busy}}"
+          data-index="{{index}}" data-action="resolve" bindtap="transferAct" hover-class="is-hover" hover-stay-time="80">转人工办结</button>
       </view>
       </view>
     </block>

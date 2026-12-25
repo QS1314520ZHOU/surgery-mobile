@@ -9,8 +9,8 @@ page {
   --alt: #f4f8ff;
   --next-bg: #eef5ff;
   --ink: #1f2a37;
-  --muted: #66788c;
-  --faint: #98a8bc;
+  --muted: #5d6f83;
+  --faint: #647b92;
   --line: #d6e2f0;
   --line-soft: #eef3fa;
   --ok: #2e9e5b;
@@ -21,9 +21,9 @@ page {
   --danger: #d93025;
   --danger-bg: #fde8e6;
   --ico-b-bg: #e3eefc; --ico-b: #1e6fd9;
-  --ico-g-bg: #e4f4ec; --ico-g: #2e9e5b;
-  --ico-a-bg: #fdf0e2; --ico-a: #e8710a;
-  --ico-p-bg: #f0e9fb; --ico-p: #7a5fc0;
+  --ico-g-bg: #e4f4ec; --ico-g: #1e7a43;
+  --ico-a-bg: #fdf0e2; --ico-a: #a85400;
+  --ico-p-bg: #f0e9fb; --ico-p: #6548a8;
   --shadow: 0 4rpx 16rpx rgba(23, 74, 139, .06);
   background: var(--bg);
   color: var(--ink);
@@ -347,3 +347,71 @@ page {
 /* 加载图标呼吸，与静态空状态/错误态区分 */
 .state.loading::before { animation: state-pulse 1.2s ease-in-out infinite; }
 @keyframes state-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+
+/* ---- 第四轮审计：长文本溢出 / 点击区 / 禁用态 / 对比度 / 大字号覆盖 ---- */
+/* 长文本断行：标题、副行、值列不挤走标签与箭头；正文保留换行 */
+.hero .title, .hero .sub, .h2, .sub-h, .head-sub, .list-row .t, .list-row .s,
+.entry .e-title, .entry .e-desc, .lr-title, .lr-sub, .next-v, .node .label,
+.empty .et, .empty .ed { word-break: break-word; }
+.info-row .v { min-width: 0; word-break: break-word; }
+.tag { max-width: 100%; box-sizing: border-box; word-break: break-all; }
+.tag-row { min-width: 0; }
+.desc-box, .notice, .stale-text { white-space: pre-wrap; }
+/* 点击区补到 88rpx（375px 屏约 44px）：胶囊/页签原约 63rpx、小按钮 70rpx */
+.chip { padding: 22rpx 28rpx; }
+.tab { padding: 22rpx 6rpx; overflow: hidden; text-overflow: ellipsis; }
+.btn.sm { min-height: 88rpx; line-height: 88rpx; min-width: 160rpx; box-sizing: border-box; }
+.retry-link { padding: 24rpx 6rpx 24rpx 16rpx; margin: -12rpx 0; }
+.next { min-height: 88rpx; box-sizing: border-box; }
+/* 点击反馈：此前全站无 hover-class，view/text 类入口按下无任何反馈 */
+.btn-hover { opacity: .85; }
+.tap-hover { opacity: .65; }
+.chips.disabled { opacity: .55; }
+/* 禁用/加载：灰底深灰字替代半透明蓝（白字在淡蓝上对比仅约 2.4:1） */
+.btn[disabled], .btn.danger-ghost[disabled] { opacity: 1; background: var(--bg); color: var(--muted); }
+textarea.input[disabled] { color: var(--ink); } /* 只读答案保持可读，靠灰底区分 */
+.input.err { border-color: var(--danger); background: #fff7f6; }
+.field-err { color: #b3261e; font-size: 25rpx; font-weight: 600; margin-top: 10rpx; }
+.ph { color: var(--muted); font-size: 26rpx; }
+.input.area { min-height: 136rpx; } /* 两行 placeholder 不被裁 */
+/* 对比度：箭头/hero 副字/危险字/徽标字形加深（muted/faint/图标色已调 token） */
+.chev, .arrow { color: #7d95ae; }
+.hero .sub { color: rgba(255, 255, 255, .95); }
+.hero .muted, .hero .small { color: rgba(255, 255, 255, .92); }
+.hero .info-row .k { color: rgba(255, 255, 255, .92); }
+.hero .phase { background: rgba(0, 0, 0, .18); }
+.tag.danger, .btn.danger-ghost, .notice.danger { color: #b3261e; }
+.ok-line .ok-ico { background: #1e7a43; }
+.state.err::before { color: var(--amber-ink); }
+.stale::before { background: var(--amber-ink); }
+.num-badge { color: var(--blue-deep); }
+.node.pending .label { color: var(--muted); }
+.timeline .node.pending .time { color: var(--muted); }
+.empty-inline .e-ico { color: var(--blue-deep); }
+/* 大字号覆盖补齐：此前页签/hero/卡片标题/说明块等不随字号档变化 */
+.page.font-large .tab { font-size: 30rpx; }
+.page.font-xlarge .tab { font-size: 33rpx; }
+.page.font-large .hero .title { font-size: 40rpx; }
+.page.font-xlarge .hero .title { font-size: 44rpx; }
+.page.font-large .hero .sub { font-size: 29rpx; }
+.page.font-xlarge .hero .sub { font-size: 32rpx; }
+.page.font-large .hero .phase, .page.font-large .phase { font-size: 27rpx; }
+.page.font-xlarge .hero .phase, .page.font-xlarge .phase { font-size: 30rpx; }
+.page.font-large .desc-box, .page.font-large .notice, .page.font-large .stale { font-size: 29rpx; }
+.page.font-xlarge .desc-box, .page.font-xlarge .notice, .page.font-xlarge .stale { font-size: 32rpx; }
+.page.font-large .info-row { font-size: 30rpx; }
+.page.font-xlarge .info-row { font-size: 33rpx; }
+.page.font-large .next-v { font-size: 30rpx; }
+.page.font-xlarge .next-v { font-size: 33rpx; }
+.page.font-large .empty .et, .page.font-large .state .s-title { font-size: 34rpx; }
+.page.font-xlarge .empty .et, .page.font-xlarge .state .s-title { font-size: 38rpx; }
+.page.font-large .empty .ed, .page.font-large .state .s-desc { font-size: 28rpx; }
+.page.font-xlarge .empty .ed, .page.font-xlarge .state .s-desc { font-size: 31rpx; }
+.page.font-large .group-title { font-size: 31rpx; }
+.page.font-xlarge .group-title { font-size: 34rpx; }
+.page.font-large .group-label { font-size: 29rpx; }
+.page.font-xlarge .group-label { font-size: 32rpx; }
+.page.font-large .metric, .page.font-large .kpi-lab, .page.font-large .stat .lab { font-size: 27rpx; }
+.page.font-xlarge .metric, .page.font-xlarge .kpi-lab, .page.font-xlarge .stat .lab { font-size: 30rpx; }
+.page.font-large .share-scope { font-size: 30rpx; }
+.page.font-xlarge .share-scope { font-size: 33rpx; }

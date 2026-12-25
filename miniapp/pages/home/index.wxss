@@ -60,3 +60,20 @@
 .cancelled-text { flex: 1; min-width: 0; }
 .prep-foot { padding-top: 14rpx; border-top: 2rpx solid var(--line-soft);
   font-size: 24rpx; }
+
+/* 第四轮审计：手术名/确认标题断行；待随访「去填写」不被挤压；步骤标签对比；编号徽标字色 */
+.surg-name, .ack-title { word-break: break-word; }
+.ack-card .card-head > .muted { flex-shrink: 0; }
+.step-label { color: var(--muted); }
+.prep-num { color: var(--blue-deep); }
+.prep-item:nth-child(4n+3) .prep-num { color: #1e7a43; }
+.prep-item:nth-child(4n) .prep-num { color: #a85400; }
+.prep-item:nth-child(4n+1) .prep-num { color: #6548a8; }
+.page.font-large .surg-name { font-size: 40rpx; }
+.page.font-xlarge .surg-name { font-size: 44rpx; }
+.page.font-large .ack-title { font-size: 32rpx; }
+.page.font-xlarge .ack-title { font-size: 35rpx; }
+.page.font-large .step-label { font-size: 27rpx; }
+.page.font-xlarge .step-label { font-size: 30rpx; }
+.page.font-large .grid-label { font-size: 28rpx; }
+.page.font-xlarge .grid-label { font-size: 31rpx; }

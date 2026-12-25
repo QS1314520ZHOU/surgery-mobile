@@ -6,6 +6,7 @@ Page({
   },
   onInput(e) { this.setData({ [e.currentTarget.dataset.field]: e.detail.value, error: '' }); },
   async submit() {
+    if (this.data.loading) return;
     const { loginName, password } = this.data;
     if (!loginName.trim() || !password) { this.setData({ error: '请输入工号和密码' }); return; }
     this.setData({ loading: true, error: '' });

@@ -2,9 +2,9 @@
   <view class="card card-accent">
     <view class="search-row">
       <view class="ico ico-sm b">查</view>
-      <input class="input" placeholder="姓名 / 住院号 / 手术名称" value="{{q}}"
+      <input placeholder-class="ph" class="input" placeholder="姓名 / 住院号 / 手术名称" value="{{q}}"
         bindinput="onInput" confirm-type="search" bindconfirm="load" />
-      <button class="btn sm" bindtap="load">查询</button>
+      <button class="btn sm" loading="{{loading}}" disabled="{{loading}}" bindtap="load" hover-class="is-hover" hover-stay-time="80">查询</button>
     </view>
     <view class="meta-row">
       <text class="muted small">按姓名、住院号或手术名称检索</text>
@@ -20,7 +20,7 @@
     <view class="s-ico">!</view>
     <view class="s-title">{{error}}</view>
     <view class="s-desc">患者列表未能加载，可重试。</view>
-    <button class="btn ghost" bindtap="load">重试</button>
+    <button class="btn ghost" bindtap="load" hover-class="is-hover" hover-stay-time="80">重试</button>
   </view>
   <view wx:elif="{{!list.length}}" class="state">
     <view class="s-ico">○</view>
@@ -29,7 +29,7 @@
   </view>
   <block wx:else>
   <view wx:for="{{shownList}}" wx:key="operId" class="card {{item.urgent ? 'urgent' : ''}}"
-    data-oper-id="{{item.operId}}" bindtap="openPatient">
+    data-oper-id="{{item.operId}}" bindtap="openPatient" hover-class="is-hover" hover-stay-time="80">
     <view class="list-row" style="border-bottom:none;padding:0">
       <view class="ava {{item.urgent ? 'danger' : 'b'}}">◉</view>
       <view class="lr-main">
@@ -49,6 +49,6 @@
       </view>
     </view>
   </view>
-  <button wx:if="{{shownList.length < list.length}}" class="btn ghost btn-block" bindtap="loadMore">加载更多</button>
+  <button wx:if="{{shownList.length < list.length}}" class="btn ghost btn-block" bindtap="loadMore" hover-class="is-hover" hover-stay-time="80">加载更多</button>
   </block>
 </view>

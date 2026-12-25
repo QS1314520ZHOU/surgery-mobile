@@ -2751,3 +2751,121 @@ input.visit-note { min-height: 48px; }
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e6fd9' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 8a8 8 0 1 0 1 8 M20 3v5h-5'/%3E%3C/svg%3E");
   animation: staff-pulse 1.2s ease-in-out infinite;
 }
+
+/* ============================================================
+   第四次审计（换角度）：长文本溢出 / 禁用与点击态 / 校验提示 /
+   小屏挤压 / 点击区 / 对比度。只改样式层，不改业务语义。
+   ============================================================ */
+/* 对比度：--ink-3 #98a8bc 在白底仅 2.42:1，却承载 12px 元信息、
+   底栏未选中项与 placeholder；加深到白底 5.32:1、浅蓝底 4.78:1。
+   橙/绿/紫/红胶囊小字同理加深（图标块色同步，保证图形 ≥3:1）。 */
+:root { --ink-3: #5a6d82; }
+.bottom-nav a { color: var(--ink-3); }
+.tl-item:not(.done) .tl-label { color: var(--ink-3); }
+.page-header .sub, .head-sub { color: rgba(255,255,255,.95); }
+.tag-chip.is-pending, .tag-chip.is-overdue-tag, .conflict-tag,
+.tag-chip.is-high, .tag-chip.level.is-high, .tag-chip.is-missing { color: #93500a; }
+.case-card .conflict-line, .due-overdue, .timeline-bar em,
+.timeline-bar em.overlap-em, .filters button.overdue-chip { color: #93500a; }
+.filters button.overdue-chip.active { background: #93500a; border-color: #93500a; color: #fff; }
+.badge.urgent, .urgent-tag, .next-urgent, .status.is-alert,
+.case-info .urgent-tag { color: #b42318; }
+.tone-green, .mint, .ico-block.tone-green, .ava.tone-green { color: #22703f; }
+.tone-amber, .sand, .ico-block.tone-amber { color: #93500a; }
+.tone-violet, .violet, .ico-block.tone-violet { color: #6b4fb0; }
+a.board-row:nth-of-type(4n+2) .board-room, a.board-row:nth-of-type(4n+2) .board-room .rno { color: #22703f; }
+a.board-row:nth-of-type(4n+3) .board-room, a.board-row:nth-of-type(4n+3) .board-room .rno { color: #93500a; }
+a.board-row:nth-of-type(4n) .board-room, a.board-row:nth-of-type(4n) .board-room .rno { color: #6b4fb0; }
+.row-arrow, .menu a::after { color: var(--ink-3); }
+
+/* 长文本溢出：患者名/手术名/待办标题/来源等长串（英文、编号、无空格）
+   此前多处无 overflow-wrap，flex 子项 min-width:auto 会撑破卡片。
+   临床信息不做省略截断，改为可断行完整展示。 */
+.board-name, .board-op, .board-meta, .case-card h3, .case-info strong,
+.next-card strong, .next-card p, .detail-head .nm, .detail-head .sub,
+.visit-name, .visit-meta, .note .lb, .note .body, .handover-route,
+.knowledge-head h3, .knowledge-snippet, .doc-line .k, .kv .k,
+.stats-meta strong, .metric-label, .metric-value, .reason-row > span:first-of-type,
+.summary-section strong, .head-title, .head-sub, .page-header h1, .page-header .sub,
+.mini-kpi-main small, .login-brand small, .room-row > span:first-child {
+  overflow-wrap: anywhere;
+}
+.board-room { min-width: 0; }
+.board-room .rno, .board-room .rlab, .board-room .idx {
+  max-width: 100%; overflow-wrap: anywhere; text-align: center;
+}
+.case-info, .case-dept, .note-tags, .visit-tags { min-width: 0; }
+.tag-chip, .badge, .phase-tag, .status, .meta-dept, .case-info span,
+.case-dept span, .note-meta span, .knowledge-meta span, .bubble-sources span,
+.summary-meta span, .stats-meta strong {
+  max-width: 100%; overflow-wrap: anywhere;
+}
+.note-meta span, .knowledge-meta span { text-align: left; }
+.doc-line { grid-template-columns: minmax(0, 38%) minmax(0, 1fr); }
+.kv > div { grid-template-columns: 84px minmax(0, 1fr); }
+.kv .v { min-width: 0; }
+.survey-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.metric-grid, .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.metric, .metric-card { min-width: 0; }
+.stats-meta div { min-width: 0; }
+.stats-meta strong { min-width: 0; }
+/* 表格行（手术间利用/人员工作量）：auto 列在窄屏会把首列挤没 */
+.room-row { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+.room-row > span { min-width: 0; overflow-wrap: anywhere; }
+.workload-table .room-row { grid-template-columns: minmax(0, 1fr) auto; }
+.bar-row .dept-name { flex: 0 1 84px; min-width: 0; }
+.bar-row .cnt { flex: 0 0 auto; }
+.reason-row { min-width: 0; }
+.reason-row .c { flex: 0 0 auto; }
+
+/* 小屏挤压：顶栏长姓名/角色与退出按钮、快捷入口 nowrap、助手表单行 */
+.staff-brand { flex: 1; min-width: 0; }
+.head-text { flex: 1; }
+.shortcuts a { white-space: normal; text-align: center; overflow-wrap: anywhere; }
+.summary-section { min-height: 44px; }
+.summary-section span { flex: 0 0 auto; text-align: right; }
+@media (max-width: 380px) {
+  .room-row { gap: 4px 8px; font-size: 13px; }
+  .dept-row .dept-name { flex-basis: 64px; }
+  .handover-confirm-bar span { flex-basis: 100%; }
+  .note-actions > *, .summary-actions > * { flex: 1 1 120px; }
+}
+
+/* 点击区 ≥44：顶栏按钮/刷新此前 40、「已完成」胶囊 36、重试约 43 */
+.page-header .logout, .staff-header button, .back { min-height: 44px; }
+.staff-header .refresh { min-width: 44px; min-height: 44px; }
+.done-btn { min-height: 44px; }
+.btn, .retry-btn, .process-btn, .note-link, .send { min-height: 44px; }
+.batch-check { min-height: 44px; }
+
+/* 禁用/加载/点击态一致性：此前仅部分按钮有 not-allowed 光标，
+   输入框禁用态各页不一（有的无任何视觉变化） */
+button:disabled, input:disabled, select:disabled, textarea:disabled,
+fieldset:disabled { cursor: not-allowed; }
+input:disabled, select:disabled, textarea:disabled {
+  opacity: .6; color: var(--ink-2); background: #eef3fa;
+}
+input[type="checkbox"]:disabled { opacity: .55; background: transparent; }
+button:not(:disabled):active, .note-link:active, .handover-oper-link:active,
+.summary-section:active, .timeline-unscheduled a:active { transform: scale(.98); }
+.filters button:not(:disabled):active, .view-switch button:not(:disabled):active,
+.stats-day:not(:disabled):active, .doc-tab:not(:disabled):active,
+.entry-filters button:not(:disabled):active { transform: none; background: var(--primary-soft); }
+.filters button.active:not(:disabled):active { background: var(--primary-deep); }
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled):active, .note-link:active, .case-card:active,
+  .board-row:active, .shortcuts a:active .shortcut-icon { transform: none; }
+}
+
+/* 表单校验提示一致性：错误/成功条统一行高与断行，长后端消息不撑破；
+   aria-invalid 字段红框（此前校验失败只剩顶部一条提示，字段本身无标记） */
+.error, .entry-error, .visit-feedback, .entry-feedback, .summary-feedback {
+  line-height: 1.6; overflow-wrap: anywhere;
+}
+input[aria-invalid="true"], textarea[aria-invalid="true"], select[aria-invalid="true"] {
+  border-color: #b42318; box-shadow: 0 0 0 3px rgba(217,48,37,.14);
+}
+.handover-confirm-bar .note-link { flex: 1 1 auto; }
+/* 时间轴条固定宽 132 且 left 最高 96%，靠右台次会溢出轨道被滚动区裁切；
+   给画板预留条宽的右侧滚动空间（各行轨道等宽，刻度对齐不变）。 */
+.timeline-board { padding-right: 136px; }

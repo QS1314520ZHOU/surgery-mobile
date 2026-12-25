@@ -59,6 +59,10 @@ export class SettingsPage implements OnInit {
       error:err=>{ this.loading=false; this.error=err?.error?.message||'加载失败，请检查网络后重试'; }
     });
   }
+  avatarInitial(){
+    const name=(this.profile?.name||'').trim();
+    return name ? Array.from(name)[0] : '患';
+  }
   bindingLabel(){
     const s=this.profile?.bindingStatus;
     if(!s) return this.profile?'已绑定':'—';

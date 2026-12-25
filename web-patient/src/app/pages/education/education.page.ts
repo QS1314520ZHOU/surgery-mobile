@@ -12,6 +12,7 @@ export class EducationPage implements OnInit {
   speech=inject(SpeechService);
   items:EducationItem[]=[]; openId=''; loading=true; error='';
   stage:EducationStage='all';
+  private loadSeq=0;
   stages:{value:EducationStage;label:string}[]=[
     {value:'all',label:'全部'},{value:'preop',label:'术前'},
     {value:'day',label:'手术当天'},{value:'postop',label:'术后'}];
@@ -19,8 +20,10 @@ export class EducationPage implements OnInit {
   setStage(s:EducationStage){ if(this.stage===s) return; this.stage=s; this.load(); }
   load(){
     this.loading=true; this.error='';
+    const seq=++this.loadSeq;
     this.api.education(this.stage).subscribe({
       next:res=>{
+        if(seq!==this.loadSeq) return;
         this.loading=false;
         if(res.code!==0){ this.error=res.message||'加载失败'; this.items=[]; return; }
         let items=res.data.items||[];
@@ -29,7 +32,7 @@ export class EducationPage implements OnInit {
         this.items=items;
         this.openId=this.items[0]?.id||'';
       },
-      error:err=>{ this.loading=false; this.items=[]; this.error=err?.error?.message||'加载失败，请检查网络后重试'; }
+      error:err=>{ if(seq!==this.loadSeq) return; this.loading=false; this.items=[]; this.error=err?.error?.message||'加载失败，请检查网络后重试'; }
     });
   }
   toggle(id:string){ this.openId=this.openId===id?'':id; if(this.openId!==id) this.speech.stop(); }

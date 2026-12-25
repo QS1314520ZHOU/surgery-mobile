@@ -20,8 +20,8 @@
           </select>
         </div>
         <div class="field">
-          <label>疼痛程度（0 不痛 – 10 剧痛）</label>
-          <div class="pain-row">
+          <span class="field-label" id="rd-pain-label">疼痛程度（0 不痛 – 10 剧痛）</span>
+          <div class="pain-row" role="group" aria-labelledby="rd-pain-label">
             @for (i of [0,1,2,3,4,5,6,7,8,9,10]; track i) {
               <button type="button" class="pain" [class.on]="pain === i" [attr.aria-pressed]="pain === i"
                 [disabled]="submitting" (click)="pain = i">{{ i }}</button>
@@ -29,8 +29,8 @@
           </div>
         </div>
         <div class="field">
-          <label>下床活动</label>
-          <div class="seg">
+          <span class="field-label">下床活动</span>
+          <div class="seg" role="group" aria-label="下床活动">
             @for (o of ['可自主活动','需搀扶','卧床为主']; track o) {
               <button type="button" [class.on]="activity === o" [attr.aria-pressed]="activity === o"
                 [disabled]="submitting" (click)="activity = o">{{ o }}</button>
@@ -44,7 +44,7 @@
         </div>
         <p class="self-report-note">日记为患者自报记录，帮助您和医护了解恢复趋势；如疼痛明显加重或不适，请直接联系医护。</p>
         @if (error) { <p class="error" role="alert">{{ error }}</p> }
-        @if (submitted) { <p class="ok-tip">已记录</p> }
+        @if (submitted) { <p class="ok-tip" role="status">已记录</p> }
         <button class="btn" type="button" [disabled]="submitting || !operId" (click)="submit()">
           {{ submitting ? '保存中…' : '保存日记' }}</button>
       </div>

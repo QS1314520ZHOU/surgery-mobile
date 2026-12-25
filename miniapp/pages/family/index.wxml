@@ -1,11 +1,11 @@
 <view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state loading">加载中…</view>
   <view wx:elif="{{invalid}}"><view class="empty"><view class="ico lg p">♡</view><view class="et">链接不可用</view><view class="ed">{{invalid}}</view></view></view>
-  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <block wx:elif="{{view}}">
     <view class="hero">
-      <text class="phase">{{view.phaseLabel}}</text>
-      <view class="title">{{view.patientNameMasked}} 的手术进度</view>
+      <text wx:if="{{view.phaseLabel}}" class="phase">{{view.phaseLabel}}</text>
+      <view class="title">{{view.patientNameMasked || '患者'}} 的手术进度</view>
       <view class="info-rows">
         <view class="info-row"><text class="k">计划时间</text><text class="v strong">{{view.planTimeText}}</text></view>
         <view wx:if="{{view.roomName}}" class="info-row"><text class="k">手术间</text><text class="v">{{view.roomName}}</text></view>
@@ -31,6 +31,6 @@
     <view class="ico lg p">♡</view>
     <view class="et">暂无手术进度</view>
     <view class="ed">进度更新后会显示在这里，可稍后刷新查看。</view>
-    <button class="btn ghost" bindtap="load">刷新</button>
+    <button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">刷新</button>
   </view>
 </view>

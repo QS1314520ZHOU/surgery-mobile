@@ -1,9 +1,11 @@
 @if (toast(); as t) {
-  <button type="button" class="realtime-toast" role="status" aria-live="polite" (click)="openToast()">
-    <span class="realtime-toast-dot" aria-hidden="true"></span>
-    <span class="realtime-toast-text">{{ t.title }}</span>
-    <span class="realtime-toast-go">查看 ›</span>
-    <span class="realtime-toast-close" role="button" aria-label="关闭提示" (click)="dismissToast($event)">✕</span>
-  </button>
+  <div class="realtime-toast" role="status" aria-live="polite">
+    <button type="button" class="realtime-toast-main" (click)="openToast()">
+      <span class="realtime-toast-dot" aria-hidden="true"></span>
+      <span class="realtime-toast-text">{{ t.title }}</span>
+      <span class="realtime-toast-go">查看 ›</span>
+    </button>
+    <button type="button" class="realtime-toast-close" aria-label="关闭提示" (click)="dismissToast($event)">✕</button>
+  </div>
 }
 <router-outlet />

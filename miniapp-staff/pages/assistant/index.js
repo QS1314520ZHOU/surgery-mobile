@@ -14,8 +14,9 @@ Page({
   onPullDownRefresh() { this.loadEntries().then(() => wx.stopPullDownRefresh()); },
   onQ(e) { this.setData({ q: e.detail.value }); },
   async search() {
+    if (this.data.searching) return;
     const q = this.data.q.trim();
-    if (!q) { wx.showToast({ title: '请输入检索关键词', icon: 'none' }); return; }
+    if (!q) { wx.showToast({ title: '请输入检索关键词', icon: 'none', duration: 2500 }); return; }
     this.setData({ searching: true, searchError: '', searched: true });
     try {
       const data = await api.knowledgeSearch(q);
@@ -45,9 +46,10 @@ Page({
   onForm(e) { this.setData({ ['form.' + e.currentTarget.dataset.field]: e.detail.value }); },
   setStage(e) { this.setData({ 'form.stage': e.currentTarget.dataset.key }); },
   async createEntry() {
+    if (this.data.creating) return;
     const f = this.data.form;
     if (!f.title.trim() || !f.body.trim()) {
-      wx.showToast({ title: '标题与正文必填', icon: 'none' }); return;
+      wx.showToast({ title: '标题与正文必填', icon: 'none', duration: 2500 }); return;
     }
     this.setData({ creating: true });
     try {
@@ -56,7 +58,7 @@ Page({
       wx.showToast({ title: '已提交，待审核' });
       this.setData({ showForm: false, form: { title: '', body: '', stage: 'preop', source: '' }, entryFilter: 'pending' });
       this.loadEntries();
-    } catch (e) { wx.showToast({ title: e.message || '新建失败', icon: 'none' }); }
+    } catch (e) { wx.showToast({ title: e.message || '新建失败', icon: 'none', duration: 2500 }); }
     this.setData({ creating: false });
   },
   onComment(e) {
@@ -67,16 +69,16 @@ Page({
   async reviewEntry(e) {
     const { index, result } = e.currentTarget.dataset;
     const en = this.data.entries[index];
+    if (!en || en.busy) return;
     const comment = ((this.data.comments[en.id]) || '').trim();
     if (result === 'returned' && !comment) {
-      wx.showToast({ title: '请填写退回意见', icon: 'none' }); return;
+      wx.showToast({ title: '请填写退回意见', icon: 'none', duration: 2500 }); return;
     }
-    if (en.busy) return;
     en.busy = true; this.setData({ entries: this.data.entries });
     try {
       await api.reviewKnowledgeEntry(en.id, result, comment || undefined);
       wx.showToast({ title: result === 'approved' ? '审核通过' : '已退回' });
-    } catch (err) { wx.showToast({ title: err.message || '审核失败', icon: 'none' }); }
+    } catch (err) { wx.showToast({ title: err.message || '审核失败', icon: 'none', duration: 2500 }); }
     this.loadEntries();
   }
 });

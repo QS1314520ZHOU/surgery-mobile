@@ -39,3 +39,13 @@
 .src .time { margin-top: 4rpx; }
 /* 服务异常气泡淡橙，与正常回答白气泡区分 */
 .bubble.err { background: var(--amber-bg); color: var(--amber-ink); }
+
+/* 第四轮审计：气泡保留换行；来源长标题/模型名断行；提问按钮定宽不挤输入框 */
+.bubble { white-space: pre-wrap; }
+.src-name { word-break: break-word; }
+.mode-line .muted { word-break: break-all; }
+.ask-btn { min-width: 144rpx; box-sizing: border-box; }
+.page.font-large .bubble { font-size: 31rpx; }
+.page.font-xlarge .bubble { font-size: 34rpx; }
+.page.font-large .src { font-size: 30rpx; }
+.page.font-xlarge .src { font-size: 33rpx; }

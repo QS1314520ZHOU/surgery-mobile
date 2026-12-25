@@ -1,10 +1,10 @@
 <view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state loading">加载中…</view>
-  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
-  <view wx:elif="{{!progress}}"><view class="empty"><view class="ico lg b">◷</view><view class="et">暂无手术进度</view><view class="ed">手术排班确定后，进度节点会显示在这里。</view><button class="btn ghost" bindtap="load">刷新</button></view></view>
+  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:elif="{{!progress}}"><view class="empty"><view class="ico lg b">◷</view><view class="et">暂无手术进度</view><view class="ed">手术排班确定后，进度节点会显示在这里。</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">刷新</button></view></view>
   <block wx:else>
     <view class="hero">
-      <text class="phase">{{progress.phaseLabel}}</text>
+      <text wx:if="{{progress.phaseLabel}}" class="phase">{{progress.phaseLabel}}</text>
       <view class="title">手术进度</view>
       <view class="info-rows">
         <view class="info-row"><text class="k">计划时间</text><text class="v strong">{{progress.planTimeText}}</text></view>

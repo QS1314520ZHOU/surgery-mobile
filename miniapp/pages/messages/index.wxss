@@ -17,3 +17,11 @@
 
 /* 审计：未读圆点改宝蓝，红色只留急诊 */
 .dot { background: var(--blue); }
+
+/* 第四轮审计：长标题/正文断行保留换行；5 页签大字号时换行两排不截断 */
+.msg .title { word-break: break-word; }
+.msg-body { white-space: pre-wrap; word-break: break-word; }
+.page.font-large .tabs, .page.font-xlarge .tabs { flex-wrap: wrap; }
+.page.font-large .tab, .page.font-xlarge .tab { flex: 1 1 30%; }
+.page.font-large .msg .title { font-size: 32rpx; }
+.page.font-xlarge .msg .title { font-size: 35rpx; }

@@ -4,23 +4,27 @@
     <div class="sub">与手麻系统账号一致</div>
   </div>
   <div class="content">
-    <div class="form-panel">
+    <form class="form-panel" (ngSubmit)="submit()">
       <div class="login-brand"><span class="ico-block tone-blue"><ui-icon name="pulse" /></span><span><strong>手麻账号登录</strong><small>医护工作台 · 排班 / 患者 / 待办</small></span></div>
       <div class="field">
-        <label>工号 / 登录名 / 姓名</label>
-        <input [(ngModel)]="loginName" placeholder="手麻系统登录名" />
+        <label for="login-name">工号 / 登录名 / 姓名</label>
+        <input id="login-name" name="loginName" [(ngModel)]="loginName" placeholder="手麻系统登录名"
+          autocomplete="username" autocapitalize="none" aria-required="true"
+          [attr.aria-invalid]="error && !loginName.trim() ? true : null" [disabled]="loading" />
       </div>
       <div class="field">
-        <label>密码</label>
-        <input type="password" [(ngModel)]="password" placeholder="手麻系统密码" />
+        <label for="login-password">密码</label>
+        <input id="login-password" name="password" type="password" [(ngModel)]="password" placeholder="手麻系统密码"
+          autocomplete="current-password" aria-required="true"
+          [attr.aria-invalid]="error && !password ? true : null" [disabled]="loading" />
       </div>
       @if (error) {
-        <p class="error">{{ error }}</p>
+        <p class="error" role="alert">{{ error }}</p>
       }
-      <button class="btn" type="button" [disabled]="loading" (click)="submit()">
-        {{ loading ? '登录中' : '登录' }}
+      <button class="btn" type="submit" [disabled]="loading">
+        {{ loading ? '登录中…' : '登录' }}
       </button>
-    </div>
+    </form>
     <div class="login-tiles" aria-hidden="true">
       <span><span class="ico-block tone-blue"><ui-icon name="calendar" /></span>排班</span>
       <span><span class="ico-block tone-green"><ui-icon name="user" /></span>患者</span>

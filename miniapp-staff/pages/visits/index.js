@@ -51,7 +51,7 @@ Page({
         await api.recordVisit(v.operId, note, action === 'done' ? 'done' : 'pending');
         wx.showToast({ title: action === 'done' ? '访视已完成' : '已退回待访视' });
       }
-    } catch (err) { wx.showToast({ title: err.message || '操作失败', icon: 'none' }); }
+    } catch (err) { wx.showToast({ title: err.message || '操作失败', icon: 'none', duration: 2500 }); }
     this.load();
   },
   toggleSelect(e) {
@@ -66,9 +66,9 @@ Page({
     this.setData({ batchBusy: true });
     try {
       const r = await api.batchAssignVisits(operIds);
-      wx.showToast({ title: '已分配 ' + ((r && r.assigned) || 0) + ' 台' + (r && r.skipped ? '，跳过 ' + r.skipped : ''), icon: 'none' });
+      wx.showToast({ title: '已分配 ' + ((r && r.assigned) || 0) + ' 台' + (r && r.skipped ? '，跳过 ' + r.skipped : ''), icon: 'none', duration: 2500 });
       this.setData({ selected: {}, selectedCount: 0 });
-    } catch (err) { wx.showToast({ title: err.message || '批量分配失败', icon: 'none' }); }
+    } catch (err) { wx.showToast({ title: err.message || '批量分配失败', icon: 'none', duration: 2500 }); }
     this.setData({ batchBusy: false });
     this.load();
   },

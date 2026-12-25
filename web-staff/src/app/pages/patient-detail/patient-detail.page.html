@@ -256,7 +256,8 @@
           <div class="summary-disclaimer" role="note">
             <strong>AI润色草稿，需医护审核</strong>@if (aiModel) { · {{ aiModel }} }
             <p class="ai-draft-text">{{ aiDraft }}</p>
-            <button type="button" class="note-link summary-btn" (click)="adoptAiDraft()">采用到编辑区（不自动保存）</button>
+            <button type="button" class="note-link summary-btn" (click)="adoptAiDraft()"
+              [disabled]="summaryGenerating || summarySaving || !!summaryReviewing">采用到编辑区（不自动保存）</button>
           </div>
         }
         <label class="summary-label" for="summary-content">草稿内容（可编辑）</label>

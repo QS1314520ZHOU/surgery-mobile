@@ -51,11 +51,12 @@ Page({
     this.setData({ items });
   },
   async create() {
+    if (this.data.creating) return;
     const f = this.data.form;
     const items = this.data.items.filter(i => i.title.trim())
       .map(i => ({ title: i.title.trim(), detail: i.detail.trim(), priority: i.priority }));
-    if (!f.toStaff.trim()) { wx.showToast({ title: '请填写接收人', icon: 'none' }); return; }
-    if (!items.length) { wx.showToast({ title: '至少填写一条交接事项', icon: 'none' }); return; }
+    if (!f.toStaff.trim()) { wx.showToast({ title: '请填写接收人', icon: 'none', duration: 2500 }); return; }
+    if (!items.length) { wx.showToast({ title: '至少填写一条交接事项', icon: 'none', duration: 2500 }); return; }
     this.setData({ creating: true });
     try {
       await api.createHandover({ toStaff: f.toStaff.trim(), toStaffId: f.toStaffId.trim() || undefined,
@@ -64,7 +65,7 @@ Page({
       this.setData({ showForm: false, items: [{ title: '', detail: '', priority: 'normal' }],
         form: { toStaff: '', toStaffId: '', shiftDate: fmt.todayStr(), note: '' }, box: 'out' });
       this.load();
-    } catch (e) { wx.showToast({ title: e.message || '创建失败', icon: 'none' }); }
+    } catch (e) { wx.showToast({ title: e.message || '创建失败', icon: 'none', duration: 2500 }); }
     this.setData({ creating: false });
   },
   async confirmItem(e) {
@@ -74,7 +75,7 @@ Page({
     if (!it || it.confirmed || it.busy) return;
     it.busy = true; this.setData({ list: this.data.list });
     try { await api.confirmHandoverItem(h.id, idx); wx.showToast({ title: '已逐项确认' }); }
-    catch (err) { wx.showToast({ title: err.message || '确认失败（仅接收人可确认）', icon: 'none' }); }
+    catch (err) { wx.showToast({ title: err.message || '确认失败（仅接收人可确认）', icon: 'none', duration: 2500 }); }
     this.load();
   },
   async confirmAll(e) {
@@ -82,7 +83,7 @@ Page({
     if (!h || h.busy) return;
     h.busy = true; this.setData({ list: this.data.list });
     try { await api.confirmHandover(h.id); wx.showToast({ title: '整单已确认接收' }); }
-    catch (err) { wx.showToast({ title: err.message || '确认失败（仅接收人可确认）', icon: 'none' }); }
+    catch (err) { wx.showToast({ title: err.message || '确认失败（仅接收人可确认）', icon: 'none', duration: 2500 }); }
     this.load();
   }
 });

@@ -8,29 +8,38 @@
       <div class="card-head"><span class="ico-block blue" aria-hidden="true"><ui-icon name="user" /></span><span class="card-head-main"><strong>绑定患者信息</strong><small>填写住院号与姓名，再用短信验证码确认</small></span></div>
       <ol class="mini-steps" aria-label="绑定步骤"><li class="cur">填写信息</li><li>短信验证</li><li>进入服务</li></ol>
       <div class="field">
-        <label>住院号</label>
-        <input [(ngModel)]="visitID" placeholder="请输入住院号" inputmode="numeric" />
+        <label for="bind-visit">住院号</label>
+        <input id="bind-visit" [(ngModel)]="visitID" placeholder="请输入住院号" inputmode="numeric"
+          autocomplete="off" [disabled]="loading"
+          [class.field-invalid]="!!error && !visitID.trim()"
+          [attr.aria-invalid]="!!error && !visitID.trim() ? true : null" />
       </div>
       <div class="field">
-        <label>姓名</label>
-        <input [(ngModel)]="name" placeholder="患者姓名" />
+        <label for="bind-name">姓名</label>
+        <input id="bind-name" [(ngModel)]="name" placeholder="患者姓名"
+          autocomplete="name" [disabled]="loading"
+          [class.field-invalid]="!!error && !name.trim()"
+          [attr.aria-invalid]="!!error && !name.trim() ? true : null" />
       </div>
       <div class="field">
-        <label>身份证后四位（选填）</label>
-        <input [(ngModel)]="idCardLast4" placeholder="如 774X" maxlength="4" />
+        <label for="bind-idcard">身份证后四位（选填）</label>
+        <input id="bind-idcard" [(ngModel)]="idCardLast4" placeholder="如 774X" maxlength="4"
+          autocomplete="off" [disabled]="loading" />
       </div>
       <div class="field">
-        <label>短信验证码</label>
+        <label for="bind-sms">短信验证码</label>
         <div class="sms-row">
-          <input [(ngModel)]="smsCode" placeholder="6 位数字" inputmode="numeric" />
-          <button class="sms-btn" type="button" (click)="sendSms()">获取验证码</button>
+          <input id="bind-sms" [(ngModel)]="smsCode" placeholder="6 位数字" inputmode="numeric"
+            maxlength="6" autocomplete="one-time-code" [disabled]="loading" />
+          <button class="sms-btn" type="button" [disabled]="smsSending || loading" (click)="sendSms()">
+            {{ smsSending ? '发送中…' : '获取验证码' }}</button>
         </div>
       </div>
       @if (demoCode) {
-        <p class="demo-tip num">演示验证码 {{ demoCode }}（已自动填入）</p>
+        <p class="demo-tip num" role="status">演示验证码 {{ demoCode }}（已自动填入）</p>
       }
       @if (error) {
-        <p class="error">{{ error }}</p>
+        <p class="error" role="alert">{{ error }}</p>
       }
       <button class="btn" type="button" [disabled]="loading" (click)="submit()">
         {{ loading ? '绑定中…' : '绑定并进入' }}

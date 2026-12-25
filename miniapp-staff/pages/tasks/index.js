@@ -45,10 +45,14 @@ Page({
     if (action === 'transfer') {
       const res = await new Promise(r => wx.showModal({
         title: '转交待办', editable: true, placeholderText: '接收人姓名',
+        confirmText: '转交', confirmColor: '#1e6fd9',
         success: r, fail: () => r({ confirm: false })
       }));
       const toStaff = res.confirm && res.content ? res.content.trim() : '';
-      if (!toStaff) return;
+      if (!toStaff) {
+        if (res.confirm) wx.showToast({ title: '请填写接收人姓名', icon: 'none', duration: 2500 });
+        return;
+      }
       return this.run(t, () => api.transferTask(t.id, toStaff), '已转交');
     }
     if (action === 'claim') return this.run(t, () => api.claimTask(t.id), '已认领');
@@ -57,7 +61,7 @@ Page({
   async run(t, fn, okText) {
     t.busy = true; this.setData({ shown: this.data.shown });
     try { await fn(); wx.showToast({ title: okText }); }
-    catch (err) { wx.showToast({ title: err.message || '操作失败', icon: 'none' }); }
+    catch (err) { wx.showToast({ title: err.message || '操作失败', icon: 'none', duration: 2500 }); }
     this.load();
   }
 });

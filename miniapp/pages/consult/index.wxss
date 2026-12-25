@@ -15,3 +15,8 @@
 .consult-item:nth-child(4n) .card-head .ico { background: var(--ico-p-bg); color: var(--ico-p); }
 .consult-item:nth-child(4n+1) .card-head .ico { background: var(--ico-b-bg); color: var(--ico-b); }
 .consult-item:nth-child(4n+2) .card-head .ico { background: var(--ico-g-bg); color: var(--ico-g); }
+
+/* 第四轮审计：留言/回复保留换行断长串；回复头长姓名断行 */
+.content, .reply { white-space: pre-wrap; word-break: break-word; }
+.reply-meta { flex: 1; min-width: 0; word-break: break-word; }
+.warn-text { word-break: break-word; }

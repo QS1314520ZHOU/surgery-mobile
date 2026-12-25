@@ -7,7 +7,7 @@
     @else if (profile) {
       <div class="panel profile-panel">
         <div class="profile-head">
-          <span class="avatar" aria-hidden="true">{{ (profile.name || '患').charAt(0) }}</span>
+          <span class="avatar" aria-hidden="true">{{ avatarInitial() }}</span>
           <span class="profile-main">
             <strong class="profile-name">{{ profile.name || '患者' }}</strong>
             <span class="binding-tag">{{ bindingLabel() }}</span>

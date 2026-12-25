@@ -1,12 +1,12 @@
 
 <view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state loading">加载中…</view>
-  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <block wx:else>
     <view class="card">
       <view class="card-head"><text class="ico g">◷</text><view class="h2">随访任务</view></view>
       <view wx:if="{{!tasks.length}}" class="empty in-card"><view class="ico g">◷</view><view class="et">暂无随访任务</view><view class="ed">术后随访任务会出现在这里，请留意消息提醒。</view></view>
-      <view wx:for="{{tasks}}" wx:key="operId" class="task {{item.operId===formOperId ? 'active' : ''}}"
+      <view hover-class="tap-hover" hover-stay-time="80" wx:for="{{tasks}}" wx:key="operId" class="task {{item.operId===formOperId ? 'active' : ''}}"
           data-oper-id="{{item.operId}}" bindtap="chooseTask">
         <view class="task-head"><text class="ico b">◷</text>
           <view class="head-main"><view class="task-name">{{item.surgeryName || item.operName || '手术随访'}}</view>
@@ -19,21 +19,21 @@
       <view class="card-head"><text class="ico p">✎</text><view class="h2">填写随访问卷</view></view>
       <view class="group-title gt"><text class="ico ico-sm a">♡</text><text>身体感受</text></view>
       <view class="field"><label>疼痛程度（0 不痛 – 10 最痛）：{{painScore}}</label>
-        <view class="slider-box"><slider min="0" max="10" step="1" value="{{painScore}}" show-value bindchange="painChange" activeColor="#1e6fd9" /></view></view>
-      <view class="field"><label>恶心呕吐</label><view class="chips">
-        <text wx:for="{{nauseaOpts}}" wx:key="*this" class="chip {{nausea===item ? 'on' : ''}}"
+        <view class="slider-box"><slider min="0" max="10" step="1" value="{{painScore}}" show-value bindchange="painChange" activeColor="#1e6fd9" disabled="{{submitting}}" /></view></view>
+      <view class="field"><label>恶心呕吐</label><view class="chips {{submitting ? 'disabled' : ''}}">
+        <text hover-class="tap-hover" hover-stay-time="80" wx:for="{{nauseaOpts}}" wx:key="*this" class="chip {{nausea===item ? 'on' : ''}}"
           data-field="nausea" data-value="{{item}}" bindtap="chip">{{item}}</text></view></view>
       <view class="group-title gt"><text class="ico ico-sm g">↗</text><text>恢复情况</text></view>
-      <view class="field"><label>活动情况</label><view class="chips">
-        <text wx:for="{{mobilityOpts}}" wx:key="*this" class="chip {{mobility===item ? 'on' : ''}}"
+      <view class="field"><label>活动情况</label><view class="chips {{submitting ? 'disabled' : ''}}">
+        <text hover-class="tap-hover" hover-stay-time="80" wx:for="{{mobilityOpts}}" wx:key="*this" class="chip {{mobility===item ? 'on' : ''}}"
           data-field="mobility" data-value="{{item}}" bindtap="chip">{{item}}</text></view></view>
-      <view class="field"><label>睡眠</label><view class="chips">
-        <text wx:for="{{sleepOpts}}" wx:key="*this" class="chip {{sleep===item ? 'on' : ''}}"
+      <view class="field"><label>睡眠</label><view class="chips {{submitting ? 'disabled' : ''}}">
+        <text hover-class="tap-hover" hover-stay-time="80" wx:for="{{sleepOpts}}" wx:key="*this" class="chip {{sleep===item ? 'on' : ''}}"
           data-field="sleep" data-value="{{item}}" bindtap="chip">{{item}}</text></view></view>
       <view class="field"><label>补充说明（选填）</label>
-        <textarea class="input area" value="{{comment}}" bindinput="input" maxlength="500"
-          placeholder="恢复中遇到的问题" /></view>
-      <button class="btn submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submit">提交随访</button>
+        <textarea class="input area" value="{{comment}}" bindinput="input" maxlength="500" disabled="{{submitting}}"
+          placeholder="恢复中遇到的问题" placeholder-class="ph" /></view>
+      <button hover-class="btn-hover" hover-stay-time="80" class="btn submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submit">提交随访</button>
     </view>
     <view wx:if="{{history.length}}" class="card">
       <view class="card-head"><text class="ico b">☰</text><view class="h2">已提交记录</view></view>

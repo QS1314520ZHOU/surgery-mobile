@@ -38,26 +38,36 @@
         <div class="field">
           <label for="pq-allergy">过敏史（药物/食物等，没有填“无”）</label>
           <textarea id="pq-allergy" [(ngModel)]="answers.allergy" rows="2" [disabled]="submitting || !canEdit"
+            [class.field-invalid]="!!error && !(answers.allergy || '').trim()"
+            [attr.aria-invalid]="!!error && !(answers.allergy || '').trim() ? true : null"
             placeholder="如：青霉素过敏；无过敏请填“无”"></textarea>
         </div>
         <div class="field">
           <label for="pq-medication">长期用药（没有填“无”）</label>
           <textarea id="pq-medication" [(ngModel)]="answers.medication" rows="2" [disabled]="submitting || !canEdit"
+            [class.field-invalid]="!!error && !(answers.medication || '').trim()"
+            [attr.aria-invalid]="!!error && !(answers.medication || '').trim() ? true : null"
             placeholder="如：降压药每日一片；抗凝药请注明名称"></textarea>
         </div>
         <div class="field">
           <label for="pq-fasting">禁食情况</label>
           <textarea id="pq-fasting" [(ngModel)]="answers.fasting" rows="2" [disabled]="submitting || !canEdit"
+            [class.field-invalid]="!!error && !(answers.fasting || '').trim()"
+            [attr.aria-invalid]="!!error && !(answers.fasting || '').trim() ? true : null"
             placeholder="如：昨晚 22 点后未进食，今早 6 点喝了少量水"></textarea>
         </div>
         <div class="field">
           <label for="pq-smoking">吸烟饮酒</label>
           <textarea id="pq-smoking" [(ngModel)]="answers.smoking" rows="2" [disabled]="submitting || !canEdit"
+            [class.field-invalid]="!!error && !(answers.smoking || '').trim()"
+            [attr.aria-invalid]="!!error && !(answers.smoking || '').trim() ? true : null"
             placeholder="如：不吸烟不饮酒；或每日吸烟约 10 支"></textarea>
         </div>
         <div class="field">
           <label for="pq-chronic">慢性病（高血压/糖尿病等，没有填“无”）</label>
           <textarea id="pq-chronic" [(ngModel)]="answers.chronic" rows="2" [disabled]="submitting || !canEdit"
+            [class.field-invalid]="!!error && !(answers.chronic || '').trim()"
+            [attr.aria-invalid]="!!error && !(answers.chronic || '').trim() ? true : null"
             placeholder="如：高血压 5 年，血糖控制尚可"></textarea>
         </div>
         <div class="field">
@@ -67,7 +77,7 @@
         </div>
         <p class="self-report-note">以上为患者自报信息，不能代替医护问诊与术前评估；紧急情况请直接联系病房医护。</p>
         @if (error) { <p class="error" role="alert">{{ error }}</p> }
-        @if (submitted) { <p class="ok-tip">已提交，等待医护审核</p> }
+        @if (submitted) { <p class="ok-tip" role="status">已提交，等待医护审核</p> }
         @if (canEdit) {
           <button class="btn" type="button" [disabled]="submitting || !operId" (click)="submit()">
             {{ submitting ? '提交中…' : (existing ? '重新提交' : '提交问卷') }}</button>

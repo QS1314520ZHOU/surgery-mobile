@@ -26,19 +26,20 @@ Page({
     this.setData({ surgeryIndex: idx, operId: this.data.surgeries[idx].operId });
   },
   painChange(e) { this.setData({ pain: e.detail.value }); },
-  chip(e) { this.setData({ activity: e.currentTarget.dataset.value }); },
+  chip(e) { if (this.data.submitting) return;
+    this.setData({ activity: e.currentTarget.dataset.value }); },
   input(e) { this.setData({ note: e.detail.value }); },
   async submit() {
     if (this.data.submitting) return;
-    if (!this.data.operId) { wx.showToast({ title: '暂无手术记录', icon: 'none' }); return; }
+    if (!this.data.operId) { wx.showToast({ title: '暂无手术记录', icon: 'none', duration: 2500 }); return; }
     this.setData({ submitting: true });
     try {
       await api.submitRehabDiary({ operId: this.data.operId, pain: this.data.pain,
         activity: this.data.activity, note: this.data.note });
       this.setData({ note: '' });
       wx.showToast({ title: '日记已记录' });
-      this.load();
-    } catch (e) { wx.showToast({ title: e.message || '提交失败', icon: 'none' }); }
+      await this.load();
+    } catch (e) { wx.showToast({ title: e.message || '提交失败', icon: 'none', duration: 2500 }); }
     this.setData({ submitting: false });
   }
 });

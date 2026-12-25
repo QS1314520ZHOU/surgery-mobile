@@ -8,7 +8,7 @@
       </view>
     </view>
     <picker mode="date" value="{{date}}" bindchange="onDateChange">
-      <view class="picker-row picker-pill">
+      <view class="picker-row picker-pill" hover-class="is-hover" hover-stay-time="80">
         <text class="date-val">{{date}}</text>
         <text class="muted small">切换</text>
         <text class="arrow">›</text>
@@ -24,7 +24,7 @@
     <view class="s-ico">!</view>
     <view class="s-title">{{error}}</view>
     <view class="s-desc">排班未能加载，可重试。</view>
-    <button class="btn ghost" bindtap="load">重试</button>
+    <button class="btn ghost" bindtap="load" hover-class="is-hover" hover-stay-time="80">重试</button>
   </view>
   <view wx:elif="{{!rooms.length}}" class="state">
     <view class="s-ico">○</view>
@@ -35,25 +35,25 @@
     <view class="filter-card">
     <view class="search-row" style="margin-bottom:20rpx">
       <view class="ico ico-sm b">查</view>
-      <input class="input" placeholder="关键词：患者 / 手术 / 科室 / 手术间" value="{{keyword}}" bindinput="onKeyword" />
+      <input placeholder-class="ph" class="input" placeholder="关键词：患者 / 手术 / 科室 / 手术间" value="{{keyword}}" bindinput="onKeyword" confirm-type="search" />
     </view>
     <view class="filter-label">科室</view>
     <view class="chips">
-      <view wx:for="{{depts}}" wx:key="*this" class="chip {{deptFilter === item ? 'on' : ''}}" data-dept="{{item}}" bindtap="setDept">{{item}}</view>
+      <view wx:for="{{depts}}" wx:key="*this" class="chip {{deptFilter === item ? 'on' : ''}}" data-dept="{{item}}" bindtap="setDept" hover-class="is-hover" hover-stay-time="80">{{item}}</view>
     </view>
     <view class="filter-label">状态</view>
     <view class="chips">
-      <view class="chip {{!statusFilter ? 'on' : ''}}" data-status="" bindtap="setStatus">全部状态</view>
-      <view class="chip {{statusFilter === '待接' ? 'on' : ''}}" data-status="待接" bindtap="setStatus">待接台</view>
-      <view class="chip {{statusFilter === '进行中' ? 'on' : ''}}" data-status="进行中" bindtap="setStatus">进行中</view>
-      <view class="chip {{statusFilter === '已完成' ? 'on' : ''}}" data-status="已完成" bindtap="setStatus">已完成</view>
-      <view class="chip {{statusFilter === '急诊' ? 'on' : ''}}" data-status="急诊" bindtap="setStatus">急诊</view>
+      <view class="chip {{!statusFilter ? 'on' : ''}}" data-status="" bindtap="setStatus" hover-class="is-hover" hover-stay-time="80">全部状态</view>
+      <view class="chip {{statusFilter === '待接' ? 'on' : ''}}" data-status="待接" bindtap="setStatus" hover-class="is-hover" hover-stay-time="80">待接台</view>
+      <view class="chip {{statusFilter === '进行中' ? 'on' : ''}}" data-status="进行中" bindtap="setStatus" hover-class="is-hover" hover-stay-time="80">进行中</view>
+      <view class="chip {{statusFilter === '已完成' ? 'on' : ''}}" data-status="已完成" bindtap="setStatus" hover-class="is-hover" hover-stay-time="80">已完成</view>
+      <view class="chip {{statusFilter === '急诊' ? 'on' : ''}}" data-status="急诊" bindtap="setStatus" hover-class="is-hover" hover-stay-time="80">急诊</view>
     </view>
     <view class="filter-label">手术间</view>
     <view class="chips">
-      <view class="chip {{roomFilter === '全部' ? 'on' : ''}}" data-room="全部" bindtap="setRoom">全部</view>
+      <view class="chip {{roomFilter === '全部' ? 'on' : ''}}" data-room="全部" bindtap="setRoom" hover-class="is-hover" hover-stay-time="80">全部</view>
       <view wx:for="{{rooms}}" wx:key="room" class="chip {{roomFilter === item.room ? 'on' : ''}}"
-        data-room="{{item.room}}" bindtap="setRoom">{{item.room}}</view>
+        data-room="{{item.room}}" bindtap="setRoom" hover-class="is-hover" hover-stay-time="80">{{item.room}}</view>
     </view>
     </view>
     <view wx:for="{{shownRooms}}" wx:for-item="group" wx:key="room" class="card">
@@ -61,7 +61,7 @@
         <text class="tag">{{group.rows.length}} 台</text></view>
       <view class="timeline" style="margin-top:10rpx">
         <view wx:for="{{group.rows}}" wx:key="operId" class="node {{item.phaseLabel ? 'done' : 'pending'}}"
-          data-oper-id="{{item.operId}}" bindtap="openPatient">
+          data-oper-id="{{item.operId}}" bindtap="openPatient" hover-class="is-hover" hover-stay-time="80">
           <view class="row">
             <view class="label" style="flex:1"><text class="time">{{item.clockText}}</text>{{item.name || '患者'}}
               <text wx:if="{{item.urgent}}" class="tag danger">急诊</text></view>
@@ -77,7 +77,7 @@
       <view class="sec-head"><view class="ico a">!</view>
         <view class="sec-main"><view class="h2">计划时间未记录</view></view>
         <text class="tag">{{missingRows.length}} 台</text></view>
-      <view wx:for="{{missingRows}}" wx:key="operId" class="list-row" data-oper-id="{{item.operId}}" bindtap="openPatient">
+      <view wx:for="{{missingRows}}" wx:key="operId" class="list-row" data-oper-id="{{item.operId}}" bindtap="openPatient" hover-class="is-hover" hover-stay-time="80">
         <view class="ava a">○</view>
         <view class="lr-main">
           <view class="lr-title">{{item.name || '患者'}} · {{item.operName || '手术未记录'}}</view>

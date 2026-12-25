@@ -57,3 +57,18 @@
 /* 第三次审计：横幅字重与别页提示一致，查看链接用顶栏副字色 */
 .network-banner, .realtime-toast { font-weight: 600; }
 .realtime-toast-go { color: rgba(255,255,255,.85); }
+
+/* 第四次审计：toast 主体/关闭拆为并列按钮，关闭热区补到 44px；
+   与离线/恢复横幅同现时下移，不再同位置重叠。 */
+.realtime-toast { padding: 0 4px 0 14px; }
+.realtime-toast.below-banner { top: calc(80px + env(safe-area-inset-top)); }
+.realtime-toast-main {
+  display: flex; align-items: center; gap: 8px; min-height: 44px;
+  padding: 10px 0; border: 0; background: none; color: inherit;
+  font: inherit; text-align: left; cursor: pointer; min-width: 0;
+}
+.realtime-toast-close {
+  flex: none; width: 44px; height: 44px; padding: 0;
+  border: 0; background: none; color: inherit; font: inherit;
+  cursor: pointer; opacity: .85;
+}

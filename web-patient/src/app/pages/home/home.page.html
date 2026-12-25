@@ -50,7 +50,7 @@
               @if (m.ackedAt) {
                 <p class="ack-receipt">✓ 已确认收到 · {{ m.ackedAt | date:'MM-dd HH:mm' }}</p>
               } @else {
-                <button type="button" class="btn ack-confirm-btn" [disabled]="msgAckingId===m.id" (click)="ackMessage(m)">
+                <button type="button" class="btn ack-confirm-btn" [disabled]="!!msgAckingId" (click)="ackMessage(m)">
                   {{ msgAckingId===m.id ? '确认中…' : '确认收到' }}</button>
               }
             }

@@ -42,8 +42,8 @@
     <div class="form-panel">
       <div class="card-head"><span class="ico-block mint" aria-hidden="true"><ui-icon name="pulse" /></span><span class="card-head-main"><strong>填写随访问卷</strong><small>疼痛、恶心、活动与睡眠情况</small></span></div>
       <div class="field">
-        <label>关联手术</label>
-        <select [(ngModel)]="operId" class="sel">
+        <label for="survey-surgery">关联手术</label>
+        <select id="survey-surgery" [(ngModel)]="operId" class="sel" [disabled]="submitting">
           @for (s of eligible; track s.operId) {
             <option [value]="s.operId">{{ s.operName || '手术' }}（{{ s.planTime ? (s.planTime | date:'yyyy-MM-dd HH:mm') : '时间待确认' }}）</option>
           }
@@ -51,8 +51,8 @@
       </div>
 
       <div class="field">
-        <label>疼痛程度（0 不痛 – 10 剧痛）</label>
-        <div class="pain-row">
+        <span class="field-label" id="survey-pain-label">疼痛程度（0 不痛 – 10 剧痛）</span>
+        <div class="pain-row" role="group" aria-labelledby="survey-pain-label">
           @for (i of [0,1,2,3,4,5,6,7,8,9,10]; track i) {
             <button type="button" class="pain" [class.on]="painScore === i" [attr.aria-pressed]="painScore === i" [disabled]="submitting" (click)="painScore = i">{{ i }}</button>
           }
@@ -60,8 +60,8 @@
       </div>
 
       <div class="field">
-        <label>恶心呕吐</label>
-        <div class="seg">
+        <span class="field-label">恶心呕吐</span>
+        <div class="seg" role="group" aria-label="恶心呕吐">
           @for (o of ['无','轻微','明显']; track o) {
             <button type="button" [class.on]="nausea === o" [attr.aria-pressed]="nausea === o" [disabled]="submitting" (click)="nausea = o">{{ o }}</button>
           }
@@ -69,8 +69,8 @@
       </div>
 
       <div class="field">
-        <label>下床活动</label>
-        <div class="seg">
+        <span class="field-label">下床活动</span>
+        <div class="seg" role="group" aria-label="下床活动">
           @for (o of ['可自主活动','需搀扶','卧床为主']; track o) {
             <button type="button" [class.on]="mobility === o" [attr.aria-pressed]="mobility === o" [disabled]="submitting" (click)="mobility = o">{{ o }}</button>
           }
@@ -78,8 +78,8 @@
       </div>
 
       <div class="field">
-        <label>睡眠</label>
-        <div class="seg">
+        <span class="field-label">睡眠</span>
+        <div class="seg" role="group" aria-label="睡眠">
           @for (o of ['好','尚可','差']; track o) {
             <button type="button" [class.on]="sleep === o" [attr.aria-pressed]="sleep === o" [disabled]="submitting" (click)="sleep = o">{{ o }}</button>
           }
@@ -87,15 +87,16 @@
       </div>
 
       <div class="field">
-        <label>补充说明（选填）</label>
-        <textarea [(ngModel)]="comment" rows="3" placeholder="如伤口疼痛、恶心、睡眠等"></textarea>
+        <label for="survey-comment">补充说明（选填）</label>
+        <textarea id="survey-comment" [(ngModel)]="comment" rows="3" [disabled]="submitting"
+          placeholder="如伤口疼痛、恶心、睡眠等"></textarea>
       </div>
 
       @if (error) {
-        <p class="error">{{ error }}</p>
+        <p class="error" role="alert">{{ error }}</p>
       }
       @if (submitted) {
-        <p class="ok-tip">已提交</p>
+        <p class="ok-tip" role="status">已提交</p>
       }
       <button class="btn" type="button" [disabled]="submitting || !operId" (click)="submit()">
         {{ submitting ? '提交中…' : '提交反馈' }}</button>

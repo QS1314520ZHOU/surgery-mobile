@@ -1,7 +1,7 @@
 
 <view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state loading">加载中…</view>
-  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <block wx:else>
     <view class="card">
       <view class="card-head"><text class="ico p">♡</text><view class="h2">新建家属授权</view></view>
@@ -12,14 +12,14 @@
           value="{{surgeryIndex}}" bindchange="pickSurgery">
           <view class="input picker"><text>{{surgeries[surgeryIndex].label}}</text><text class="chev">›</text></view></picker>
         <view wx:else class="empty-inline no-surg"><text class="e-ico">◷</text><text>暂无手术安排，排班确定后可创建授权。</text></view></view>
-      <view class="field"><label>授权范围</label><view class="chips">
-        <text wx:for="{{scopeOpts}}" wx:key="v" class="chip {{scope===item.v ? 'on' : ''}}"
+      <view class="field"><label>授权范围</label><view class="chips {{creating ? 'disabled' : ''}}">
+        <text hover-class="tap-hover" hover-stay-time="80" wx:for="{{scopeOpts}}" wx:key="v" class="chip {{scope===item.v ? 'on' : ''}}"
           data-field="scope" data-value="{{item.v}}" bindtap="chip">{{item.label}}</text></view></view>
-      <view class="field"><label>有效期</label><view class="chips">
-        <text wx:for="{{hourOpts}}" wx:key="v" class="chip {{hours===item.v ? 'on' : ''}}"
+      <view class="field"><label>有效期</label><view class="chips {{creating ? 'disabled' : ''}}">
+        <text hover-class="tap-hover" hover-stay-time="80" wx:for="{{hourOpts}}" wx:key="v" class="chip {{hours===item.v ? 'on' : ''}}"
           data-field="hours" data-value="{{item.v}}" bindtap="chip">{{item.label}}</text></view></view>
-      <button class="btn submit" loading="{{creating}}" disabled="{{creating}}" bindtap="create">创建授权</button>
-      <button wx:if="{{sharePath}}" class="btn ghost submit" open-type="share">分享给家属</button>
+      <button hover-class="btn-hover" hover-stay-time="80" class="btn submit" loading="{{creating}}" disabled="{{creating}}" bindtap="create">创建授权</button>
+      <button hover-class="btn-hover" hover-stay-time="80" wx:if="{{sharePath}}" class="btn ghost submit" open-type="share">分享给家属</button>
     </view>
     <view class="card">
       <view class="card-head"><text class="ico a">☰</text><view class="h2">授权记录</view></view>
@@ -31,7 +31,7 @@
             <text class="share-scope">{{item.scopeLabel}}</text></view>
           <view class="time share-exp">创建 {{item.createdText}} · 到期 {{item.expiresText}}</view>
         </view>
-        <button wx:if="{{item.status==='active'}}" class="btn danger-ghost sm"
+        <button hover-class="btn-hover" hover-stay-time="80" wx:if="{{item.status==='active'}}" class="btn danger-ghost sm" loading="{{revoking===item.shareToken}}" disabled="{{!!revoking}}"
           data-token="{{item.shareToken}}" bindtap="revoke">撤销</button>
       </view>
     </view>

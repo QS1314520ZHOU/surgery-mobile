@@ -9,3 +9,8 @@
 .center-text { flex: 1; min-width: 0; }
 .foot { padding-top: 16rpx; border-top: 2rpx solid var(--line-soft); }
 .foot::before { content: '◷ '; color: var(--faint); }
+
+/* 第四轮审计：节点标签长时不挤时间胶囊；等候提示保留换行 */
+.node-row .label { flex: 1; min-width: 0; word-break: break-word; }
+.node-row .time { flex-shrink: 0; }
+.tip { white-space: pre-wrap; word-break: break-word; }

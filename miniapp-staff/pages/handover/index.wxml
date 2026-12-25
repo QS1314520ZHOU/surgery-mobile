@@ -3,12 +3,12 @@
   <view class="filter-card">
     <view class="sec-head"><view class="ico g">↔</view>
       <view class="sec-main"><view class="h2">交接班</view><view class="sec-sub">发出与逐项确认接收</view></view>
-      <button class="btn sm" bindtap="toggleForm">{{showForm ? '收起' : '新建交接'}}</button></view>
+      <button class="btn sm" disabled="{{creating}}" bindtap="toggleForm" hover-class="is-hover" hover-stay-time="80">{{showForm ? '收起' : '新建交接'}}</button></view>
     <view class="filter-label">交接箱</view>
     <view class="chips">
       <view wx:for="{{boxes}}" wx:key="key" class="chip {{box === item.key ? 'on' : ''}}"
-        data-key="{{item.key}}" bindtap="setBox">{{item.label}}</view>
-      <view class="chip {{onlyUnconfirmed ? 'on' : ''}}" bindtap="toggleUnconfirmed">仅未确认</view>
+        data-key="{{item.key}}" bindtap="setBox" hover-class="is-hover" hover-stay-time="80">{{item.label}}</view>
+      <view class="chip {{onlyUnconfirmed ? 'on' : ''}}" bindtap="toggleUnconfirmed" hover-class="is-hover" hover-stay-time="80">仅未确认</view>
     </view>
   </view>
 
@@ -16,31 +16,30 @@
     <view class="sec-head"><view class="ico g">↔</view><view class="sec-main"><view class="h2">新建交接</view></view></view>
     <view class="group-label">接收信息</view>
     <view class="field"><label>接收人姓名（必填）</label>
-      <input class="input" placeholder="接收人姓名" value="{{form.toStaff}}" data-field="toStaff" bindinput="onForm" /></view>
+      <input placeholder-class="ph" class="input" placeholder="接收人姓名" value="{{form.toStaff}}" data-field="toStaff" bindinput="onForm" /></view>
     <view class="field"><label>接收人工号（可选，建议填写）</label>
-      <input class="input" placeholder="接收人工号" value="{{form.toStaffId}}" data-field="toStaffId" bindinput="onForm" /></view>
+      <input placeholder-class="ph" class="input" placeholder="接收人工号" value="{{form.toStaffId}}" data-field="toStaffId" bindinput="onForm" /></view>
     <view class="field"><label>班次日期</label>
       <picker mode="date" value="{{form.shiftDate}}" bindchange="onShiftDate">
-        <view class="input picker-row"><text>{{form.shiftDate}}</text><text class="arrow">›</text></view></picker></view>
+        <view class="input picker-row" hover-class="is-hover" hover-stay-time="80"><text>{{form.shiftDate}}</text><text class="arrow">›</text></view></picker></view>
     <view class="group-label">交接事项</view>
     <view wx:for="{{items}}" wx:key="index" class="form-block">
       <view class="row"><view class="search-row" style="gap:14rpx"><view class="ico ico-sm g">{{index + 1}}</view><text style="font-weight:600">事项 {{index + 1}}</text></view>
         <view>
-          <text class="tag {{item.priority === 'high' ? 'danger' : 'grey'}}" data-index="{{index}}" bindtap="togglePriority">
-            {{item.priority === 'high' ? '高优先级' : '普通'}}</text>
-          <text wx:if="{{items.length > 1}}" class="tag grey" data-index="{{index}}" bindtap="removeItem">删除</text>
+          <view class="tag tag-btn {{item.priority === 'high' ? 'danger' : 'grey'}}" data-index="{{index}}" bindtap="togglePriority" hover-class="is-hover" hover-stay-time="80">{{item.priority === 'high' ? '高优先级' : '普通'}}</view>
+          <view wx:if="{{items.length > 1}}" class="tag tag-btn grey" data-index="{{index}}" bindtap="removeItem" hover-class="is-hover" hover-stay-time="80">删除</view>
         </view></view>
-      <input class="input" style="margin-top:14rpx" placeholder="事项标题（必填）" value="{{item.title}}"
+      <input placeholder-class="ph" class="input" style="margin-top:14rpx" placeholder="事项标题（必填）" value="{{item.title}}"
         data-index="{{index}}" data-field="title" bindinput="onItem" />
-      <input class="input" style="margin-top:12rpx" placeholder="事项说明（可选）" value="{{item.detail}}"
-        data-index="{{index}}" data-field="detail" bindinput="onItem" />
+      <input placeholder-class="ph" class="input" style="margin-top:12rpx" placeholder="事项说明（可选）" value="{{item.detail}}"
+        data-index="{{index}}" data-field="detail" bindinput="onItem" maxlength="500" />
     </view>
     <view class="group-label">整单备注</view>
     <view class="field"><label>整单备注（可选）</label>
-      <input class="input" placeholder="备注" value="{{form.note}}" data-field="note" bindinput="onForm" /></view>
+      <input placeholder-class="ph" class="input" placeholder="备注" value="{{form.note}}" data-field="note" bindinput="onForm" maxlength="500" /></view>
     <view class="btn-row">
-      <button class="btn sm ghost" bindtap="addItem">添加事项</button>
-      <button class="btn sm mint" loading="{{creating}}" bindtap="create">发出交接</button>
+      <button class="btn sm ghost" bindtap="addItem" hover-class="is-hover" hover-stay-time="80">添加事项</button>
+      <button class="btn sm mint" loading="{{creating}}" disabled="{{creating}}" bindtap="create" hover-class="is-hover" hover-stay-time="80">发出交接</button>
     </view>
   </view>
 
@@ -53,7 +52,7 @@
     <view class="s-ico">!</view>
     <view class="s-title">{{error}}</view>
     <view class="s-desc">交接记录未能加载，可重试。</view>
-    <button class="btn ghost" bindtap="load">重试</button>
+    <button class="btn ghost" bindtap="load" hover-class="is-hover" hover-stay-time="80">重试</button>
   </view>
   <view wx:elif="{{!shownList.length}}" class="state">
     <view class="s-ico">↔</view>
@@ -74,8 +73,8 @@
     <view wx:if="{{h.note}}" class="info-line"><text class="i-k">备注</text>
       <text class="i-v">{{h.note}}</text></view>
     <view class="sub-h">交接事项</view>
-    <view wx:for="{{h.items}}" wx:key="index" class="check-row"
-      data-id="{{h.id}}" data-hindex="{{hindex}}" data-index="{{index}}" bindtap="confirmItem">
+    <view wx:for="{{h.items}}" wx:key="index" class="check-row {{item.busy ? 'is-busy' : ''}}"
+      data-id="{{h.id}}" data-hindex="{{hindex}}" data-index="{{index}}" bindtap="confirmItem" hover-class="is-hover" hover-stay-time="80">
       <view class="check-box {{item.confirmed ? 'on' : ''}}">{{item.confirmed ? '✓' : ''}}</view>
       <view style="flex:1">
         <view>{{item.title}}<text wx:if="{{item.priority === 'high'}}" class="tag amber">高优先级</text></view>
@@ -85,7 +84,7 @@
       <text wx:if="{{item.busy}}" class="muted small">确认中…</text>
     </view>
     <view wx:if="{{!h.done}}" class="btn-row">
-      <button class="btn sm mint" loading="{{h.busy}}" data-id="{{h.id}}" data-index="{{hindex}}" bindtap="confirmAll">整单确认接收</button>
+      <button class="btn sm mint" loading="{{h.busy}}" disabled="{{h.busy}}" data-id="{{h.id}}" data-index="{{hindex}}" bindtap="confirmAll" hover-class="is-hover" hover-stay-time="80">整单确认接收</button>
     </view>
     <view class="notice ok" style="margin:16rpx 0 0">逐项点击确认，仅接收人（姓名或工号匹配）可确认；全部确认后整单自动完成。</view>
   </view>

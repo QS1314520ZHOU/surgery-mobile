@@ -2330,3 +2330,153 @@ textarea::placeholder { color: var(--ink-3); opacity: .75; }
 .refresh-btn, .retry-btn, .copy-btn, .revoke-btn, .cancel-btn, .danger-btn,
 .stage-filter button, .state button { font-size: 14px; }
 .page-header .refresh-btn { font-size: 13px; }
+
+/* ============================================================
+   第四次审计（换角度：溢出/禁用/校验/确认框/小屏/点击区/对比度）
+   ============================================================ */
+
+/* 对比度：--ink-3 原 #98a8bc 在白底仅 2.42:1（12px 元信息/底栏/空状态
+   普遍在用，老年患者难读）；加深到 4.12:1，仍与 ink-2 拉开一档。
+   导航与空/加载主文案直接用 ink-2（4.54:1）。 */
+:root { --ink-3: #6b7f96; }
+.bottom-nav a { color: var(--ink-2); }
+.empty, .state-view { color: var(--ink-2); }
+.phase-label, .tl-item:not(.done) .tl-label, .mini-steps li { color: var(--ink-3); }
+/* 橙/红胶囊文字原色在淡底上 2.76/4.06:1，改深一档（图标/圆点保留原色） */
+.ack-tag, .read-tag.is-unread, .task-tag.pending, .status-tag,
+.pending-badge, .share-status.expired { color: #93500a; }
+.badge.urgent, .hero-urgent, .revoke-btn { color: #c5221a; }
+/* 顶栏副字与返回/刷新胶囊白字对比度补足 */
+.page-header .sub, .head-sub { color: rgba(255,255,255,.95); }
+.page-header .refresh-btn, .page-header .logout, .back {
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.38);
+}
+/* 占位符原 ink-3×0.75 透明度约 1.9:1，几乎看不见 */
+.field input::placeholder, textarea::placeholder, input::placeholder {
+  color: var(--ink-3); opacity: 1;
+}
+/* 已读消息整卡 opacity .75 把正文压到约 3.2:1；区分靠未读胶囊即可 */
+.msg-row.read { opacity: .92; }
+
+/* 禁用/加载态：原统一 opacity .55，蓝底白字「提交中…」仅约 2.2:1；
+   提到 .7 仍明显置灰但可读。禁用控件给 not-allowed 光标。 */
+button:disabled, .btn:disabled { opacity: .7; cursor: not-allowed; }
+/* 禁用输入框：iOS Safari 默认把文字压得极淡，术前问卷已审核只读时
+   内容必须可读——固定文字色、浅灰底，不再叠加透明度。 */
+input:disabled, select:disabled, textarea:disabled,
+.field textarea:disabled, .field .sel:disabled {
+  opacity: 1; background: #eef3fa; color: var(--ink-2);
+  -webkit-text-fill-color: var(--ink-2); cursor: not-allowed;
+}
+/* 校验未通过字段红框（与底部 .error 文案对应，不只靠文字找字段） */
+.field input.field-invalid, .field textarea.field-invalid {
+  border-color: var(--alert); background: #fff8f7;
+}
+.field input.field-invalid:focus, .field textarea.field-invalid:focus {
+  border-color: var(--alert); box-shadow: 0 0 0 3px rgba(217,48,37,.15);
+}
+/* 自动填充的黄底与白卡不搭 */
+input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 40px #fff inset;
+  -webkit-text-fill-color: var(--ink);
+}
+
+/* 点击反馈：去掉移动端默认灰色高亮，改由各控件 :active 给反馈；
+   此前重试/复制/取消/危险/分段等按钮按下无任何视觉变化。 */
+html { -webkit-tap-highlight-color: transparent; }
+button:not(:disabled):active { filter: brightness(.96); }
+.surgery-row:active, .other-row:active, .quick-links a:active,
+.service-wide.diary-entry:active,
+.edu-head:active, .msg-main:not(:disabled):active, .important-open:active,
+.check-row:active, .k-head:active { background: #f4f8ff; }
+.state button { min-height: 44px; }
+
+/* 点击区域：顶栏返回/刷新原 36px、首页/家属刷新圆钮 36px，补到 44；
+   分区头「全部消息/全部」原约 20px 高，用负边距扩热区不挪布局。 */
+.page-header .refresh-btn, .back { min-height: 44px; padding: 8px 14px; }
+.refresh-btn { min-height: 44px; }
+.home-header .refresh, .family-header .refresh {
+  width: 44px; height: 44px; padding: 0;
+  align-items: center; justify-content: center;
+}
+.section-head a, .important-section .section-head a, .prep-section .section-head a {
+  padding: 12px 4px; margin: -12px -4px;
+}
+
+/* 长文本溢出：后端长名称/长留言/长错误文案一律可断行，不撑破卡片 */
+.surgery-row strong, .surgery-row small, .other-main, .service-wide-main strong,
+.service-wide-main small, .card-head-main strong, .card-head-main small,
+.edu-title, .stage-title, .stage-body, .stage-title-sm, .stage-body-sm,
+.tip-title, .tip-detail, .tl-label, .tl-time, .check-row strong, .check-row small,
+.prep-card h3, .prep-card p, .profile-name, .wait-name, .wait-phase,
+.status-hero .phase, .family-name, .error, .demo-tip, .ok-tip, .foot-note,
+.state-view p, .notice-row p, .urgent-note p, .privacy-note p,
+.review-top strong, .hist-top strong, .share-top strong { overflow-wrap: anywhere; }
+.tl-item > div:last-child, .prep-head h3 { min-width: 0; }
+/* 胶囊内长文案（手术名/房间名/阶段名）不溢出卡片 */
+.meta-chip, .badge, .hero-phase, .hero-urgent, .hero-status, .status,
+.type-tag, .read-tag, .ack-tag, .stage-tag, .binding-tag, .share-status,
+.task-tag, .status-tag, .pending-badge {
+  max-width: 100%; overflow-wrap: anywhere;
+}
+/* 消息卡三胶囊+时间在 320px 必溢出：允许胶囊组换行 */
+.msg-tags { flex-wrap: wrap; }
+.msg-row .time { flex: 0 0 auto; }
+/* 咨询留言卡头：图标+状态胶囊+完整日期在 320px 挤压，允许换行 */
+.msg-card .msg-top { flex-wrap: wrap; }
+.msg-card .status-tag { flex: 0 0 auto; }
+/* 重要通知摘要原单行省略号截断，改两行截断多露一行 */
+.important-main small {
+  white-space: normal; display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+html.large-text .important-main small { display: block; -webkit-line-clamp: unset; }
+/* 节点行/清单行网格列防长标签撑破（等候页此前 1fr 无 minmax） */
+.panel .node, .family-nodes .node { grid-template-columns: 16px minmax(0,1fr) auto; }
+.panel .node .lb, .family-nodes .lb { min-width: 0; overflow-wrap: anywhere; }
+.check-item { grid-template-columns: 36px minmax(0,1fr); }
+/* 设置 KPI 数字长了不溢出 */
+.kpi-row a { min-width: 0; overflow-wrap: anywhere; }
+/* 绑定验证码行：输入框无 min-width:0 时 320px 被按钮挤出卡片 */
+.sms-row input { min-width: 0; }
+.sms-btn { min-height: 48px; flex: 0 0 auto; }
+.sms-btn:disabled { opacity: .7; }
+
+/* 确认框一致性：解绑确认此前透明底无框，与撤销授权的淡红盒不一致 */
+.menu .confirm-box {
+  background: var(--alert-soft); border-radius: 10px;
+  padding: 14px; margin: 12px 0;
+}
+/* 分享失败提示此前与成功提示同为灰色小字，改淡橙盒区分 */
+.share-failed {
+  margin-top: 9px; padding: 10px 12px; border-radius: 10px;
+  background: var(--amber-soft); color: #93500a; font-size: 13px; font-weight: 600;
+}
+
+/* 分组标签（疼痛/分段选项/授权范围）不是 label 元素时的同款样式与编号 */
+.field .field-label {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 7px;
+}
+.field .field-label::before {
+  counter-increment: field-no; content: counter(field-no);
+  width: 22px; height: 22px; border-radius: 7px; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #e3eefc; color: #1e6fd9; font-size: 12px; font-weight: 700;
+}
+.field:nth-of-type(4n+2) .field-label::before { background: #e3eefc; color: #1e6fd9; }
+.field:nth-of-type(4n+3) .field-label::before { background: #e4f4ec; color: #22703f; }
+.field:nth-of-type(4n) .field-label::before { background: #fdf0e2; color: #93500a; }
+.field:nth-of-type(4n+1) .field-label::before { background: #f0e9fb; color: #6d4fb8; }
+
+.field:nth-of-type(4n+3) label::before { color: #22703f; }
+.field:nth-of-type(4n) label::before { color: #93500a; }
+.field:nth-of-type(4n+1) label::before { color: #6d4fb8; }
+
+/* 320px：授权范围双列（图标+两行字）挤压改单列；确认组保持双列 */
+@media (max-width: 340px) {
+  .option-list { grid-template-columns: minmax(0,1fr); }
+  .header-actions { flex-wrap: wrap; }
+  .hist-top { flex-wrap: wrap; }
+  .review-top { flex-wrap: wrap; }
+}

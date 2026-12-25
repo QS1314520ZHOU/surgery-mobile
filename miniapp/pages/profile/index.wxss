@@ -25,3 +25,9 @@
 /* 审计：家属授权说明改浅底盒（desc-box），不再纯文字一行 */
 .fam-desc { margin-top: 18rpx; }
 .share-row .btn { flex-shrink: 0; }
+
+/* 第四轮审计：长姓名断行；授权范围断行 */
+.profile-name { word-break: break-word; }
+.share-scope { word-break: break-word; }
+.page.font-large .profile-name { font-size: 38rpx; }
+.page.font-xlarge .profile-name { font-size: 42rpx; }

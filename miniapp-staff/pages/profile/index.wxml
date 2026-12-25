@@ -8,7 +8,7 @@
     <view class="s-ico">!</view>
     <view class="s-title">无法显示个人信息</view>
     <view class="s-desc">{{error}}</view>
-    <button class="btn ghost" bindtap="relogin">重新登录</button>
+    <button class="btn ghost" bindtap="relogin" hover-class="is-hover" hover-stay-time="80">重新登录</button>
   </view>
   <block wx:else>
   <view class="hero">
@@ -24,27 +24,27 @@
   </view>
   <view class="card">
     <view class="sec-head"><view class="ico b">⌂</view><view class="sec-main"><view class="h2">常用功能</view></view></view>
-    <view class="entry" bindtap="go" data-url="/pages/visits/index">
+    <view class="entry" bindtap="go" hover-class="is-hover" hover-stay-time="80" data-url="/pages/visits/index">
       <view class="ico b">✎</view>
       <view class="e-main"><view class="e-title">术后访视</view><view class="e-desc">待访视任务与随访问卷回收</view></view>
       <view class="arrow">›</view>
     </view>
-    <view class="entry" bindtap="go" data-url="/pages/handover/index">
+    <view class="entry" bindtap="go" hover-class="is-hover" hover-stay-time="80" data-url="/pages/handover/index">
       <view class="ico g">↔</view>
       <view class="e-main"><view class="e-title">交接班</view><view class="e-desc">发出与确认接收交接事项</view></view>
       <view class="arrow">›</view>
     </view>
-    <view class="entry" bindtap="go" data-url="/pages/consult/index">
+    <view class="entry" bindtap="go" hover-class="is-hover" hover-stay-time="80" data-url="/pages/consult/index">
       <view class="ico a">✉</view>
       <view class="e-main"><view class="e-title">咨询回复</view><view class="e-desc">回复患者咨询留言</view></view>
       <view class="arrow">›</view>
     </view>
-    <view class="entry" bindtap="go" data-url="/pages/quality/index">
+    <view class="entry" bindtap="go" hover-class="is-hover" hover-stay-time="80" data-url="/pages/quality/index">
       <view class="ico p">◎</view>
       <view class="e-main"><view class="e-title">质控统计</view><view class="e-desc">质控指标与整改闭环</view></view>
       <view class="arrow">›</view>
     </view>
-    <view class="entry" bindtap="go" data-url="/pages/assistant/index">
+    <view class="entry" bindtap="go" hover-class="is-hover" hover-stay-time="80" data-url="/pages/assistant/index">
       <view class="ico b">☰</view>
       <view class="e-main"><view class="e-title">知识检索</view><view class="e-desc">院内知识库检索与管理</view></view>
       <view class="arrow">›</view>
@@ -57,6 +57,6 @@
     <view class="entry"><view class="ico a">✓</view>
       <view class="e-main"><view class="e-title">数据安全</view><view class="e-desc">患者数据仅限院内工作使用，请勿外传。</view></view></view>
   </view>
-  <button class="btn danger-ghost btn-block" bindtap="logout">退出登录</button>
+  <button class="btn danger-ghost btn-block" bindtap="logout" hover-class="is-hover" hover-stay-time="80">退出登录</button>
   </block>
 </view>

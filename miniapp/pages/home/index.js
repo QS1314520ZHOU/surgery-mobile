@@ -4,7 +4,7 @@ const prefs = require('../../utils/prefs');
 
 Page({
   data: { loading: true, error: '', bound: false, surgery: null, surgeries: [], prep: null,
-    pendingFollowup: 0, staleText: '', fontClass: '',
+    pendingFollowup: 0, staleText: '', fontClass: '', acking: false,
     unread: 0, needAck: null, planTimeText: '', phaseStep: 0, cancelled: false, shortcuts: [
       { key: 'prep', icon: '✓', label: '术前准备', url: '/pages/prep/index' },
       { key: 'questionnaire', icon: '✎', label: '术前问卷', url: '/pages/questionnaire/index' },
@@ -78,8 +78,8 @@ Page({
     const m = this.data.needAck;
     if (!m || this.data.acking) return;
     this.setData({ acking: true });
-    try { await api.ackMessage(m.id); wx.showToast({ title: '已确认收到' }); this.load(); }
-    catch (e) { wx.showToast({ title: e.message || '确认失败', icon: 'none' }); }
+    try { await api.ackMessage(m.id); wx.showToast({ title: '已确认收到' }); await this.load(); }
+    catch (e) { wx.showToast({ title: e.message || '确认失败', icon: 'none', duration: 2500 }); }
     this.setData({ acking: false });
   }
 });

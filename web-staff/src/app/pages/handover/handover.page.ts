@@ -76,6 +76,11 @@ export class HandoverPage implements OnInit {
 
   private seq = 0;
 
+  /** 必填项（接收人 + 每条事项标题）齐全才可发出，与其它表单禁用口径一致。 */
+  get createReady(): boolean {
+    return !!this.form.toStaff.trim() && this.form.items.every((i) => !!i.title.trim());
+  }
+
   get myName(): string {
     return this.tokens.user?.trueName || '';
   }

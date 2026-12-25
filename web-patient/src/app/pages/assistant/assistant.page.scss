@@ -76,3 +76,11 @@ input:focus {
   display: inline-flex; align-items: center; min-height: 44px;
   font-size: 13px; color: var(--primary); text-decoration: none;
 }
+
+/* 第四次审计 */
+.send { min-height: 48px; cursor: pointer; flex: 0 0 auto; }
+.send:disabled { opacity: .7; cursor: not-allowed; }
+.bubble small { color: #6d4fb8; }
+.source-chip, .k-meta > span { max-width: 100%; overflow-wrap: anywhere; }
+.k-title { overflow-wrap: anywhere; }
+input:disabled { background: #eef3fa; color: var(--ink-2); -webkit-text-fill-color: var(--ink-2); }
