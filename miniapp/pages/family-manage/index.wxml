@@ -23,7 +23,7 @@
     </view>
     <view class="card">
       <view class="h2">授权记录</view>
-      <view wx:if="{{!shares.length}}" class="empty in-card"><view class="ico">♡</view><view class="et">暂无授权记录</view><view class="ed">创建授权后，记录与到期时间会显示在这里。</view></view>
+      <view wx:if="{{!shares.length}}" class="empty in-card"><view class="ico p">♡</view><view class="et">暂无授权记录</view><view class="ed">创建授权后，记录与到期时间会显示在这里。</view></view>
       <view wx:for="{{shares}}" wx:key="shareToken" class="share-row">
         <view class="share-main">
           <view class="tag-row"><text class="tag">{{item.statusLabel}}</text>

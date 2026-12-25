@@ -1,9 +1,8 @@
-.warn { background: var(--alt); color: var(--ink); border: 2rpx solid var(--line);
-  border-left: 6rpx solid var(--blue); border-radius: 10rpx;
-  padding: 20rpx 24rpx; margin-bottom: 20rpx; font-size: 26rpx; }
+.warn { background: var(--next-bg); color: var(--blue-deep); border: 2rpx solid var(--sel);
+  border-radius: 20rpx; padding: 20rpx 24rpx; margin-bottom: 24rpx; font-size: 26rpx; }
 .area { min-height: 180rpx; }
 .submit { margin-top: 8rpx; width: 100%; }
 .content { margin-top: 16rpx; font-size: 28rpx; }
-.reply { margin-top: 18rpx; background: var(--alt); border: 2rpx solid var(--line);
-  border-left: 6rpx solid var(--blue); border-radius: 10rpx; padding: 20rpx 22rpx; }
+.reply { margin-top: 18rpx; background: var(--next-bg); border: 2rpx solid var(--sel);
+  border-radius: 20rpx; padding: 20rpx 22rpx; }
 .reply-head { font-size: 25rpx; font-weight: 700; color: var(--blue-deep); margin-bottom: 8rpx; }

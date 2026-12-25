@@ -61,3 +61,21 @@
   font-size: 14px; font-weight: 700; text-align: center;
 }
 .menu .subscribe-btn:disabled { opacity: .55; }
+
+/* demo v2 */
+.row { border-bottom: 1px solid #eef3fa; }
+.menu {
+  background: #fff; border: 0; border-radius: 12px; box-shadow: var(--shadow);
+  margin: 0 12px 12px; padding: 2px 14px; overflow: visible;
+}
+.menu a, .menu button {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 11px 0; border: 0; border-bottom: 1px solid #eef3fa;
+  background: none; font-size: 14px; font-weight: 500; color: var(--ink);
+  text-align: left; text-decoration: none; cursor: pointer; min-height: 52px;
+}
+.menu a:last-child, .menu button:last-child { border-bottom: 0; }
+.menu a::after { content: "›"; margin-left: auto; color: #b8c6da; font-size: 18px; line-height: 1; }
+.menu .danger { color: var(--alert); font-weight: 600; }
+.notice-row { padding: 12px 0; }
+.menu .subscribe-btn { border-radius: 10px; background: var(--primary); font-weight: 600; }

@@ -15,14 +15,14 @@
   ],
   "window": {
     "navigationBarTitleText": "手术麻醉医护端",
-    "navigationBarBackgroundColor": "#FFFFFF",
-    "navigationBarTextStyle": "black",
-    "backgroundColor": "#E6EDF8",
+    "navigationBarBackgroundColor": "#1E6FD9",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#EEF3FA",
     "backgroundTextStyle": "dark",
     "enablePullDownRefresh": true
   },
   "tabBar": {
-    "color": "#66788C",
+    "color": "#98A8BC",
     "selectedColor": "#1E6FD9",
     "backgroundColor": "#FFFFFF",
     "borderStyle": "white",

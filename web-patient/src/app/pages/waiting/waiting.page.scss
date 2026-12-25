@@ -82,3 +82,20 @@
   color: var(--ink-2);
   font-size: 13px;
 }
+
+/* demo v2：白卡 + 胶囊，状态不靠大色块 */
+.wait-hero {
+  background: #fff; color: var(--ink); border: 0; border-radius: 12px;
+  box-shadow: var(--shadow); margin: 0 12px 12px; padding: 18px 14px; text-align: center;
+}
+.wait-name { font-size: 16px; font-weight: 600; letter-spacing: 0; color: var(--ink-2); }
+.wait-phase { font-size: 20px; font-weight: 600; letter-spacing: 0; color: var(--ink); }
+.wait-meta { color: var(--ink-2); opacity: 1; }
+.wait-eta { color: var(--primary-deep); font-weight: 600; }
+.wait-tag {
+  border: 0; border-radius: 20px; padding: 3px 10px; letter-spacing: 0;
+  background: var(--alert-soft); color: var(--alert); font-weight: 600;
+}
+.node { border-bottom: 1px solid #eef3fa; }
+.dot { width: 12px; height: 12px; background: #d6e2f0; }
+.node.done .dot { background: var(--primary); }

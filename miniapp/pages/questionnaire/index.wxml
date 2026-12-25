@@ -2,7 +2,7 @@
 <view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state">加载中…</view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
-  <view wx:elif="{{!surgeries.length}}"><view class="empty"><view class="ico lg">✎</view><view class="et">暂无手术安排</view><view class="ed">排班确定后，可在这里填写术前问卷。</view><button class="btn ghost" data-url="/pages/education/index" bindtap="goPage">先看健康宣教</button></view></view>
+  <view wx:elif="{{!surgeries.length}}"><view class="empty"><view class="ico lg g">✎</view><view class="et">暂无手术安排</view><view class="ed">排班确定后，可在这里填写术前问卷。</view><button class="btn ghost" data-url="/pages/education/index" bindtap="goPage">先看健康宣教</button></view></view>
   <block wx:else>
     <view class="muted note">以下为患者自报信息，供医护审核参考，不替代医护评估；如实填写，没有请填“无”。</view>
     <view wx:if="{{existing}}" class="card status-card">

@@ -2,8 +2,8 @@
 .note { margin-bottom: 20rpx; }
 .msg-row { display: flex; margin-bottom: 18rpx; }
 .msg-row.user { justify-content: flex-end; }
-.bubble { max-width: 82%; background: #fff; border: 2rpx solid var(--line);
-  border-radius: 16rpx; padding: 22rpx 26rpx; }
+.bubble { max-width: 82%; background: #fff; box-shadow: var(--shadow);
+  border-radius: 24rpx; padding: 22rpx 26rpx; }
 .bubble.user { background: var(--blue); color: #fff; }
 .sources { margin-top: 18rpx; border-top: 2rpx solid var(--line); padding-top: 14rpx; }
 .src-title { font-size: 26rpx; color: var(--muted); margin-bottom: 8rpx; }
@@ -22,9 +22,9 @@
   white-space: nowrap;
   max-width: 100%;
   box-sizing: border-box;
-  padding: 14rpx 24rpx;
+  padding: 12rpx 26rpx;
   border: 2rpx solid var(--line);
-  border-radius: 12rpx;
+  border-radius: 999rpx;
   background: #fff;
   font-size: 26rpx;
   line-height: 1.4;
@@ -38,10 +38,11 @@
 .askbar { display: flex; gap: 16rpx; align-items: center; }
 .ask-input { flex: 1; }
 .ask-btn { min-height: 88rpx; line-height: 88rpx; }
-.note { background: var(--alt); border: 2rpx solid var(--line); border-left: 6rpx solid var(--blue);
-  border-radius: 10rpx; padding: 18rpx 22rpx; font-size: 26rpx; color: var(--ink); }
+.note { background: var(--next-bg); border: 2rpx solid var(--sel);
+  border-radius: 20rpx; padding: 18rpx 22rpx; font-size: 26rpx; color: var(--blue-deep); }
 .msg-row { gap: 14rpx; align-items: flex-start; }
-.bubble { border-radius: 12rpx; font-size: 28rpx; }
+.bubble { font-size: 28rpx; }
+.msg-ico { border-radius: 20rpx; }
 .src { padding: 10rpx 0; border-bottom: 2rpx solid var(--line-soft); }
 .src:last-child { border-bottom: none; }
 .src-name { font-weight: 600; }

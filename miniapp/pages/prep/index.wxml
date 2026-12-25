@@ -2,7 +2,7 @@
 <view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state">加载中…</view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
-  <view wx:elif="{{!prep}}"><view class="empty"><view class="ico lg">✓</view><view class="et">暂无手术安排</view><view class="ed">排班确定后，禁食提醒与准备清单会显示在这里。</view><button class="btn ghost" data-url="/pages/education/index" bindtap="goPage">先看健康宣教</button></view></view>
+  <view wx:elif="{{!prep}}"><view class="empty"><view class="ico lg b">✓</view><view class="et">暂无手术安排</view><view class="ed">排班确定后，禁食提醒与准备清单会显示在这里。</view><button class="btn ghost" data-url="/pages/education/index" bindtap="goPage">先看健康宣教</button></view></view>
   <block wx:else>
     <view class="hero">
       <text class="phase">{{prep.phaseLabel || '术前准备'}}</text>

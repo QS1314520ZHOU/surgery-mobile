@@ -1,14 +1,12 @@
 <div class="page staff-home">
   <header class="staff-header">
-    <div class="staff-brand"><span><ui-icon name="pulse" /></span> 医护工作空间</div>
-    <button type="button" (click)="logout()">退出</button>
+    <div class="staff-brand"><span><ui-icon name="pulse" /></span><span class="head-text"><h1 class="head-title">手术工作台</h1><span class="head-sub">{{ user?.trueName || '医护人员' }} · {{ user?.role || '工作账号' }}</span></span></div>
+    <div class="head-actions">
+      <button type="button" class="refresh" (click)="load()" [disabled]="loading" aria-label="刷新排班"><ui-icon name="refresh" /></button>
+      <button type="button" (click)="logout()">退出</button>
+    </div>
   </header>
   <main class="staff-content">
-    <div class="staff-heading">
-      <div><h1>手术工作台</h1><p>{{ user?.trueName || '医护人员' }} · {{ user?.role || '工作账号' }}</p></div>
-      <button type="button" class="refresh" (click)="load()" [disabled]="loading" aria-label="刷新排班"><ui-icon name="refresh" /></button>
-    </div>
-
     @if (isToday && summary; as s) {
       <section class="overview" aria-label="今日概览">
         <div class="overview-head"><span>今日概览</span><span>{{ s.date }}</span></div>
@@ -65,13 +63,13 @@
     }
 
     <section class="shortcuts" aria-label="快捷入口">
-      <a routerLink="/patients"><ui-icon name="user" />患者</a>
-      <a routerLink="/visits"><ui-icon name="clipboard" />术后访视</a>
-      <a routerLink="/handover"><ui-icon name="swap" />交接班</a>
-      <a class="shortcut-urgent" routerLink="/emergency"><ui-icon name="alert" />急诊</a>
-      <a routerLink="/stats"><ui-icon name="chart" />质控</a>
-      <a routerLink="/consult-messages"><ui-icon name="message" />咨询留言</a>
-      <a routerLink="/assistant"><ui-icon name="spark" />助手</a>
+      <a routerLink="/patients"><span class="shortcut-icon tone-blue"><ui-icon name="user" /></span>患者</a>
+      <a routerLink="/visits"><span class="shortcut-icon tone-green"><ui-icon name="clipboard" /></span>术后访视</a>
+      <a routerLink="/handover"><span class="shortcut-icon tone-amber"><ui-icon name="swap" /></span>交接班</a>
+      <a class="shortcut-urgent" routerLink="/emergency"><span class="shortcut-icon"><ui-icon name="alert" /></span>急诊</a>
+      <a routerLink="/stats"><span class="shortcut-icon tone-violet"><ui-icon name="chart" /></span>质控</a>
+      <a routerLink="/consult-messages"><span class="shortcut-icon tone-blue"><ui-icon name="message" /></span>咨询留言</a>
+      <a routerLink="/assistant"><span class="shortcut-icon tone-green"><ui-icon name="spark" /></span>助手</a>
     </section>
 
     <section class="schedule-section" id="schedule-list">

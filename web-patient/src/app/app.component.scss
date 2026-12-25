@@ -46,3 +46,10 @@
 .realtime-toast-go { flex: none; color: #c9dbfa; }
 .realtime-toast-close { flex: none; padding: 4px 2px 4px 6px; opacity: .75; }
 :host-context(html.large-text) .realtime-toast { font-size: 15px; }
+
+/* demo v2 */
+.network-banner, .realtime-toast { border-radius: 10px; box-shadow: var(--shadow-lg); }
+.network-banner.offline { background: var(--amber-soft); border: 0; color: #93500a; }
+.network-banner.recovered { background: var(--ok-soft); border: 0; color: #22703f; }
+.realtime-toast { background: var(--primary); border: 0; }
+.realtime-toast-dot { background: #fff; }

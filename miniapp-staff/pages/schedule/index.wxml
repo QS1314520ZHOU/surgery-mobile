@@ -9,7 +9,7 @@
     </view>
     <picker mode="date" value="{{date}}" bindchange="onDateChange">
       <view class="picker-row">
-        <text style="font-size:30rpx;font-weight:600;color:#14539f">{{date}}</text>
+        <text style="font-size:30rpx;font-weight:600;color:#174a8b">{{date}}</text>
         <text class="muted small">切换</text>
         <text class="arrow">›</text>
       </view>
@@ -57,7 +57,7 @@
         data-room="{{item.room}}" bindtap="setRoom">{{item.room}}</view>
     </view>
     <view wx:for="{{shownRooms}}" wx:for-item="group" wx:key="room" class="card">
-      <view class="row"><view class="h2" style="margin:0">{{group.room}}</view>
+      <view class="row tbl-head"><view class="h2" style="margin:0">{{group.room}}</view>
         <text class="tag">{{group.rows.length}} 台</text></view>
       <view class="timeline" style="margin-top:10rpx">
         <view wx:for="{{group.rows}}" wx:key="operId" class="node {{item.phaseLabel ? 'done' : 'pending'}}"

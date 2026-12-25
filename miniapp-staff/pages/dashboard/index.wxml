@@ -103,27 +103,27 @@
     <view class="card">
       <view class="h2">快捷入口</view>
       <view class="entry" bindtap="go" data-url="/pages/visits/index">
-        <view class="ico">✎</view>
+        <view class="ico b">✎</view>
         <view class="e-main"><view class="e-title">术后访视</view><view class="e-desc">待访视任务与随访问卷回收</view></view>
         <view class="arrow">›</view>
       </view>
       <view class="entry" bindtap="go" data-url="/pages/handover/index">
-        <view class="ico">↔</view>
+        <view class="ico g">↔</view>
         <view class="e-main"><view class="e-title">交接班</view><view class="e-desc">发出与确认接收交接事项</view></view>
         <view class="arrow">›</view>
       </view>
       <view class="entry" bindtap="go" data-url="/pages/consult/index">
-        <view class="ico">✉</view>
+        <view class="ico a">✉</view>
         <view class="e-main"><view class="e-title">咨询回复</view><view class="e-desc">回复患者咨询留言</view></view>
         <view class="arrow">›</view>
       </view>
       <view class="entry" bindtap="go" data-url="/pages/quality/index">
-        <view class="ico">◎</view>
+        <view class="ico p">◎</view>
         <view class="e-main"><view class="e-title">质控统计</view><view class="e-desc">质控指标与整改闭环</view></view>
         <view class="arrow">›</view>
       </view>
       <view class="entry" bindtap="go" data-url="/pages/assistant/index">
-        <view class="ico">☰</view>
+        <view class="ico b">☰</view>
         <view class="e-main"><view class="e-title">知识检索</view><view class="e-desc">院内知识库检索与管理</view></view>
         <view class="arrow">›</view>
       </view>

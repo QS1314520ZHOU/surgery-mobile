@@ -14,8 +14,6 @@ form { display: flex; gap: 8px; }
 input { min-width: 0; flex: 1; padding: 12px; border: 1px solid var(--line-strong); border-radius: 8px; font-size: 16px; }
 .send { background: var(--primary); color: white; border: 0; padding: 0 16px; border-radius: 8px; }
 .send:disabled { opacity: .5; }
-
-/* 第三阶段：来源引用 + 查宣教资料 */
 .sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line-strong); white-space: normal; }
 .sources-title { font-size: 12px; color: var(--ink-3); }
 .source-chip { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: baseline; background: var(--primary-soft); border: 1px solid var(--primary-line); color: var(--primary-deep); border-radius: 6px; padding: 4px 10px; font-size: 12px; line-height: 1.4; }
@@ -37,3 +35,17 @@ input { min-width: 0; flex: 1; padding: 12px; border: 1px solid var(--line-stron
 .k-meta .pending { color: #9a6a00; }
 .k-snippet { font-size: 14px; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .k-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; color: var(--primary); text-decoration: none; }
+
+.intro{background:#eef5ff;border:1px solid var(--primary-line);border-radius:12px;padding:14px;color:var(--ink)}
+.intro span{background:var(--violet-soft);color:var(--violet);border-radius:10px;font-weight:600}
+.suggestions button{border:1px solid var(--line);color:var(--primary-deep);border-radius:20px;font-weight:600}
+.bubble.user{background:var(--primary-soft)}
+input{border:1px solid #d6e2f0;border-radius:10px}
+input:focus{border-color:var(--primary);outline:none;box-shadow:0 0 0 3px rgba(30,111,217,.15)}
+.send{border-radius:10px;font-weight:600}
+.source-chip{border:0;border-radius:20px;font-weight:600}
+.knowledge{border:0;border-radius:12px;box-shadow:var(--shadow);padding:14px}
+.knowledge h2{color:var(--ink)}
+.k-state .retry{border:0;border-radius:10px;background:var(--primary-soft);font-weight:600}
+.k-card{border:0;border-radius:10px;background:#f4f8ff}
+.k-meta .tag{border-radius:20px;font-weight:600}

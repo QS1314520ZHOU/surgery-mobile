@@ -1,6 +1,6 @@
 <view class="page">
   <view wx:if="{{loading}}" class="state">加载中…</view>
-  <view wx:elif="{{invalid}}"><view class="empty"><view class="ico lg">♡</view><view class="et">链接不可用</view><view class="ed">{{invalid}}</view></view></view>
+  <view wx:elif="{{invalid}}"><view class="empty"><view class="ico lg p">♡</view><view class="et">链接不可用</view><view class="ed">{{invalid}}</view></view></view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
   <block wx:elif="{{view}}">
     <view class="hero">

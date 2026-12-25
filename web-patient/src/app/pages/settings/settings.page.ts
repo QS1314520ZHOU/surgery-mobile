@@ -7,8 +7,9 @@ import { TokenService } from '../../core/token.service';
 import { UnreadService } from '../../core/unread.service';
 import { PreferencesService } from '../../core/preferences.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
+import { IconComponent } from '../../core/icon.component';
 
-@Component({selector:'app-settings',imports:[DatePipe,RouterLink,BottomNavComponent],
+@Component({selector:'app-settings',imports:[DatePipe,RouterLink,BottomNavComponent,IconComponent],
 templateUrl:'./settings.page.html',styleUrl:'./settings.page.scss'})
 export class SettingsPage implements OnInit {
   private api=inject(ApiService); private tokens=inject(TokenService);

@@ -1,10 +1,9 @@
 <div class="page patient-home">
   <header class="home-header">
-    <div class="home-brand"><span class="brand-symbol"><ui-icon name="pulse" /></span> 手术服务</div>
+    <div class="home-brand"><span class="brand-symbol"><ui-icon name="pulse" /></span><span class="head-text"><h1 class="head-title">我的手术</h1><span class="head-sub">手术服务</span></span></div>
     <button class="refresh" type="button" (click)="load()" [disabled]="loading" aria-label="刷新手术信息"><ui-icon name="refresh" /></button>
   </header>
   <main class="home-content">
-    <div class="home-heading"><h1>我的手术</h1></div>
     @if (loading) { <p class="state" role="status">正在加载手术信息…</p> }
     @if (error) { <div class="state" role="alert">{{ error }} <button type="button" (click)="load()">重试</button></div> }
     @if (primary; as s) {
@@ -63,10 +62,10 @@
     <section class="services">
       <h2>快捷服务</h2>
       <div class="service-grid">
-        <a routerLink="/education"><span class="service-icon mint"><ui-icon name="book" /></span>健康宣教</a>
-        <a routerLink="/messages"><span class="service-icon blue"><ui-icon name="message" /></span>消息通知</a>
-        <a routerLink="/assistant"><span class="service-icon violet"><ui-icon name="spark" /></span>应用助手</a>
-        <a routerLink="/settings"><span class="service-icon sand"><ui-icon name="user" /></span>个人设置</a>
+        <a routerLink="/education"><span class="service-icon blue"><ui-icon name="book" /></span>健康宣教</a>
+        <a routerLink="/messages"><span class="service-icon mint"><ui-icon name="message" /></span>消息通知</a>
+        <a routerLink="/assistant"><span class="service-icon sand"><ui-icon name="spark" /></span>应用助手</a>
+        <a routerLink="/settings"><span class="service-icon violet"><ui-icon name="user" /></span>个人设置</a>
       </div>
       <div class="service-list">
       <a class="service-wide" routerLink="/family-shares">
@@ -85,7 +84,7 @@
         <ui-icon name="arrow" />
       </a>
       <a class="service-wide" routerLink="/consult-messages">
-        <span class="service-icon blue"><ui-icon name="message" /></span>
+        <span class="service-icon sand"><ui-icon name="message" /></span>
         <span class="service-wide-main"><strong>咨询留言</strong><small>向医护留言，查看回复（非急诊通道）</small></span>
         <ui-icon name="arrow" />
       </a>

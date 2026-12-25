@@ -2,7 +2,7 @@
   <view wx:if="{{loading}}" class="state">加载中…</view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!profile}}" class="empty">
-    <view class="ico lg">☰</view>
+    <view class="ico lg b">☰</view>
     <view class="et">尚未绑定住院信息</view>
     <view class="ed">绑定后可查看手术进度、消息与家属授权。</view>
     <button class="btn" bindtap="goBind">去绑定</button>
@@ -39,14 +39,14 @@
     </view>
     <view class="card">
       <view class="h2">我的服务</view>
-      <view class="list-row" data-url="/pages/prep/index" bindtap="goPage"><text class="ico">✓</text><view class="main"><view class="t">术前准备确认</view></view><text class="chev">›</text></view>
-      <view class="list-row" data-url="/pages/education/index" bindtap="goPage"><text class="ico">☰</text><view class="main"><view class="t">健康宣教</view></view><text class="chev">›</text></view>
-      <view class="list-row" data-url="/pages/questionnaire/index" bindtap="goPage"><text class="ico">✎</text><view class="main"><view class="t">术前问卷</view></view><text class="chev">›</text></view>
-      <view class="list-row" data-url="/pages/followup/index" bindtap="goPage"><text class="ico">◷</text><view class="main"><view class="t">术后随访</view></view><text class="chev">›</text></view>
-      <view class="list-row" data-url="/pages/diary/index" bindtap="goPage"><text class="ico">↗</text><view class="main"><view class="t">康复日记</view></view><text class="chev">›</text></view>
-      <view class="list-row" data-url="/pages/assistant/index" bindtap="goPage"><text class="ico">?</text><view class="main"><view class="t">智能问答</view></view><text class="chev">›</text></view>
-      <view class="list-row" data-url="/pages/consult/index" bindtap="goPage"><text class="ico">✉</text><view class="main"><view class="t">咨询留言</view></view><text class="chev">›</text></view>
-      <view class="list-row" data-url="/pages/family-manage/index" bindtap="goPage"><text class="ico">♡</text><view class="main"><view class="t">家属授权管理</view></view><text class="chev">›</text></view>
+      <view class="list-row" data-url="/pages/prep/index" bindtap="goPage"><text class="ico b">✓</text><view class="main"><view class="t">术前准备确认</view></view><text class="chev">›</text></view>
+      <view class="list-row" data-url="/pages/education/index" bindtap="goPage"><text class="ico g">☰</text><view class="main"><view class="t">健康宣教</view></view><text class="chev">›</text></view>
+      <view class="list-row" data-url="/pages/questionnaire/index" bindtap="goPage"><text class="ico a">✎</text><view class="main"><view class="t">术前问卷</view></view><text class="chev">›</text></view>
+      <view class="list-row" data-url="/pages/followup/index" bindtap="goPage"><text class="ico p">◷</text><view class="main"><view class="t">术后随访</view></view><text class="chev">›</text></view>
+      <view class="list-row" data-url="/pages/diary/index" bindtap="goPage"><text class="ico g">↗</text><view class="main"><view class="t">康复日记</view></view><text class="chev">›</text></view>
+      <view class="list-row" data-url="/pages/assistant/index" bindtap="goPage"><text class="ico b">?</text><view class="main"><view class="t">智能问答</view></view><text class="chev">›</text></view>
+      <view class="list-row" data-url="/pages/consult/index" bindtap="goPage"><text class="ico a">✉</text><view class="main"><view class="t">咨询留言</view></view><text class="chev">›</text></view>
+      <view class="list-row" data-url="/pages/family-manage/index" bindtap="goPage"><text class="ico p">♡</text><view class="main"><view class="t">家属授权管理</view></view><text class="chev">›</text></view>
     </view>
     <view class="card">
       <view class="h2">字号设置</view>

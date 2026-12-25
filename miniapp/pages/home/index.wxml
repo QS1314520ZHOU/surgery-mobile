@@ -1,7 +1,7 @@
 <view class="page {{fontClass}}">
   <view wx:if="{{loading && !surgery}}" class="state">加载中…</view>
   <view wx:elif="{{!bound}}" class="empty">
-    <view class="ico lg">☰</view>
+    <view class="ico lg b">☰</view>
     <view class="et">手术服务</view>
     <view class="ed">绑定住院信息后，可查看手术安排、进度与术前准备。</view>
     <button class="btn" bindtap="goBind">去绑定</button>
@@ -59,7 +59,7 @@
       </view>
     </view>
     <view wx:else class="empty">
-      <view class="ico lg">◷</view>
+      <view class="ico lg g">◷</view>
       <view class="et">暂无手术安排</view>
       <view class="ed">排班确定后，手术时间与准备事项会显示在这里。</view>
       <button class="btn ghost" data-url="/pages/education/index" bindtap="goPage">先看健康宣教</button>

@@ -5,7 +5,7 @@
   <block wx:else>
     <view class="card">
       <view class="h2">随访任务</view>
-      <view wx:if="{{!tasks.length}}" class="empty in-card"><view class="ico">◷</view><view class="et">暂无随访任务</view><view class="ed">术后随访任务会出现在这里，请留意消息提醒。</view></view>
+      <view wx:if="{{!tasks.length}}" class="empty in-card"><view class="ico g">◷</view><view class="et">暂无随访任务</view><view class="ed">术后随访任务会出现在这里，请留意消息提醒。</view></view>
       <view wx:for="{{tasks}}" wx:key="operId" class="task {{item.operId===formOperId ? 'active' : ''}}"
           data-oper-id="{{item.operId}}" bindtap="chooseTask">
         <view class="row"><text class="task-name">{{item.surgeryName || item.operName || '手术随访'}}</text>

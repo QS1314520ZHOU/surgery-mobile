@@ -30,3 +30,17 @@ html.large-text .reply-box p:last-child{font-size:16px}
 .ok-tip{margin:0 0 12px;padding:11px 13px;border-radius:8px;background:var(--ok-soft);color:#22703f;font-weight:700}
 
 .new-reply-banner{display:block;width:100%;min-height:44px;margin:0 0 12px;padding:10px 14px;border-radius:8px;border:1px solid #b9dcc6;background:#e8f4ec;color:#22703f;font-weight: 700;font-size: 14px;cursor:pointer}
+
+/* demo v2 */
+.urgent-note { margin: 0 12px 12px; padding: 14px; border-radius: 12px; background: var(--amber-soft); border: 0; color: #93500a; }
+.pending-badge { padding: 3px 10px; border-radius: 20px; background: var(--amber-soft); color: var(--amber); font-weight: 600; }
+.refresh-btn { border-radius: 20px; background: var(--primary-soft); color: var(--primary-deep); box-shadow: none; }
+.msg-card { margin: 0 12px 12px; padding: 14px; border-radius: 12px; background: #fff; border-left: 0; box-shadow: var(--shadow); }
+.msg-card.replied { border-left: 0; }
+.status-tag { padding: 3px 10px; border-radius: 20px; background: var(--amber-soft); color: var(--amber); font-weight: 600; }
+.status-tag.done { background: var(--ok-soft); color: #22703f; }
+.reply-box { border-radius: 10px; background: #eef5ff; padding: 12px 14px; }
+.reply-title { color: var(--primary-deep); }
+.ok-tip { border-radius: 10px; background: var(--ok-soft); color: #22703f; }
+.new-reply-banner { border-radius: 10px; border: 0; background: var(--ok-soft); color: #22703f; }
+.char-count.over { color: var(--alert); }

@@ -14,3 +14,7 @@
 .realtime-toast-text { overflow-wrap: anywhere; }
 .realtime-toast-go { flex: none; color: #c9dbfa; }
 .realtime-toast-close { flex: none; padding: 4px 2px 4px 6px; opacity: .75; }
+
+/* demo v2 */
+.realtime-toast { border-radius: 10px; box-shadow: var(--shadow-lg); background: var(--primary); border: 0; }
+.realtime-toast-dot { background: #fff; }

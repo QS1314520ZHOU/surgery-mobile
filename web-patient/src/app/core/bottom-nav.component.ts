@@ -20,7 +20,7 @@ import { UnreadService } from './unread.service';
       </a>
     }
   </nav>`,
-  styles:[`:host{display:contents}.nav-icon{position:relative;display:flex;justify-content:center;margin-bottom:3px}.nav-icon ui-icon{width:22px;height:22px}.bottom-nav a::before{display:none!important}`]
+  styles:[`:host{display:contents}.nav-icon{position:relative;display:flex;justify-content:center;margin-bottom:3px}.nav-icon ui-icon{width:20px;height:20px}.bottom-nav a::before{display:none!important}`]
 })
 export class BottomNavComponent implements OnInit, OnDestroy {
   private router=inject(Router); private api=inject(ApiService); private unreadSvc=inject(UnreadService);

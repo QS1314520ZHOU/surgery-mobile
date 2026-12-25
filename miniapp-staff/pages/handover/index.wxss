@@ -1,2 +1,2 @@
 /* 高优先级属异常提醒：橙色标记（红色只留急诊/超时） */
-.tag.danger { background: var(--amber-bg); color: var(--amber); border-color: #f0d9b5; }
+.tag.danger { background: var(--amber-bg); color: var(--amber); }

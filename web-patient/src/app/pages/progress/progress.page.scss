@@ -54,3 +54,14 @@
   color: var(--ink-2);
   line-height: 1.55;
 }
+
+/* demo v2 */
+.quick-links { gap: 10px; margin: 0 12px 12px; }
+.quick-links a {
+  border: 0; border-radius: 12px; box-shadow: var(--shadow);
+  padding: 15px 6px; font-size: 13px; font-weight: 600; color: var(--primary-deep); background: #fff;
+}
+.quick-links a:nth-child(1) { background: #e3eefc; color: #174a8b; }
+.quick-links a:nth-child(2) { background: #e4f4ec; color: #22703f; }
+.quick-links a:nth-child(3) { background: #fdf0e2; color: #93500a; }
+.tip-row { border-bottom: 1px solid #eef3fa; }

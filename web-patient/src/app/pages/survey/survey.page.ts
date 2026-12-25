@@ -4,8 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService, SurgerySummary, SurveyHistory, SurveyTask } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
+import { IconComponent } from '../../core/icon.component';
 
-@Component({selector:'app-survey',imports:[DatePipe,FormsModule,RouterLink,BottomNavComponent],
+@Component({selector:'app-survey',imports:[DatePipe,FormsModule,RouterLink,BottomNavComponent,IconComponent],
 templateUrl:'./survey.page.html',styleUrl:'./survey.page.scss'})
 export class SurveyPage implements OnInit {
   private api=inject(ApiService);

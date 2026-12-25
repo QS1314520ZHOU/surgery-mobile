@@ -85,3 +85,14 @@ textarea {
   justify-content: space-between;
   margin-bottom: 4px;
 }
+
+/* demo v2 */
+.sel, textarea { border: 1px solid #d6e2f0; border-radius: 10px; background: #fff; padding: 12px 14px; }
+textarea { font-family: "PingFang SC", "MiSans", "HarmonyOS Sans SC", "Noto Sans SC", sans-serif; }
+.sel:focus, textarea:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px rgba(30,111,217,.15); }
+.pain { border: 1px solid var(--line); background: #fff; color: var(--ink-2); }
+.pain.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.seg button { border: 1px solid var(--line); border-radius: 20px; background: #fff; color: var(--ink-2); font-weight: 600; }
+.seg button.on { background: var(--primary-soft); border-color: var(--primary-line); color: var(--primary-deep); }
+.ok-tip { color: #22703f; }
+.hist { border-bottom: 1px solid #eef3fa; }

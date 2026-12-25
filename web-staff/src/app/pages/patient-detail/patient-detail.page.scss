@@ -68,3 +68,16 @@
 .check-name .saving { color: var(--primary); font-weight: 700; margin-left: 6px; }
 .check-meta { color: var(--ink-3); font-size: 12px; line-height: 1.5; }
 .check-error { margin: 0 16px 10px; }
+
+/* demo v2 */
+.doc-title-bar {
+  background: #c9dbfa; color: var(--primary-deep);
+  font-size: 13px; font-weight: 600; letter-spacing: 0; padding: 9px 14px;
+}
+.doc-sec-title {
+  background: #eef5ff; color: var(--primary-deep);
+  font-size: 12px; font-weight: 600; letter-spacing: 0; padding: 8px 14px; border-bottom: 0;
+}
+.doc-line { padding: 9px 14px; border-bottom: 1px solid #eef3fa; }
+.check-line { border-bottom: 1px solid #eef3fa; }
+.check-line input { accent-color: var(--primary); }
