@@ -5,12 +5,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService, QualityIssue, RateValue, StatsData, StatsDays, StatsMetric } from '../../core/api.service';
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
-import { DayLabelPipe, DetailDatePipe, InitialLabelPipe, ListDatePipe, RoomLabelPipe, formatDay, lengthError, percentLabel, turnoverLabel as formatTurnover } from '../../core/format';
+import { DayLabelPipe, DetailDatePipe, EmbeddedDatePipe, InitialLabelPipe, ListDatePipe, RoomLabelPipe, formatDay, formatPeriodText, lengthError, percentLabel, turnoverLabel as formatTurnover } from '../../core/format';
 import { cacheGet, cacheSet } from '../../core/page-cache';
 
 @Component({
   selector: 'app-stats',
-  imports: [DayLabelPipe, DetailDatePipe, InitialLabelPipe, ListDatePipe, RoomLabelPipe, DecimalPipe, FormsModule, BottomNavComponent, IconComponent],
+  imports: [DayLabelPipe, DetailDatePipe, EmbeddedDatePipe, InitialLabelPipe, ListDatePipe, RoomLabelPipe, DecimalPipe, FormsModule, BottomNavComponent, IconComponent],
   templateUrl: './stats.page.html',
 })
 export class StatsPage implements OnInit {
@@ -138,9 +138,8 @@ export class StatsPage implements OnInit {
     const meta = this.data?.meta;
     if (meta?.from && meta?.to) return `${formatDay(meta.from)} 至 ${formatDay(meta.to)}`;
     if (meta?.period) {
-      // 后端周期串中的原始日期统一格式化，不直出。
-      return meta.period.replace(/\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?/g,
-        (d) => formatDay(d));
+      // 后端周期串中的原始日期统一格式化（含时区转本地），不直出。
+      return formatPeriodText(meta.period);
     }
     return `近 ${meta?.days ?? this.days} 天`;
   }

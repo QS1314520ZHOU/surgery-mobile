@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
 import { BehaviorSubject, Subject, Subscription } from 'rxjs';
 import { ApiService, RealtimeEvent } from './api.service';
 import { TokenService } from './token.service';
+import { formatEmbeddedDates } from './format';
 
 export interface RealtimeToast { id: number; title: string; route: string; }
 
@@ -94,7 +95,7 @@ export class RealtimeService {
             const first = events[0];
             this.toast$.next({
               id: Date.now(),
-              title: first.title || this.defaultTitle(first),
+              title: formatEmbeddedDates(first.title || this.defaultTitle(first)),
               route: this.routeOf(first),
             });
             if (this.toastTimer) clearTimeout(this.toastTimer);

@@ -31,3 +31,8 @@
 .share-scope { word-break: break-word; }
 .page.font-large .profile-name { font-size: 38rpx; }
 .page.font-xlarge .profile-name { font-size: 42rpx; }
+
+/* 授权记录操作行：分享/撤销整行等宽排在记录下方，不挤压状态与到期时间 */
+.share-row { flex-wrap: wrap; }
+.share-actions { flex-basis: 100%; display: flex; gap: 16rpx; margin-top: 16rpx; }
+.share-actions .btn { flex: 1; min-width: 0; }

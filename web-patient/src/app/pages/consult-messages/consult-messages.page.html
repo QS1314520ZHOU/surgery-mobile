@@ -73,7 +73,7 @@
                 @if (m.repliedBy) { · {{ m.repliedBy }} }
                 @if (m.repliedAt) { <span class="num">{{ m.repliedAt | fmtDate:'detail' }}</span> }
               </p>
-              <p>{{ m.reply }}</p>
+              <p>{{ m.reply | fmtText }}</p>
             </div>
           } @else {
             <p class="waiting-note">已提交，等待医护回复；紧急情况请直接联系医护。</p>

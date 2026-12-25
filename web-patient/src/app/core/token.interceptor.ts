@@ -4,7 +4,8 @@ import { UnreadService } from './unread.service';
 import { PageCacheService } from './page-cache.service';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { TimeoutError, catchError, defer, retry, tap, throwError, timeout, timer } from 'rxjs';
+import { TimeoutError, catchError, defer, map, retry, throwError, timeout, timer } from 'rxjs';
+import { formatTextValue } from './format.pipe';
 
 /** 弱网保护：GET 15 秒超时，网络错误/5xx/超时自动重试一次；POST 不重试，防重复提交。 */
 const GET_TIMEOUT_MS = 15000;
@@ -49,14 +50,28 @@ export const tokenInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   return request$.pipe(
-    tap(event => {
+    map(event => {
       if (event instanceof HttpResponse) {
-        const body = event.body as { code?: number } | null;
+        const body = event.body as { code?: number; message?: unknown } | null;
         if (body && body.code === 401) handle401();
+        // 后端 message 会直接展示给患者：内嵌 ISO 时间串统一换本地格式，不直出
+        if (body && typeof body.message === 'string' && body.message) {
+          return event.clone({ body: { ...body, message: formatTextValue(body.message) } });
+        }
       }
+      return event;
     }),
     catchError((err: unknown) => {
-      if (err instanceof HttpErrorResponse && err.status === 401) handle401();
+      if (err instanceof HttpErrorResponse) {
+        if (err.status === 401) handle401();
+        const body = err.error as { message?: unknown } | null;
+        if (body && typeof body.message === 'string' && body.message) {
+          return throwError(() => new HttpErrorResponse({
+            error: { ...body, message: formatTextValue(body.message) },
+            headers: err.headers, status: err.status, statusText: err.statusText, url: err.url ?? undefined,
+          }));
+        }
+      }
       return throwError(() => err);
     })
   );

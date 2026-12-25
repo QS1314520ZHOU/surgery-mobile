@@ -18,7 +18,10 @@ Page({
       v.roomText = fmt.fmtRoom(v.roomName);
       v.estimatedText = v.estimatedEndTime ? fmt.fmtDetail(v.estimatedEndTime, '') : '';
       v.updatedText = v.updatedAt ? fmt.fmtTimeline(v.updatedAt, '') : '';
-      (v.nodes || []).forEach(n => { n.timeText = n.time ? fmt.fmtTimeline(n.time, '') : ''; });
+      v.phaseLabel = fmt.fmtText(v.phaseLabel);
+      v.waitingTip = fmt.fmtText(v.waitingTip);
+      (v.nodes || []).forEach(n => { n.label = fmt.fmtText(n.label);
+        n.timeText = n.time ? fmt.fmtTimeline(n.time, '') : ''; });
       this._loaded = true;
       this.setData({ loading: false, error: '', invalid: '', view: v });
     } catch (e) {

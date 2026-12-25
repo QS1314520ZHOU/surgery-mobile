@@ -47,6 +47,7 @@ Page({
       if (seq !== this._existSeq || operId !== this.data.operId) return;
       const list = data && Array.isArray(data.list) ? data.list : (data ? [data] : []);
       const existing = list.find(q => !q.operId || q.operId === operId) || list[0] || null;
+      if (existing) existing.reviewComment = fmt.fmtText(existing.reviewComment);
       const status = existing ? (existing.reviewStatus || '') : '';
       const answers = existing && existing.answers ? Object.assign({}, existing.answers) : {};
       this.setData({ existing, answers, fields: withLen(answers),

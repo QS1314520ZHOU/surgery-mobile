@@ -16,6 +16,7 @@ Page({
       const data = await api.education(this.data.stage);
       if (seq !== this._seq) return;
       const list = ((data && data.items) || data || []).map(it => Object.assign({}, it, {
+        title: fmt.fmtText(it.title), body: fmt.fmtText(it.body),
         stageLabel: fmt.stageLabel(it.stage), updatedText: it.updatedAt ? fmt.fmtList(it.updatedAt, '') : ''
       }));
       this._loaded = true;

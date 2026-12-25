@@ -4,8 +4,9 @@ import { PageCacheService } from '../../core/page-cache.service';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService, ConsultInfo } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
+import { FmtTextPipe } from '../../core/format.pipe';
 
-@Component({selector:'app-consult',imports:[IconComponent,RouterLink,BottomNavComponent],
+@Component({selector:'app-consult',imports:[IconComponent,FmtTextPipe,RouterLink,BottomNavComponent],
 templateUrl:'./consult.page.html',styleUrl:'./consult.page.scss'})
 export class ConsultPage implements OnInit {
   private api=inject(ApiService); private route=inject(ActivatedRoute);

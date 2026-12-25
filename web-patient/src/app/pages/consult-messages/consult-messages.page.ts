@@ -2,13 +2,13 @@ import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { IconComponent } from '../../core/icon.component';
 import { Subscription } from 'rxjs';
 import { RealtimeService } from '../../core/realtime.service';
-import { FmtDatePipe, BadgeCountPipe } from '../../core/format.pipe';
+import { FmtDatePipe, FmtTextPipe, BadgeCountPipe } from '../../core/format.pipe';
 import { FormsModule } from '@angular/forms';
 import { ApiService, ConsultMessage, SurgerySummary } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { PageCacheService } from '../../core/page-cache.service';
 
-@Component({selector:'app-consult-messages',imports:[IconComponent,FmtDatePipe, BadgeCountPipe,FormsModule,BottomNavComponent],
+@Component({selector:'app-consult-messages',imports:[IconComponent,FmtDatePipe,FmtTextPipe, BadgeCountPipe,FormsModule,BottomNavComponent],
 templateUrl:'./consult-messages.page.html',styleUrl:'./consult-messages.page.scss'})
 export class ConsultMessagesPage implements OnInit, OnDestroy {
   private api=inject(ApiService);

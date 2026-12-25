@@ -17,7 +17,7 @@
         <div class="edu-row">
           <button class="edu-head" type="button" (click)="toggle(item.id)" [attr.aria-expanded]="openId===item.id">
             <span class="mark" aria-hidden="true"><ui-icon name="book" /></span>
-            <span class="edu-title">@if (stageLabel(item.stage)) { <span class="stage-tag">{{ stageLabel(item.stage) }}</span> }{{ item.title }}</span>
+            <span class="edu-title">@if (stageLabel(item.stage)) { <span class="stage-tag">{{ stageLabel(item.stage) }}</span> }{{ item.title | fmtText }}</span>
             <span class="edu-chev" aria-hidden="true">{{ openId===item.id ? '−' : '+' }}</span>
           </button>
           @if (openId===item.id) {
@@ -27,7 +27,7 @@
                   [attr.aria-pressed]="speech.speakingId==='edu:'+item.id">
                   {{ speech.speakingId==='edu:'+item.id ? '■ 停止朗读' : '朗读本条' }}</button>
               }
-              <p>{{ item.body }}</p>
+              <p>{{ item.body | fmtText }}</p>
               @if (item.source || item.updatedAt || item.reviewed) {
                 <p class="source-line">来源：{{ item.source || '院方宣教资料' }}
                   @if (item.reviewed) { · 已审核 }

@@ -487,7 +487,9 @@ public class PatientService {
             m.put("title", "手术进度提醒");
             String content = "当前状态：" + t.get("phaseLabel");
             if (t.get("planTime") != null) {
-                content = content + "，计划时间 " + t.get("planTime");
+                // 正文是展示文本：按上海时区格式化，勿直拼 ISO UTC 原文（少 8 小时）
+                content = content + "，计划时间 "
+                        + ProgressService.displayTime(t.get("planTime"));
             }
             m.put("content", content);
             m.put("time", Instant.now().toString());

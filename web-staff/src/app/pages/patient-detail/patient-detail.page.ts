@@ -16,12 +16,12 @@ import {
 } from '../../core/api.service';
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
-import { DetailDatePipe, InitialLabelPipe, RoomLabelPipe, VersionLabelPipe, formatDetailDate, lengthError, painLabel, percentLabel, roomLabel, versionLabel } from '../../core/format';
+import { DetailDatePipe, EmbeddedDatePipe, InitialLabelPipe, RoomLabelPipe, VersionLabelPipe, formatDetailDate, formatEmbeddedDates, lengthError, painLabel, parseDateValue, percentLabel, roomLabel, versionLabel } from '../../core/format';
 import { cacheGet, cacheSet } from '../../core/page-cache';
 
 @Component({
   selector: 'app-patient-detail',
-  imports: [DetailDatePipe, InitialLabelPipe, RoomLabelPipe, VersionLabelPipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
+  imports: [DetailDatePipe, EmbeddedDatePipe, InitialLabelPipe, RoomLabelPipe, VersionLabelPipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './patient-detail.page.html',
   styleUrl: './patient-detail.page.scss',
 })
@@ -269,10 +269,8 @@ export class PatientDetailPage implements OnInit, OnDestroy {
     if (a.value == null || a.value === '') return '未填写';
     if (typeof a.value === 'boolean') return a.value ? '是' : '否';
     if (/pain|疼痛/i.test(`${a.key || ''} ${a.label || ''}`)) return painLabel(a.value);
-    if (typeof a.value === 'string' && /^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(a.value.trim())) {
-      return formatDetailDate(a.value);
-    }
-    return String(a.value);
+    if (parseDateValue(a.value)) return formatDetailDate(a.value);
+    return formatEmbeddedDates(a.value);
   }
 
   /** 摘要来源值/文书行值：日期、手术间、疼痛、版本、比率统一格式化，不直出原始串。 */
@@ -291,12 +289,11 @@ export class PatientDetailPage implements OnInit, OnDestroy {
     if (/疼痛|pain/i.test(label)) return painLabel(raw);
     if (/版本|version/i.test(label)) return versionLabel(raw);
     if (/率|占比|percent|rate/i.test(label) && /^-?\d+(\.\d+)?%?$/.test(raw)) return percentLabel(raw);
-    if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?$/.test(raw) ||
-        /时间|日期|time|date/i.test(label)) {
-      const formatted = formatDetailDate(raw, '');
-      if (formatted) return formatted;
-    }
-    return raw;
+    // 整串日期时间（含 Z/偏移/小数秒/紧凑串）走详情口径转本地；
+    // 标签为时间类但解析不了显「—」，不直出原始串；其余替换内嵌 ISO 片段。
+    if (parseDateValue(raw)) return formatDetailDate(raw);
+    if (/时间|日期|time|date/i.test(label)) return '—';
+    return formatEmbeddedDates(raw);
   }
 
   questionnaireStatusLabel(): string {

@@ -1,12 +1,12 @@
 import { Component, OnInit, OnDestroy, inject } from '@angular/core';
-import { FmtDatePipe, OperRoomPipe, NameInitialPipe } from '../../core/format.pipe';
+import { FmtDatePipe, FmtTextPipe, OperRoomPipe, NameInitialPipe } from '../../core/format.pipe';
 import { ActivatedRoute } from '@angular/router';
 import { ApiService, WaitingInfo } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { IconComponent } from '../../core/icon.component';
 import { PageCacheService } from '../../core/page-cache.service';
 
-@Component({selector:'app-waiting',imports:[FmtDatePipe, OperRoomPipe, NameInitialPipe,BottomNavComponent,IconComponent],
+@Component({selector:'app-waiting',imports:[FmtDatePipe,FmtTextPipe, OperRoomPipe, NameInitialPipe,BottomNavComponent,IconComponent],
 templateUrl:'./waiting.page.html',styleUrl:'./waiting.page.scss'})
 export class WaitingPage implements OnInit, OnDestroy {
   private api=inject(ApiService); private route=inject(ActivatedRoute);

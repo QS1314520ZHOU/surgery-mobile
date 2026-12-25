@@ -17,8 +17,8 @@
         <div class="card-head"><span class="ico-block blue" aria-hidden="true"><ui-icon name="clipboard" /></span><span class="card-head-main"><strong>手术信息</strong></span></div>
         <div class="kv">
           <div><span class="k">手术</span><span class="v">{{ d.operName || '—' }}</span></div>
-          <div><span class="k">诊断</span><span class="v">{{ d.diagnosis || '—' }}</span></div>
-          <div><span class="k">麻醉方式</span><span class="v">{{ d.mazuiMethodHis || '—' }}</span></div>
+          <div><span class="k">诊断</span><span class="v">{{ (d.diagnosis || '—') | fmtText }}</span></div>
+          <div><span class="k">麻醉方式</span><span class="v">{{ (d.mazuiMethodHis || '—') | fmtText }}</span></div>
           <div><span class="k">手术级别</span><span class="v">{{ d.operLevel || '—' }}</span></div>
         </div>
       </div>
@@ -27,8 +27,8 @@
         <div class="card-head"><span class="ico-block mint" aria-hidden="true"><ui-icon name="pulse" /></span><span class="card-head-main"><strong>麻醉评估要点</strong></span></div>
         @for (row of d.anesSummary; track row.label) {
           <div class="row">
-            <span class="k">{{ row.label }}</span>
-            <span class="v">{{ row.value || '—' }}</span>
+            <span class="k">{{ row.label | fmtText }}</span>
+            <span class="v">{{ (row.value || '—') | fmtText }}</span>
           </div>
         } @empty {
           <p class="empty-inline">暂无评估摘要，访视完成后会补充</p>
@@ -39,15 +39,15 @@
         <div class="card-head"><span class="ico-block sand" aria-hidden="true"><ui-icon name="chart" /></span><span class="card-head-main"><strong>术前检验摘要</strong></span></div>
         @for (row of d.labs; track row.label) {
           <div class="row">
-            <span class="k">{{ row.label }}</span>
-            <span class="v num">{{ row.value || '—' }}</span>
+            <span class="k">{{ row.label | fmtText }}</span>
+            <span class="v num">{{ (row.value || '—') | fmtText }}</span>
           </div>
         } @empty {
           <p class="empty-inline">暂无结构化检验数据</p>
         }
       </div>
 
-      @if (d.note) { <p class="foot-note">{{ d.note }}</p> }
+      @if (d.note) { <p class="foot-note">{{ d.note | fmtText }}</p> }
     }
     <app-bottom-nav />
   </div>

@@ -68,7 +68,7 @@
           }
           @for (item of completeness.items || []; track item.key) {
             <div class="doc-line completeness-line">
-              <span class="k">{{ item.label || item.key }}@if (item.detail) { <small>{{ item.detail }}</small> }</span>
+              <span class="k">{{ (item.label || item.key) | embeddedDate }}@if (item.detail) { <small>{{ item.detail | embeddedDate }}</small> }</span>
               <span class="tag-chip" [class.is-done]="completenessStatus(item.status) === 'ok'"
                 [class.is-missing]="completenessStatus(item.status) === 'missing'"
                 [class.is-pending]="completenessStatus(item.status) === 'pending'">{{ completenessStatusLabel(item.status) }}</span>
@@ -281,7 +281,7 @@
             @for (s of summarySources; track s.label) {
               <button type="button" class="doc-line source-line" (click)="scrollToSource(s)"
                 [attr.aria-label]="'定位来源：' + s.label">
-                <span class="k">{{ s.label }}@if (s.locator || s.target) { <small class="source-locator">{{ s.locator || s.target }}</small> }</span>
+                <span class="k">{{ s.label | embeddedDate }}@if (s.locator || s.target) { <small class="source-locator">{{ (s.locator || s.target) | embeddedDate }}</small> }</span>
                 <span class="v">{{ sourceValue(s) }} <span class="source-go">定位 ›</span></span>
               </button>
             }
@@ -374,7 +374,7 @@
             @if ((sec.rows || []).length) {
               <div class="doc-sec-title">{{ sec.title }}</div>
               @for (row of sec.rows; track row.label) {
-                <div class="doc-line"><span class="k">{{ row.label }}</span><span class="v">{{ docValue(row) }}</span></div>
+                <div class="doc-line"><span class="k">{{ row.label | embeddedDate }}</span><span class="v">{{ docValue(row) }}</span></div>
               }
             }
           }

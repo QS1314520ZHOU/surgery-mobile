@@ -22,7 +22,7 @@
       <section class="family-hero">
         <span class="hero-status"><i></i>{{ scopeLabel() }} · 脱敏信息</span>
         <p class="family-name">{{ f.patientNameMasked || '—' }}</p>
-        <h1>{{ f.phaseLabel || '—' }}</h1>
+        <h1>{{ (f.phaseLabel || '—') | fmtText }}</h1>
         @if (f.surgeryName) { <p class="family-surgery">{{ f.surgeryName }}</p> }
         @if (f.roomName || f.planTime) {
           <div class="family-meta meta-chips num">
@@ -47,7 +47,7 @@
           @for (n of f.nodes; track $index) {
             <div class="node" [class.done]="n.done">
               <span class="dot"></span>
-              <span class="lb">{{ n.label }}<small>{{ n.done ? '已完成' : '待完成' }}</small></span>
+              <span class="lb">{{ n.label | fmtText }}<small>{{ n.done ? '已完成' : '待完成' }}</small></span>
               <span class="tm num">{{ n.time ? (n.time | fmtDate:'timeline') : '—' }}</span>
             </div>
           }

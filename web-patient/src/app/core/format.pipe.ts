@@ -101,6 +101,20 @@ export function formatDateValue(value: unknown, mode: FmtDateMode = 'list'): str
   return p.hasTime ? `${d} ${hm}` : d;
 }
 
+/**
+ * 自由文本（后端/医护文案，如准备清单 detail、消息 content、阶段说明）里内嵌的
+ * ISO 时间串（如「2026-11-25T23:00:00Z 前完成」）逐个换成本地详情口径
+ * 「yyyy-MM-dd HH:mm」，解析不了换「—」，绝不直出原始串；其余文字原样保留。
+ * 已是「yyyy-MM-dd HH:mm」的可读写法不匹配、不改动（幂等）。
+ */
+const ISO_IN_TEXT = /\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?| \d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)/g;
+export function formatTextValue(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  // 空格分隔且带时区的写法先补 T，确保按时区换算到本地而非当本地时间读
+  return String(value).replace(ISO_IN_TEXT,
+    m => formatDateValue(m.includes('T') ? m : m.replace(' ', 'T'), 'detail'));
+}
+
 /** 手术间统一「X号手术间」：后端给 "3" / "3号" / "手术间3" / "3号手术间" 都不重复拼接。 */
 export function formatOperRoom(value: unknown): string {
   if (value === null || value === undefined) return '—';
@@ -151,6 +165,11 @@ export class FmtDatePipe implements PipeTransform {
   transform(value: unknown, mode: FmtDateMode = 'list'): string {
     return formatDateValue(value, mode);
   }
+}
+
+@Pipe({ name: 'fmtText' })
+export class FmtTextPipe implements PipeTransform {
+  transform(value: unknown): string { return formatTextValue(value); }
 }
 
 @Pipe({ name: 'operRoom' })

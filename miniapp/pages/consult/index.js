@@ -48,13 +48,14 @@ Page({
         if (draft) this.setData({ content: draft }); } catch (e) {} }
       if (seq !== this._seq) return;
       const list = ((data && data.list) || []).map(m => Object.assign({}, m, {
+        reply: fmt.fmtText(m.reply),
         timeText: fmt.fmtList(m.createdAt || m.submittedAt, ''),
         repliedText: m.repliedAt ? fmt.fmtDetail(m.repliedAt, '') : '',
         statusLabel: m.reply ? '已回复' : '待回复'
       }));
       this._loaded = true;
       this.setData({ loading: false, error: '', list,
-        disclaimer: (data && data.disclaimer) || this.data.disclaimer });
+        disclaimer: fmt.fmtText(data && data.disclaimer) || this.data.disclaimer });
     } catch (e) { if (seq !== this._seq) return;
       if (this._loaded) this.setData({ loading: false }); // 保留旧列表
       else this.setData({ loading: false, error: e.message || '加载失败' }); }

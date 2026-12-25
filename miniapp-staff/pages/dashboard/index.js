@@ -40,7 +40,8 @@ Page({
         handoverPending: handovers ? (handovers.pendingInCount == null ? null : handovers.pendingInCount) : null,
         dateText: fmt.fmtDate(t.date, '今日'), todayCounts,
         workSummary: summary ? Object.assign({}, summary, {
-          summaryText: (summary.mode === 'llm' && summary.aiSummary) ? summary.aiSummary : (summary.summary || ''),
+          summaryText: fmt.fmtEmbeddedTime((summary.mode === 'llm' && summary.aiSummary) ? summary.aiSummary : (summary.summary || '')),
+          note: fmt.fmtEmbeddedTime(summary.note || ''),
           dateText: fmt.fmtDate(summary.date, ''),
           pendingText: fmt.fmtCount(summary.pendingCount),
           highText: fmt.fmtCount(summary.highPriorityCount), overdueText: fmt.fmtCount(summary.overdueCount),

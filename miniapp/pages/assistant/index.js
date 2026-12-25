@@ -18,17 +18,18 @@ Page({
     try {
       const r = await api.appHelp(q);
       const sources = ((r && r.sources) || []).filter(s => s && s.title).map(s => Object.assign({}, s, {
+        title: fmt.fmtText(s.title),
         reviewLabel: s.reviewStatus === 'approved' ? '院内已审核'
           : (s.reviewed ? '已审核' : '待院方审核'),
         updatedText: s.updatedAt ? fmt.fmtDetail(s.updatedAt, '') : '' }));
       const mode = (r && r.mode) || '';
-      messages.push({ role: 'assistant', text: (r && r.answer) || '暂未找到相关资料，请咨询医护。',
+      messages.push({ role: 'assistant', text: fmt.fmtText(r && r.answer) || '暂未找到相关资料，请咨询医护。',
         mode,
         modeLabel: mode === 'llm' ? 'AI生成 · 基于院内已审核资料'
           : mode === 'retrieval' ? '资料检索'
           : mode === 'guide' ? '功能指南' : '', sources });
     } catch (e) {
-      messages.push({ role: 'assistant', text: e.message || '服务暂不可用，请稍后重试或咨询医护。', mode: 'error' });
+      messages.push({ role: 'assistant', text: fmt.fmtText(e.message) || '服务暂不可用，请稍后重试或咨询医护。', mode: 'error' });
     }
     this.setData({ messages, sending: false });
     wx.pageScrollTo({ scrollTop: 100000, duration: 200 });

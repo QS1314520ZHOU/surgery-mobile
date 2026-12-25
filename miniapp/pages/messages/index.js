@@ -15,6 +15,7 @@ Page({
       const data = await api.messages();
       if (seq !== this._seq) return;
       const list = ((data && data.list) || []).map(m => Object.assign({}, m, {
+        title: fmt.fmtText(m.title), content: fmt.fmtText(m.content),
         typeLabel: fmt.messageTypeLabel(m.type), timeText: fmt.fmtList(m.time, ''),
         ackedText: m.ackedAt ? fmt.fmtDetail(m.ackedAt, '') : '',
         // 无跳转目标的消息不摆箭头，避免假入口（内容已在卡片内完整展示）

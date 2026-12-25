@@ -3,12 +3,12 @@ import { IconComponent } from '../../core/icon.component';
 import { PageCacheService } from '../../core/page-cache.service';
 import { Subscription } from 'rxjs';
 import { RealtimeService } from '../../core/realtime.service';
-import { FmtDatePipe } from '../../core/format.pipe';
+import { FmtDatePipe, FmtTextPipe } from '../../core/format.pipe';
 import { Router } from '@angular/router';
 import { ApiService, MessageItem } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 
-@Component({selector:'app-messages',imports:[IconComponent,FmtDatePipe,BottomNavComponent],
+@Component({selector:'app-messages',imports:[IconComponent,FmtDatePipe,FmtTextPipe,BottomNavComponent],
 templateUrl:'./messages.page.html',styleUrl:'./messages.page.scss'})
 export class MessagesPage implements OnInit, OnDestroy {
   private api=inject(ApiService); private router=inject(Router);

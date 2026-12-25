@@ -82,7 +82,7 @@
         <article class="note" [class.high]="isHigh(n)" [class.mid]="n.level === 'mid' || n.level === 'medium'" [class.is-done]="!isPending(n)" [class.is-overdue]="isOverdue(n)">
           <div class="note-top">
             <span class="ico-block ico-sm" [class.tone-amber]="isHigh(n)"><ui-icon name="message" /></span>
-            <span class="lb">{{ n.title }}</span>
+            <span class="lb">{{ n.title | embeddedDate }}</span>
             <span class="tm num">{{ n.time ? (n.time | listDate) : '' }}</span>
           </div>
           <div class="note-tags">
@@ -94,7 +94,7 @@
             @if (isOverdue(n)) { <span class="tag-chip is-overdue-tag">已超时</span> }
             @if (n.claimedBy) { <span class="tag-chip is-claimed">已认领</span> }
           </div>
-          @if (n.body) { <div class="body">{{ n.body }}</div> }
+          @if (n.body) { <div class="body">{{ n.body | embeddedDate }}</div> }
           <div class="note-meta">
             <span>责任人：{{ assigneeOf(n) || '未分配' }}</span>
             @if (n.claimedBy) { <span>认领人：{{ n.claimedBy }}@if (n.claimedAt) { · <span class="num">{{ n.claimedAt | listDate }}</span> }</span> }

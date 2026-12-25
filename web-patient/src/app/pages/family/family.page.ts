@@ -1,10 +1,10 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
-import { FmtDatePipe, OperRoomPipe } from '../../core/format.pipe';
+import { FmtDatePipe, FmtTextPipe, OperRoomPipe } from '../../core/format.pipe';
 import { ActivatedRoute } from '@angular/router';
 import { ApiService, FamilyView } from '../../core/api.service';
 import { IconComponent } from '../../core/icon.component';
 
-@Component({selector:'app-family',imports:[FmtDatePipe, OperRoomPipe,IconComponent],
+@Component({selector:'app-family',imports:[FmtDatePipe,FmtTextPipe, OperRoomPipe,IconComponent],
 templateUrl:'./family.page.html',styleUrl:'./family.page.scss'})
 export class FamilyPage implements OnInit, OnDestroy {
   private api=inject(ApiService); private route=inject(ActivatedRoute);

@@ -1,13 +1,13 @@
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
-import { FmtDatePipe, OperRoomPipe } from '../../core/format.pipe';
+import { FmtDatePipe, FmtTextPipe, OperRoomPipe } from '../../core/format.pipe';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, SurgerySummary, Prep, MessageItem } from '../../core/api.service';
 import { SpeechService } from '../../core/speech.service';
 import { PageCacheService } from '../../core/page-cache.service';
 
-@Component({selector:'app-home',imports:[FmtDatePipe, OperRoomPipe,RouterLink,IconComponent,BottomNavComponent],
+@Component({selector:'app-home',imports:[FmtDatePipe,FmtTextPipe, OperRoomPipe,RouterLink,IconComponent,BottomNavComponent],
 templateUrl:'./home.page.html',styleUrl:'./home.page.scss'})
 export class HomePage implements OnInit, OnDestroy {
   private api=inject(ApiService); private router=inject(Router);

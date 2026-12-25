@@ -31,7 +31,7 @@
           </ol>
         }
         <a class="next-step" [routerLink]="['/progress', s.operId]" aria-label="下一步，查看手术进度">
-          <span class="next-step-main"><small>下一步</small>{{ nextStep() }}</span>
+          <span class="next-step-main"><small>下一步</small>{{ nextStep() | fmtText }}</span>
           <ui-icon name="arrow" />
         </a>
       </section>
@@ -43,7 +43,7 @@
           <div class="important-msg">
             <button type="button" class="important-open" (click)="openMessage(m)">
               <span class="ico-block sand" aria-hidden="true"><ui-icon name="bell" /></span>
-              <span class="important-main"><strong>{{ m.title }}</strong><small>{{ m.content }}</small></span>
+              <span class="important-main"><strong>{{ m.title | fmtText }}</strong><small>{{ m.content | fmtText }}</small></span>
               <span class="important-time num">{{ m.time | fmtDate:'list' }}</span>
             </button>
             @if (m.needAck) {
@@ -99,14 +99,14 @@
         <div class="section-head"><h2>准备事项</h2><span>医护发布</span></div>
         <div class="prep-card">
           <div class="prep-head">
-            <h3>{{ p.stageTitle }}</h3>
+            <h3>{{ p.stageTitle | fmtText }}</h3>
             @if (speech.supported) {
               <button type="button" class="speak-btn" (click)="speakPrep()"
                 [attr.aria-pressed]="speech.speakingId==='prep'">
                 {{ speech.speakingId==='prep' ? '■ 停止朗读' : '朗读准备事项' }}</button>
             }
           </div>
-          <p>{{ p.stageBody }}</p>
+          <p>{{ p.stageBody | fmtText }}</p>
           @if (p.publishedItems?.length) {
             <div class="published-box">
               <p class="published-title">医护发布的准备事项</p>
@@ -116,8 +116,8 @@
               }
               @for (item of p.publishedItems; track $index) {
                 <div class="published-item">
-                  <strong>{{ item.title }}</strong>
-                  @if (item.detail) { <small>{{ item.detail }}</small> }
+                  <strong>{{ item.title | fmtText }}</strong>
+                  @if (item.detail) { <small>{{ item.detail | fmtText }}</small> }
                 </div>
               }
             </div>
@@ -138,7 +138,7 @@
           @for (c of p.checklist; track c.id) {
             <button class="check-row" type="button" (click)="toggle(c.id)" [attr.aria-pressed]="!!checked[c.id]">
               <span class="check-box" [class.checked]="checked[c.id]">@if (checked[c.id]) { <ui-icon name="check" /> }</span>
-              <span><strong>{{ c.title }}</strong><small>{{ c.detail }}</small></span>
+              <span><strong>{{ c.title | fmtText }}</strong><small>{{ c.detail | fmtText }}</small></span>
             </button>
           }
           <div class="ack-box">

@@ -27,7 +27,7 @@ App({
           else wx.removeTabBarBadge({ index: 3 });
         }
         if (d && d.events && d.events.length && this.globalData.baselined) {
-          wx.showToast({ title: d.events[0].title || '有新的待办动态', icon: 'none', duration: 2500 });
+          wx.showToast({ title: fmt.fmtEmbeddedTime(d.events[0].title || '有新的待办动态'), icon: 'none', duration: 2500 });
         }
         this.globalData.baselined = true;
       }).catch(() => {}).then(() => { this._polling = false; });

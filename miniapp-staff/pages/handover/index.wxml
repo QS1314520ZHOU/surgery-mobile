@@ -21,7 +21,7 @@
       <input placeholder-class="ph" class="input" placeholder="接收人工号" value="{{form.toStaffId}}" data-field="toStaffId" bindinput="onForm" /></view>
     <view class="field"><label>班次日期</label>
       <picker mode="date" value="{{form.shiftDate}}" bindchange="onShiftDate">
-        <view class="input picker-row" hover-class="is-hover" hover-stay-time="80"><text>{{form.shiftDate}}</text><text class="arrow">›</text></view></picker></view>
+        <view class="input picker-row" hover-class="is-hover" hover-stay-time="80"><text>{{form.shiftDateText}}</text><text class="arrow">›</text></view></picker></view>
     <view class="group-label">交接事项</view>
     <view wx:for="{{items}}" wx:key="index" class="form-block">
       <view class="row"><view class="search-row" style="gap:14rpx"><view class="ico ico-sm g">{{index + 1}}</view><text style="font-weight:600">事项 {{index + 1}}</text></view>

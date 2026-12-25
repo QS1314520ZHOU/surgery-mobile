@@ -51,6 +51,15 @@ function fmtTimeline(v, fallback) {
     && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
   return today && !p.dateOnly ? clock(d) : fmtList(v, fallback);
 }
+// 自由文本（后端/医护文案，如准备清单 detail、消息 content、阶段说明）里内嵌的
+// ISO 时间串（如「2026-11-25T23:00:00Z 前完成」）逐个换成本地详情口径
+// 「yyyy-MM-dd HH:mm」，解析不了换「—」，绝不直出原始串；其余文字原样保留。
+// 已是「yyyy-MM-dd HH:mm」的可读写法不匹配、不改动（幂等，可重复调用）。
+const ISO_IN_TEXT = /\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?| \d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)/g;
+function fmtText(v) {
+  if (v == null) return '';
+  return String(v).replace(ISO_IN_TEXT, m => fmtDetail(m, '—'));
+}
 // 手术间：'3'→'3号手术间'，'3号'→'3号手术间'，已含「手术间」原样，缺失 ''
 function fmtRoom(v) {
   const s = v == null ? '' : String(v).trim();
@@ -91,6 +100,6 @@ function messageTypeLabel(type) {
   return { schedule: '排班通知', schedule_change: '排班变更', change: '排班变更',
     progress: '进度更新', postop: '术后提醒', urgent: '重要提醒', info: '通知' }[type] || '通知';
 }
-module.exports = { fmtList, fmtDetail, fmtTimeline, fmtRoom,
+module.exports = { fmtList, fmtDetail, fmtTimeline, fmtText, fmtRoom,
   fmtCount, fmtBadge, fmtPain, fmtVersion, initial,
   stageLabel, messageTypeLabel };

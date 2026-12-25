@@ -65,7 +65,7 @@
       <view wx:for="{{cancelReasons}}" wx:key="reason" class="kv">
         <text class="k">{{item.reason}}</text>
         <text class="v">{{item.countText}} 台 · {{item.rateText}}</text></view>
-      <view wx:if="{{stats.cancelReasonNote}}" class="note-block" style="margin-top:12rpx">{{stats.cancelReasonNote}}</view>
+      <view wx:if="{{cancelReasonNoteText}}" class="note-block" style="margin-top:12rpx">{{cancelReasonNoteText}}</view>
     </view>
     <view wx:if="{{roomUtilization.length}}" class="card">
       <view class="sec-head"><view class="ico g">◎</view><view class="sec-main"><view class="h2">工作量与效率（手术间周转，计划口径）</view></view></view>
@@ -122,7 +122,7 @@
       <view class="len-hint">{{form.detail.length}}/4000</view></view>
     <view class="field"><label>整改期限（可选）</label>
       <picker mode="date" value="{{form.dueDate}}" bindchange="onDueDate">
-        <view class="input picker-row" hover-class="is-hover" hover-stay-time="80"><text class="{{form.dueDate ? '' : 'muted'}}">{{form.dueDate || '选择日期'}}</text><text class="arrow">›</text></view></picker></view>
+        <view class="input picker-row" hover-class="is-hover" hover-stay-time="80"><text class="{{form.dueDate ? '' : 'muted'}}">{{form.dueDateText || '选择日期'}}</text><text class="arrow">›</text></view></picker></view>
     <button class="btn mint btn-block" loading="{{creating}}" disabled="{{creating}}" bindtap="createIssue" hover-class="is-hover" hover-stay-time="80">登记整改</button>
   </view>
   <view wx:if="{{issuesLoading && !issues.length}}" class="state">

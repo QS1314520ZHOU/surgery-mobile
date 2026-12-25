@@ -46,10 +46,11 @@ Page({
         if (r.label === '计划时间') return { label: r.label, value: fmt.fmtDateTime(r.value, '待定') };
         if (r.label === '手术间') return { label: r.label, value: fmt.roomLabel(r.value) };
         if (r.label === '性别') return { label: r.label, value: fmt.sexLabel(r.value) || r.value };
-        return r;
+        return { label: r.label, value: fmt.fmtEmbeddedTime(r.value) };
       });
       const nodes = (((d || {}).timeline || {}).nodes || []).map(n =>
-        Object.assign({}, n, { timeText: n.time ? fmt.fmtTimeline(n.time) : '' }));
+        Object.assign({}, n, { label: fmt.fmtEmbeddedTime(n.label || ''),
+          timeText: n.time ? fmt.fmtTimeline(n.time) : '' }));
       this.setData({ loading: false, detail: d || {}, basicRows, nodes,
         phaseLabel: ((d || {}).timeline || {}).phaseLabel || '' });
     } catch (e) {
@@ -122,6 +123,10 @@ Page({
       if (seq !== this._docSeq) return; // 后发先至不覆盖
       const d = doc || {};
       const rows = (d.sections || []).reduce((n, sec) => n + ((sec.rows || []).filter(r => r.value).length), 0);
+      // 文书行通用值：日期时间字段（入室/开始等）走详情口径，不直出 ISO 原始串
+      d.sections = (d.sections || []).map(sec => Object.assign({}, sec, {
+        rows: (sec.rows || []).map(r => Object.assign({}, r,
+          { value: r.value ? fmt.fmtValueText(r.label, r.value) : r.value })) }));
       this.setData({ docLoading: false, doc: d, docEmpty: !!d.found && rows === 0,
         docMeta: '来源：' + (d.source || '原手术麻醉系统文书（只读）') + ' · 更新时间：' +
           (d.updatedAt ? fmt.fmtDateTime(d.updatedAt, '未记录') : '未记录') +
@@ -139,7 +144,7 @@ Page({
       if (seq !== this._qSeq) return;
       const rows = Object.keys(Q_LABELS)
         .filter(k => q && q[k] != null && q[k] !== '')
-        .map(k => ({ label: Q_LABELS[k], value: String(q[k]) }));
+        .map(k => ({ label: Q_LABELS[k], value: fmt.fmtEmbeddedTime(String(q[k])) }));
       const patch = { questionnaire: q || {}, qRows: rows, qError: '',
         qStatusLabel: fmt.reviewStatusLabel(q && q.reviewStatus) || (rows.length ? '待审核' : '') };
       // 后台刷新不冲掉正在编辑的审核意见
@@ -234,7 +239,8 @@ Page({
     try {
       const s = await api.generateSummary(this.data.operId);
       this._summaryDirty = true;
-      this.setData({ summary: (s && s.draft) || '', summarySources: (s && s.sources) || [],
+      this.setData({ summary: (s && s.draft) || '', summarySources: ((s && s.sources) || []).map(src => Object.assign({}, src,
+          { value: src.value ? fmt.fmtValueText(src.label, src.value) : src.value })),
         aiDraft: (s && s.aiDraft) || '', aiMode: (s && s.aiMode) || '', aiModel: (s && s.aiModel) || '',
         summaryDisclaimer: (s && s.disclaimer) || '草稿需医护审核后使用，不构成医疗结论。' });
       wx.showToast({ title: '草稿已生成' });

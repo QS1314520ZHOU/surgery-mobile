@@ -16,6 +16,9 @@ interface ParsedDate {
 
 export function parseDateValue(value: unknown): ParsedDate | null {
   if (value == null) return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : { date: value, hasDate: true, hasTime: true };
+  }
   if (typeof value === 'number') {
     if (!Number.isFinite(value) || value <= 0) return null;
     const ms = value > 1e11 ? value : value > 1e9 ? value * 1000 : NaN;
@@ -26,26 +29,31 @@ export function parseDateValue(value: unknown): ParsedDate | null {
   const raw = String(value).trim();
   if (!raw || raw === '—' || raw === '-' || raw.toLowerCase() === 'null') return null;
 
-  // 带时区的 ISO 串交给 Date 解析，避免本地构造丢时区。
-  if (/T.*(Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
-    const t = Date.parse(raw);
-    return Number.isNaN(t) ? null : { date: new Date(t), hasDate: true, hasTime: true };
-  }
+  // 日期/日期时间整串：带时区（Z/±HH:mm，T 或空格分隔）按时区转本地，
+  // 无时区按本地墙钟，纯日期不虚构时刻；组件越界视为无法解析，不靠滚动溢出。
   let m = raw.match(
-    /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?/
+    /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?)?$/i
   );
   if (!m) {
     // 紧凑串 yyyyMMddHHmm[ss]
     m = raw.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?$/);
   }
   if (m) {
-    const [, y, mo, d, h, mi, s] = m;
-    const date = new Date(+y, +mo - 1, +d, +(h ?? 0), +(mi ?? 0), +(s ?? 0));
-    if (Number.isNaN(date.getTime())) return null;
+    const [, y, mo, d, h, mi, sec, tz] = m;
+    if (+mo < 1 || +mo > 12 || +d < 1 || +d > 31 || +(h ?? 0) > 23 || +(mi ?? 0) > 59 || +(sec ?? 0) > 59) {
+      return null;
+    }
+    if (tz) {
+      const t = Date.parse(raw.replace(' ', 'T'));
+      return Number.isNaN(t) ? null : { date: new Date(t), hasDate: true, hasTime: true };
+    }
+    const date = new Date(+y, +mo - 1, +d, +(h ?? 0), +(mi ?? 0), +(sec ?? 0));
+    if (date.getFullYear() !== +y || date.getMonth() !== +mo - 1 || date.getDate() !== +d) return null;
     return { date, hasDate: true, hasTime: h !== undefined };
   }
   m = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
   if (m) {
+    if (+m[1] > 23 || +m[2] > 59 || +(m[3] ?? 0) > 59) return null;
     const now = new Date();
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate(), +m[1], +m[2], +(m[3] ?? 0));
     return { date, hasDate: false, hasTime: true };
@@ -87,6 +95,27 @@ export function formatDetailDate(value: unknown, fallback = '—'): string {
 export function formatTime(value: unknown, fallback = '—'): string {
   const p = parseDateValue(value);
   return p && p.hasTime ? hhmm(p.date) : fallback;
+}
+
+const EMBEDDED_DT =
+  /\d{4}[-/]\d{1,2}[-/]\d{1,2}[ T]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:Z|[+-]\d{2}:?\d{2})?/gi;
+
+/**
+ * 系统文案中内嵌的 ISO 日期时间片段转本地详情口径，其余文案原样保留；
+ * 小数秒与时区后缀一并消费，不残留 .000Z / +08:00，也不把 UTC 当本地。
+ */
+export function formatEmbeddedDates(value: unknown): string {
+  if (value == null || value === '') return '';
+  return String(value).replace(EMBEDDED_DT, (d) => formatDetailDate(d));
+}
+
+/** 周期串：日期片段到日（M月D日）、日期时间片段到分（本地时区）。 */
+export function formatPeriodText(value: unknown): string {
+  if (value == null || value === '') return '';
+  return String(value).replace(
+    /\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:[ T]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:Z|[+-]\d{2}:?\d{2})?)?/gi,
+    (d) => (/[ T]\d/.test(d) ? formatDetailDate(d) : formatDay(d))
+  );
 }
 
 /**
@@ -189,6 +218,10 @@ export class DayLabelPipe implements PipeTransform {
 @Pipe({ name: 'timeLabel' })
 export class TimeLabelPipe implements PipeTransform {
   transform(value: unknown, fallback = '—'): string { return formatTime(value, fallback); }
+}
+@Pipe({ name: 'embeddedDate' })
+export class EmbeddedDatePipe implements PipeTransform {
+  transform(value: unknown): string { return formatEmbeddedDates(value); }
 }
 @Pipe({ name: 'roomLabel' })
 export class RoomLabelPipe implements PipeTransform {

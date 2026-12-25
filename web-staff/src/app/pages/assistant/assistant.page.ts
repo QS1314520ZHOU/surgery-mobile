@@ -5,12 +5,12 @@ import { RouterLink } from '@angular/router';
 import { ApiService, KnowledgeEntry, KnowledgeItem, StatsQueryData, WorkSummaryData } from '../../core/api.service';
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
-import { DayLabelPipe, DetailDatePipe, VersionLabelPipe, formatDay, formatDetailDate, lengthError, percentLabel, roomLabel, turnoverLabel } from '../../core/format';
+import { DayLabelPipe, DetailDatePipe, EmbeddedDatePipe, VersionLabelPipe, formatDetailDate, formatEmbeddedDates, formatPeriodText, lengthError, parseDateValue, percentLabel, roomLabel, turnoverLabel } from '../../core/format';
 import { cacheGet, cacheSet } from '../../core/page-cache';
 
 @Component({
   selector: 'app-assistant',
-  imports: [DayLabelPipe, DetailDatePipe, VersionLabelPipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
+  imports: [DayLabelPipe, DetailDatePipe, EmbeddedDatePipe, VersionLabelPipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './assistant.page.html',
   styleUrl: './assistant.page.scss'
 })
@@ -182,8 +182,7 @@ export class AssistantPage implements OnInit {
   }
 
   periodText(period?: string): string {
-    return (period || '').replace(/\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?/g,
-      (d) => formatDay(d));
+    return formatPeriodText(period);
   }
 
   statsConditionText(a: StatsQueryData): string {
@@ -201,8 +200,8 @@ export class AssistantPage implements OnInit {
         if (/rate|percent/i.test(k)) return `${k}：${rate(v)}`;
         if (/room/i.test(k)) return `${k}：${roomLabel(v)}`;
         if (/turnover|minutes/i.test(k)) return `${k}：${turnoverLabel(v)}`;
-        if (/date|time|at$/i.test(k)) return `${k}：${formatDetailDate(v)}`;
-        return `${k}：${String(v)}`;
+        if (/date|time|at$/i.test(k) || parseDateValue(v)) return `${k}：${formatDetailDate(v)}`;
+        return `${k}：${formatEmbeddedDates(v)}`;
       }).join(' · ');
     if (Array.isArray(r)) {
       if (!r.length) return ['该条件下暂无数据'];
@@ -219,12 +218,12 @@ export class AssistantPage implements OnInit {
     if (r && typeof r === 'object') {
       const o = r as Record<string, unknown>;
       const lines: string[] = [];
-      if (o['label']) lines.push(`${o['label']}：${rate(o['rate'])}` +
+      if (o['label']) lines.push(`${formatEmbeddedDates(o['label'])}：${rate(o['rate'])}` +
         (o['denominator'] != null ? `（${o['numerator'] ?? '—'}/${o['denominator']}）` : ''));
-      if (o['definition']) lines.push(`口径：${o['definition']}`);
+      if (o['definition']) lines.push(`口径：${formatEmbeddedDates(o['definition'])}`);
       return lines.length ? lines : [unknownRow(o)];
     }
-    return [r == null ? '暂无结果' : String(r)];
+    return [r == null ? '暂无结果' : formatEmbeddedDates(r)];
   }
 
   loadEntries(): void {

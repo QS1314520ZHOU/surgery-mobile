@@ -883,8 +883,8 @@ public class StaffExtrasService {
                 schedule == null ? null : schedule.getString("mazuiMethod"),
                 mz == null ? null : mz.getString("mazuiMethod")));
         String phase = val(String.valueOf(timeline.get("phaseLabel")));
-        String planTime = val(timeline.get("planTime") == null
-                ? null : String.valueOf(timeline.get("planTime")));
+        // 来源值与摘要草稿均为展示文本：按上海时区格式化，勿直出 ISO UTC 原文
+        String planTime = val(ProgressService.displayTime(timeline.get("planTime")));
         String room = val(schedule == null ? null : schedule.getString("operRoom"));
         String asa = val(mz == null ? null : mz.getString("asa"));
         String fasting = val(mz == null ? null : mz.getString("shuQianJinShi"));

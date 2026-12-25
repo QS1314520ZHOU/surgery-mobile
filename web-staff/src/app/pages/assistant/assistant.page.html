@@ -6,7 +6,7 @@
       @for (m of messages; track $index) {
         <div class="bubble" [class.user]="m.role === 'user'">
           @if (m.role === 'assistant') { <small>{{ m.mode === 'llm' ? 'AI生成 · 基于院内已审核资料' : m.mode === 'retrieval' ? '资料检索' : m.mode === 'guide' ? '功能指南' : '提示' }}@if (m.model) { · {{ m.model }} }</small> }
-          {{ m.text }}
+          {{ m.text | embeddedDate }}
           @if (m.sources?.length) {
             <div class="bubble-sources">
               来源：
@@ -42,7 +42,7 @@
       } @else if (workSummary) {
         @if (summaryLoading) { <p class="refreshing-note" role="status">正在更新今日工作汇总…</p> }
         @if (summaryError) { <p class="entry-error" role="alert">{{ summaryError }}</p> }
-        <p class="notice"><strong>{{ workSummary.mode === 'llm' ? 'AI 生成' : '模板汇总' }}</strong>@if (workSummary.model) { · {{ workSummary.model }} }<br>{{ workSummary.mode === 'llm' && workSummary.aiSummary ? workSummary.aiSummary : workSummary.summary }}</p>
+        <p class="notice"><strong>{{ workSummary.mode === 'llm' ? 'AI 生成' : '模板汇总' }}</strong>@if (workSummary.model) { · {{ workSummary.model }} }<br>{{ (workSummary.mode === 'llm' && workSummary.aiSummary ? workSummary.aiSummary : workSummary.summary) | embeddedDate }}</p>
         <div class="knowledge-meta">
           <span>{{ workSummary.date | dayLabel }}</span>
           <span>待处理 {{ workSummary.pendingCount ?? '—' }}</span>
@@ -59,7 +59,7 @@
             <p class="inline-empty">暂无待处理事项分类。</p>
           }
         </div>
-        @if (workSummary.note) { <p class="notice">{{ workSummary.note }}</p> }
+        @if (workSummary.note) { <p class="notice">{{ workSummary.note | embeddedDate }}</p> }
       } @else {
         <div class="state-view knowledge-state"><p>暂无今日工作汇总。</p></div>
       }
@@ -84,7 +84,7 @@
           <p class="notice">查询条件：{{ statsConditionText(a) }}@if (a.parseMode) { · {{ a.parseMode === 'llm' ? 'AI识别' : '规则识别' }} }</p>
           <div class="knowledge-list">
             @for (line of statsResultLines(a); track $index) {
-              <article class="knowledge-card"><p class="knowledge-snippet">{{ line }}</p></article>
+              <article class="knowledge-card"><p class="knowledge-snippet">{{ line | embeddedDate }}</p></article>
             } @empty {
               <p class="inline-empty">未返回统计结果，请换个问法。</p>
             }
@@ -95,10 +95,10 @@
               @if (a.meta?.source) { <span>来源：{{ a.meta?.source }}</span> }
             </div>
           }
-          @if (a.cancelReasonNote) { <p class="notice">{{ a.cancelReasonNote }}</p> }
-          @if (a.note) { <p class="notice">{{ a.note }}</p> }
+          @if (a.cancelReasonNote) { <p class="notice">{{ a.cancelReasonNote | embeddedDate }}</p> }
+          @if (a.note) { <p class="notice">{{ a.note | embeddedDate }}</p> }
         } @else {
-          <p class="notice">{{ a.message || '无法识别该统计问题' }}@if (a.parseMode) {（{{ a.parseMode === 'llm' ? 'AI识别' : '规则识别' }}）}可选指标（点击查询）：</p>
+          <p class="notice">{{ (a.message || '无法识别该统计问题') | embeddedDate }}@if (a.parseMode) {（{{ a.parseMode === 'llm' ? 'AI识别' : '规则识别' }}）}可选指标（点击查询）：</p>
           <div class="suggestions">
             @for (o of a.options || []; track o.metricKey) {
               <button type="button" (click)="queryStats(o.example)">{{ o.label }}</button>

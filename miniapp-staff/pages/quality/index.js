@@ -4,7 +4,7 @@ const DAYS = [{ key: 7, label: '近7天' }, { key: 14, label: '近14天' }, { ke
 function formatStatsAnswer(a) {
   if (!a) return null;
   if (!a.recognized) {
-    return { recognized: false, message: a.message || '无法识别该统计问题',
+    return { recognized: false, message: fmt.fmtEmbeddedTime(a.message || '无法识别该统计问题'),
       parseModeLabel: a.parseMode === 'llm' ? 'AI识别' : a.parseMode === 'rule' ? '规则识别' : '',
       options: a.options || [] };
   }
@@ -32,16 +32,17 @@ function formatStatsAnswer(a) {
     parseModeLabel: a.parseMode === 'llm' ? 'AI识别' : a.parseMode === 'rule' ? '规则识别' : '',
     conditionText: '指标 ' + (a.matchedKeyword || c.metricKey || '') + ' · 近' + (c.days || a.days || '') +
       '天 · 科室 ' + (c.dept || '全部') + (a.deptMatched === false ? '（未匹配到该科室）' : ''),
-    lines, note: a.note || '', cancelReasonNote: a.cancelReasonNote || '',
+    lines: lines.map(l => fmt.fmtEmbeddedTime(l)), note: fmt.fmtEmbeddedTime(a.note || ''),
+    cancelReasonNote: fmt.fmtEmbeddedTime(a.cancelReasonNote || ''),
     metaText: [fmt.fmtPeriodText(meta.period), meta.source].filter(Boolean).join(' · ') };
 }
 Page({
   data: { loading: true, error: '', daysList: DAYS, days: 14, stats: null, metrics: [],
     cancelReasons: [], deptVolume: [], roomUtilization: [], metaText: '',
     byPerson: [], byPersonNote: '', workloadNote: '',
-    statsQuestion: '', statsQuerying: false, statsAnswer: null, statsQueryError: '', definitionText: '',
+    statsQuestion: '', statsQuerying: false, statsAnswer: null, statsQueryError: '', definitionText: '', cancelReasonNoteText: '',
     issues: [], issuesLoading: true, issuesError: '', openCount: 0, notes: {},
-    showForm: false, form: { title: '', assignee: '', metricKey: '', detail: '', dueDate: '' }, creating: false, invalid: {}, noteInvalidId: '' },
+    showForm: false, form: { title: '', assignee: '', metricKey: '', detail: '', dueDate: '', dueDateText: '' }, creating: false, invalid: {}, noteInvalidId: '' },
   onShow() { if (api.ensureLogin()) this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   setDays(e) { this.setData({ days: e.currentTarget.dataset.key }); this.loadStats(); },
@@ -77,12 +78,13 @@ Page({
           taskClaimedText: fmt.fmtCount(p.taskClaimed), taskProcessedText: fmt.fmtCount(p.taskProcessed),
           checkConfirmedText: fmt.fmtCount(p.checkConfirmed), handoverConfirmedText: fmt.fmtCount(p.handoverConfirmed),
           consultRepliedText: fmt.fmtCount(p.consultReplied), prepPublishedText: fmt.fmtCount(p.prepPublished) })),
-        byPersonNote: byPerson.note || '',
-        workloadNote: workload.utilizationNote || '',
+        byPersonNote: fmt.fmtEmbeddedTime(byPerson.note || ''),
+        workloadNote: fmt.fmtEmbeddedTime(workload.utilizationNote || ''),
+        cancelReasonNoteText: fmt.fmtEmbeddedTime((s && s.cancelReasonNote) || ''),
         metaText: [fmt.fmtPeriodText(meta.period), meta.source,
           meta.generatedAt ? '生成 ' + fmt.fmtDateTime(meta.generatedAt, '') : '']
           .filter(Boolean).join(' · '),
-        definitionText: meta.definition || (s && s.definition) || '' });
+        definitionText: fmt.fmtEmbeddedTime(meta.definition || (s && s.definition) || '') });
     } catch (e) {
       if (seq !== this._statsSeq) return;
       if (hasOld) { this.setData({ loading: false });
@@ -138,7 +140,7 @@ Page({
   },
   toggleForm() { this.setData({ showForm: !this.data.showForm }); },
   onForm(e) { this.setData({ ['form.' + e.currentTarget.dataset.field]: e.detail.value, invalid: {} }); },
-  onDueDate(e) { this.setData({ 'form.dueDate': e.detail.value }); },
+  onDueDate(e) { this.setData({ 'form.dueDate': e.detail.value, 'form.dueDateText': fmt.fmtDate(e.detail.value, '') }); },
   async createIssue() {
     if (this.data.creating) return;
     const f = this.data.form;
@@ -154,7 +156,7 @@ Page({
         metricKey: f.metricKey.trim() || undefined, detail: f.detail.trim() || undefined,
         dueDate: f.dueDate || undefined });
       wx.showToast({ title: '整改已登记' });
-      this.setData({ showForm: false, form: { title: '', assignee: '', metricKey: '', detail: '', dueDate: '' } });
+      this.setData({ showForm: false, form: { title: '', assignee: '', metricKey: '', detail: '', dueDate: '', dueDateText: '' } });
       this.loadIssues();
     } catch (e) { wx.showToast({ title: e.message || '登记失败', icon: 'none', duration: 2500 }); }
     this.setData({ creating: false });

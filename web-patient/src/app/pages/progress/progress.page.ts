@@ -1,12 +1,12 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { FmtDatePipe, OperRoomPipe } from '../../core/format.pipe';
+import { FmtDatePipe, FmtTextPipe, OperRoomPipe } from '../../core/format.pipe';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService, Progress, Prep } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { IconComponent } from '../../core/icon.component';
 import { PageCacheService } from '../../core/page-cache.service';
 
-@Component({selector:'app-progress',imports:[FmtDatePipe, OperRoomPipe,RouterLink,BottomNavComponent,IconComponent],
+@Component({selector:'app-progress',imports:[FmtDatePipe,FmtTextPipe, OperRoomPipe,RouterLink,BottomNavComponent,IconComponent],
 templateUrl:'./progress.page.html',styleUrl:'./progress.page.scss'})
 export class ProgressPage implements OnInit {
   private api=inject(ApiService); private route=inject(ActivatedRoute);

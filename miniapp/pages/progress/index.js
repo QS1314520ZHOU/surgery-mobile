@@ -33,8 +33,10 @@ Page({
       p.planTimeText = fmt.fmtDetail(p.planTime, '待定');
       p.roomText = fmt.fmtRoom(p.operRoom);
       p.estimatedText = p.estimatedEndTime ? fmt.fmtDetail(p.estimatedEndTime, '') : '';
-      (p.nodes || []).forEach(n => { n.timeText = n.time ? fmt.fmtTimeline(n.time, '未记录') : '未记录';
-        n.sourceText = n.source || (n.time ? '医院记录' : ''); });
+      p.phaseLabel = fmt.fmtText(p.phaseLabel);
+      (p.nodes || []).forEach(n => { n.label = fmt.fmtText(n.label);
+        n.timeText = n.time ? fmt.fmtTimeline(n.time, '未记录') : '未记录';
+        n.sourceText = fmt.fmtText(n.source) || (n.time ? '医院记录' : ''); });
       this._loaded = true;
       this.setData({ loading: false, error: '', progress: p, operId,
         updatedText: fmt.fmtTimeline(p.updatedAt || Date.now(), '') });

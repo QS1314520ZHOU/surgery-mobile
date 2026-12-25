@@ -6,7 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, ScheduleRow, TodaySummary } from '../../core/api.service';
 import { TokenService } from '../../core/token.service';
-import { DayLabelPipe, ListDatePipe, RoomLabelPipe, TimeLabelPipe } from '../../core/format';
+import { DayLabelPipe, ListDatePipe, RoomLabelPipe, TimeLabelPipe, parseDateValue } from '../../core/format';
 import { cacheGet, cacheSet } from '../../core/page-cache';
 
 @Component({
@@ -193,8 +193,7 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private planTimeOf(s: ScheduleRow): number {
-    const t = Date.parse(s.planTime || '');
-    return Number.isNaN(t) ? Number.MAX_SAFE_INTEGER : t;
+    return parseDateValue(s.planTime)?.date.getTime() ?? Number.MAX_SAFE_INTEGER;
   }
 
   private isDone(s: ScheduleRow): boolean {
@@ -209,8 +208,8 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
   /** 时间轴轴范围：覆盖可见排班计划时刻，前后各留 1 小时，至少 4 小时跨度。 */
   get timelineRange(): { startHour: number; endHour: number } {
     const hours = this.visible
-      .map((s) => Date.parse(s.planTime || ''))
-      .filter((t) => !Number.isNaN(t))
+      .map((s) => parseDateValue(s.planTime)?.date.getTime())
+      .filter((t): t is number => t != null)
       .map((t) => new Date(t).getHours() + new Date(t).getMinutes() / 60);
     if (!hours.length) return { startHour: 7, endHour: 19 };
     let start = Math.max(0, Math.floor(Math.min(...hours)) - 1);
@@ -238,15 +237,15 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
 
   /** 无时长数据：条为固定宽度，左边缘对齐计划时刻。 */
   barLeft(s: ScheduleRow): number {
-    const t = Date.parse(s.planTime || '');
-    if (Number.isNaN(t)) return 0;
+    const t = parseDateValue(s.planTime)?.date.getTime();
+    if (t == null) return 0;
     const d = new Date(t);
     const hour = d.getHours() + d.getMinutes() / 60;
     return Math.min(96, Math.max(0, this.tickLeft(hour)));
   }
 
   get unscheduled(): ScheduleRow[] {
-    return this.visible.filter((s) => Number.isNaN(Date.parse(s.planTime || '')));
+    return this.visible.filter((s) => !parseDateValue(s.planTime));
   }
 
   ngOnInit(): void {

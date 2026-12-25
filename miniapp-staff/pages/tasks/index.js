@@ -19,6 +19,8 @@ Page({
       const data = await api.notifications();
       if (seq !== this._seq) return; // 后发先至不覆盖
       const list = ((data && data.list) || []).map(t => Object.assign({}, t, {
+        title: fmt.fmtEmbeddedTime(t.title || ''), body: fmt.fmtEmbeddedTime(t.body || ''),
+        dueRule: fmt.fmtEmbeddedTime(t.dueRule || ''),
         timeText: fmt.fmtTime(t.time), dueText: t.dueAt ? fmt.fmtTime(t.dueAt) : '',
         processedText: t.processedAt ? fmt.fmtTime(t.processedAt, '') : '',
         statusLabel: fmt.taskStatusLabel(t.status),

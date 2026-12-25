@@ -9,7 +9,7 @@
     </view>
     <picker mode="date" value="{{date}}" bindchange="onDateChange">
       <view class="picker-row picker-pill" hover-class="is-hover" hover-stay-time="80">
-        <text class="date-val">{{date}}</text>
+        <text class="date-val">{{dateText}}</text>
         <text class="muted small">切换</text>
         <text class="arrow">›</text>
       </view>

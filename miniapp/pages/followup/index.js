@@ -27,7 +27,7 @@ Page({
       this._loaded = true;
       this.setData({ loading: false, error: '', tasks, history,
         staleText: (!t || !h) ? '部分数据刷新失败，以下含此前记录' : '',
-        dueRule: (t && t.dueRule) || this.data.dueRule,
+        dueRule: fmt.fmtText(t && t.dueRule) || this.data.dueRule,
         formOperId: this.data.formOperId || (pending ? pending.operId : '') });
     } catch (e) { if (seq !== this._seq) return;
       if (this._loaded) this.setData({ loading: false }); // 保留旧任务/记录

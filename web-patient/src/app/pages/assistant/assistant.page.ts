@@ -4,7 +4,7 @@ import { ApiService, AppHelpSource, KnowledgeItem } from '../../core/api.service
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { FmtDatePipe, VersionLabelPipe, formatDateValue, formatVersion } from '../../core/format.pipe';
+import { FmtDatePipe, FmtTextPipe, VersionLabelPipe, formatDateValue, formatVersion } from '../../core/format.pipe';
 import { PageCacheService } from '../../core/page-cache.service';
 
 interface ChatMessage {
@@ -17,7 +17,7 @@ interface ChatMessage {
 
 @Component({
   selector: 'app-assistant',
-  imports: [IconComponent, FormsModule, RouterLink, BottomNavComponent, FmtDatePipe, VersionLabelPipe],
+  imports: [IconComponent, FormsModule, RouterLink, BottomNavComponent, FmtDatePipe, FmtTextPipe, VersionLabelPipe],
   templateUrl: './assistant.page.html',
   styleUrl: './assistant.page.scss'
 })

@@ -1,5 +1,6 @@
 // 请求封装：token 存储、X-Token 头、业务码处理、401 跳绑定（家属公开接口除外）
 const config = require('./config');
+const fmt = require('./format');
 const TOKEN_KEY = 'patient_token';
 
 function baseUrl() {
@@ -59,11 +60,11 @@ function request(method, path, data, opts) {
         const body = res.data || {};
         if (res.statusCode === 401 || body.code === 401) {
           if (!isFamilyPublic && !opts.silent401) goBind();
-          reject(new Error(body.message || '登录已失效，请重新绑定'));
+          reject(new Error(fmt.fmtText(body.message) || '登录已失效，请重新绑定'));
           return;
         }
         if (body.code === 0) { resolve(body.data); return; }
-        const err = new Error(body.message || ('请求失败（' + (body.code || res.statusCode) + '）'));
+        const err = new Error(fmt.fmtText(body.message) || ('请求失败（' + (body.code || res.statusCode) + '）'));
         err.code = body.code; err.statusCode = res.statusCode;
         reject(err);
       },

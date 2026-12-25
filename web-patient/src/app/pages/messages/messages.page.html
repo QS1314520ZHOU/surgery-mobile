@@ -23,8 +23,8 @@
                 @if (m.needAck && !m.ackedAt) { <span class="ack-tag">需确认收到</span> }</span>
               <span class="time num">{{ m.time | fmtDate:'list' }}</span>
             </span>
-            <span class="title">{{ m.title }}</span>
-            <span class="body">{{ m.content }}</span>
+            <span class="title">{{ m.title | fmtText }}</span>
+            <span class="body">{{ m.content | fmtText }}</span>
             @if (m.operId) { <span class="msg-link">查看手术进度 ›</span> }
             </span>
           </button>

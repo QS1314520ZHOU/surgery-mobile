@@ -3,7 +3,7 @@ const fmt = require('../../utils/format');
 const BOXES = [{ key: 'in', label: '收到的' }, { key: 'out', label: '我发出的' }, { key: 'all', label: '全部' }];
 Page({
   data: { loading: true, error: '', list: [], boxes: BOXES, box: 'in', pendingInCount: null,
-    onlyUnconfirmed: false, shownList: [], showForm: false, form: { toStaff: '', toStaffId: '', shiftDate: fmt.todayStr(), note: '' },
+    onlyUnconfirmed: false, shownList: [], showForm: false, form: { toStaff: '', toStaffId: '', shiftDate: fmt.todayStr(), shiftDateText: fmt.fmtDate(fmt.todayStr()), note: '' },
     items: [{ title: '', detail: '', priority: 'normal' }], creating: false, invalid: {} },
   onLoad(o) { if (o) this.setData({ box: o.box || this.data.box, onlyUnconfirmed: o.unconfirmed === '1' }); },
   onShow() { if (api.ensureLogin()) this.load(); },
@@ -45,7 +45,7 @@ Page({
   },
   toggleForm() { this.setData({ showForm: !this.data.showForm }); },
   onForm(e) { this.setData({ ['form.' + e.currentTarget.dataset.field]: e.detail.value, invalid: {} }); },
-  onShiftDate(e) { this.setData({ 'form.shiftDate': e.detail.value }); },
+  onShiftDate(e) { this.setData({ 'form.shiftDate': e.detail.value, 'form.shiftDateText': fmt.fmtDate(e.detail.value) }); },
   onItem(e) {
     const items = this.data.items.slice();
     items[e.currentTarget.dataset.index][e.currentTarget.dataset.field] = e.detail.value;
@@ -82,7 +82,7 @@ Page({
         shiftDate: f.shiftDate, note: f.note.trim() || undefined, items });
       wx.showToast({ title: '交接已发出' });
       this.setData({ showForm: false, items: [{ title: '', detail: '', priority: 'normal' }],
-        form: { toStaff: '', toStaffId: '', shiftDate: fmt.todayStr(), note: '' }, box: 'out' });
+        form: { toStaff: '', toStaffId: '', shiftDate: fmt.todayStr(), shiftDateText: fmt.fmtDate(fmt.todayStr()), note: '' }, box: 'out' });
       this.load();
     } catch (e) { wx.showToast({ title: e.message || '创建失败', icon: 'none', duration: 2500 }); }
     this.setData({ creating: false });

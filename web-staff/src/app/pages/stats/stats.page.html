@@ -51,7 +51,7 @@
               <div class="metric-label">{{ m.label }}</div>
               <div class="metric-fraction num">{{ metricFraction(m) }}</div>
               @if (m.definition) {
-                <p class="metric-def">{{ m.definition }}</p>
+                <p class="metric-def">{{ m.definition | embeddedDate }}</p>
               }
             </div>
           }
@@ -115,7 +115,7 @@
               <span class="num">{{ r.count ?? '—' }}</span>
               <span class="num">{{ turnoverLabel(r.avgTurnoverMinutes) }}</span>
               <span class="num">{{ r.turnoverSamples ?? '—' }}</span>
-              @if (r.definition) { <small class="room-def">{{ r.definition }}</small> }
+              @if (r.definition) { <small class="room-def">{{ r.definition | embeddedDate }}</small> }
             </div>
           }
         </div>
@@ -140,10 +140,10 @@
         <p class="inline-empty inline-empty--card">该周期暂无可归属到人的应用内操作记录。</p>
       }
       @if (d.workload?.byPerson?.note) {
-        <p class="source-note">{{ d.workload?.byPerson?.note }}</p>
+        <p class="source-note">{{ d.workload?.byPerson?.note | embeddedDate }}</p>
       }
       @if (d.workload?.utilizationNote) {
-        <p class="source-note">{{ d.workload?.utilizationNote }}</p>
+        <p class="source-note">{{ d.workload?.utilizationNote | embeddedDate }}</p>
       }
 
       @if (d.trend?.length) {

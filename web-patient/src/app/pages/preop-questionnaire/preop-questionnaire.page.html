@@ -20,7 +20,7 @@
               <span class="num">{{ (existing.submittedAt || existing.createdAt) | fmtDate:'detail' }} 提交</span>
             }
           </div>
-          @if (existing.reviewComment) { <p>医护留言：{{ existing.reviewComment }}</p> }
+          @if (existing.reviewComment) { <p>医护留言：{{ existing.reviewComment | fmtText }}</p> }
           @if (reviewStatus==='need_more') { <p>请按留言补充或修改下方信息后重新提交。</p> }
           @else if (reviewStatus==='approved') { <p>医护已查看您的自报信息。如有变化，请当面告知病房医护。</p> }
           @else { <p>已收到，等待医护审核。审核结果会显示在这里。</p> }

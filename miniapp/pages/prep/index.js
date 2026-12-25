@@ -31,6 +31,11 @@ Page({
       if (seq !== this._seq) return;
       this._loaded = true;
       // 详情/记录口径 yyyy-MM-dd HH:mm；禁食时间为后端原始串，前端格式化不直出
+      prep.stageTitle = fmt.fmtText(prep.stageTitle);
+      prep.stageBody = fmt.fmtText(prep.stageBody);
+      prep.source = fmt.fmtText(prep.source);
+      (prep.publishedItems || []).concat(prep.checklist || []).forEach(it => {
+        it.title = fmt.fmtText(it.title); it.detail = fmt.fmtText(it.detail); });
       const fasting = prep.fasting || {};
       this.setData({ loading: false, error: '', operId, prep,
         noFoodText: fasting.noFoodBy ? fmt.fmtDetail(fasting.noFoodBy, '') : '',

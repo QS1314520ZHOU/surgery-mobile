@@ -5,7 +5,7 @@
     <view wx:if="{{staleText}}" class="stale"><text class="stale-text">{{staleText}}</text><text hover-class="tap-hover" hover-stay-time="80" class="retry-link" bindtap="load">点击重试</text></view>
     <view class="card">
       <view class="card-head"><text class="ico p">♡</text><view class="h2">新建家属授权</view></view>
-      <view class="desc-box with-ico"><text class="ico ico-sm p">♡</text><text class="with-ico-text">家属免登录查看脱敏进度，不含诊断、住院号与文书；到期自动失效，可随时撤销。</text></view>
+      <view class="desc-box with-ico"><text class="ico ico-sm p">♡</text><text class="with-ico-text">创建后分享给家属，家属免登录看脱敏进度，不含诊断、住院号与文书；到期失效可撤销。</text></view>
       <view class="group-title gt"><text class="ico ico-sm b">☰</text><text>授权设置</text></view>
       <view class="field"><label>对应手术</label>
         <picker wx:if="{{surgeries.length}}" range="{{surgeries}}" range-key="label"
@@ -19,7 +19,7 @@
         <text hover-class="tap-hover" hover-stay-time="80" wx:for="{{hourOpts}}" wx:key="v" class="chip {{hours===item.v ? 'on' : ''}}"
           data-field="hours" data-value="{{item.v}}" bindtap="chip">{{item.label}}</text></view></view>
       <button hover-class="btn-hover" hover-stay-time="80" class="btn submit" loading="{{creating}}" disabled="{{creating}}" bindtap="create">创建授权</button>
-      <button hover-class="btn-hover" hover-stay-time="80" wx:if="{{sharePath}}" class="btn ghost submit" open-type="share">分享给家属</button>
+      <button hover-class="btn-hover" hover-stay-time="80" wx:if="{{sharePath}}" class="btn ghost submit" open-type="share" bindtap="pickShare">分享给家属</button>
     </view>
     <view class="card">
       <view class="card-head"><text class="ico a">☰</text><view class="h2">授权记录</view></view>
@@ -31,8 +31,12 @@
             <text class="share-scope">{{item.scopeLabel}}</text></view>
           <view class="time share-exp">创建 {{item.createdText}} · 到期 {{item.expiresText}}</view>
         </view>
-        <button hover-class="btn-hover" hover-stay-time="80" wx:if="{{item.status==='active'}}" class="btn danger-ghost sm" loading="{{revoking===item.shareToken}}" disabled="{{!!revoking}}"
-          data-token="{{item.shareToken}}" bindtap="revoke">撤销</button>
+        <view wx:if="{{item.status==='active'}}" class="share-actions">
+          <button hover-class="btn-hover" hover-stay-time="80" class="btn ghost sm" open-type="share"
+            data-token="{{item.shareToken}}" bindtap="pickShare">分享给家属</button>
+          <button hover-class="btn-hover" hover-stay-time="80" class="btn danger-ghost sm" loading="{{revoking===item.shareToken}}" disabled="{{!!revoking}}"
+            data-token="{{item.shareToken}}" bindtap="revoke">撤销</button>
+        </view>
       </view>
     </view>
   </block>

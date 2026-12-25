@@ -7,7 +7,7 @@ import { ApiService, NotificationItem } from '../../core/api.service';
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { TokenService } from '../../core/token.service';
-import { ListDatePipe, lengthError } from '../../core/format';
+import { EmbeddedDatePipe, ListDatePipe, lengthError, parseDateValue } from '../../core/format';
 import { cacheGet, cacheSet } from '../../core/page-cache';
 
 export type TodoStatus = 'pending' | 'processing' | 'processed';
@@ -18,7 +18,7 @@ type SortMode = 'newest' | 'oldest';
 
 @Component({
   selector: 'app-notifications',
-  imports: [ListDatePipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
+  imports: [EmbeddedDatePipe, ListDatePipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './notifications.page.html',
 })
 export class NotificationsPage implements OnInit, OnDestroy {
@@ -302,8 +302,8 @@ export class NotificationsPage implements OnInit, OnDestroy {
   isOverdue(n: NotificationItem): boolean {
     if (!this.isPending(n)) return false;
     if (typeof n.overdue === 'boolean') return n.overdue;
-    const due = Date.parse(n.dueAt || '');
-    return !Number.isNaN(due) && due < Date.now();
+    const due = parseDateValue(n.dueAt)?.date.getTime();
+    return due != null && due < Date.now();
   }
 
   claimedByMe(n: NotificationItem): boolean {
@@ -322,8 +322,7 @@ export class NotificationsPage implements OnInit, OnDestroy {
   }
 
   private timeOf(n: NotificationItem): number {
-    const t = Date.parse(n.time || '');
-    return Number.isNaN(t) ? 0 : t;
+    return parseDateValue(n.time)?.date.getTime() ?? 0;
   }
 
   isVisit(n: NotificationItem): boolean {

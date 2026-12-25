@@ -4,7 +4,7 @@ const prefs = require('../../utils/prefs');
 const config = require('../../utils/config');
 Page({
   data: { loading: true, error: '', surgeries: [], surgeryIndex: 0, shares: [],
-    scope: 'progress_waiting', hours: 72, creating: false, sharePath: '', fontClass: '', revoking: '', staleText: '',
+    scope: 'progress_waiting', hours: 72, creating: false, sharePath: '', shareTarget: '', fontClass: '', revoking: '', staleText: '',
     scopeOpts: [{ v: 'progress_waiting', label: '进度+等候提示' }, { v: 'progress', label: '仅进度' }],
     hourOpts: [{ v: 24, label: '24小时' }, { v: 72, label: '72小时' }, { v: 168, label: '7天' }] },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
@@ -54,11 +54,27 @@ Page({
       content: '撤销后家属将无法再查看，确定吗？', success: r => res(r.confirm) }));
     if (!ok) return;
     this.setData({ revoking: token });
-    try { await api.revokeFamilyShare(token); wx.showToast({ title: '已撤销' }); await this.load(); }
+    try { await api.revokeFamilyShare(token); wx.showToast({ title: '已撤销' });
+      if (this._shareTarget === token) { this._shareTarget = ''; this.setData({ shareTarget: '' }); }
+      if (this.data.sharePath === '/pages/family/index?token=' + encodeURIComponent(token)) this.setData({ sharePath: '' });
+      await this.load(); }
     catch (err) { wx.showToast({ title: err.message || '撤销失败', icon: 'none', duration: 2500 }); }
     this.setData({ revoking: '' });
   },
-  onShareAppMessage() {
+  // 列表每条记录的分享按钮：先记下所点记录，onShareAppMessage 再按它生成 path
+  pickShare(e) {
+    const token = (e.currentTarget.dataset && e.currentTarget.dataset.token) || '';
+    this._shareTarget = token; // 同步存一份，不依赖 setData 时序
+    this.setData({ shareTarget: token });
+  },
+  onShareAppMessage(res) {
+    // open-type=share 时 res.target 即所点按钮，其 data-token 最可靠；bindtap 存的 shareTarget 兜底。
+    // 右上角菜单分享（from=menu）不套用 shareTarget，避免误发此前点过的记录。
+    const fromBtn = res && res.from === 'button';
+    const token = fromBtn
+      ? ((res.target && res.target.dataset && res.target.dataset.token) || this._shareTarget || this.data.shareTarget)
+      : '';
+    if (token) return { title: '手术进度查看', path: '/pages/family/index?token=' + encodeURIComponent(token) };
     if (this.data.sharePath) return { title: '手术进度查看', path: this.data.sharePath };
     return { title: '手术服务', path: '/pages/home/index' };
   }

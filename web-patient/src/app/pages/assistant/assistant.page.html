@@ -15,13 +15,13 @@
           @if (m.role === 'assistant') { <span class="ico-block violet" aria-hidden="true"><ui-icon name="spark" /></span> }
           <div class="bubble" [class.user]="m.role === 'user'">
           @if (m.role === 'assistant') { <small>{{ modeLabel(m.mode) }}@if (m.model) { · {{ m.model }} }</small> }
-          {{ m.text }}
+          {{ m.role === 'assistant' ? (m.text | fmtText) : m.text }}
           @if (m.role === 'assistant' && m.sources?.length) {
             <div class="sources" aria-label="回答来源">
               <span class="sources-title">来源</span>
               @for (s of m.sources; track s.id || s.title) {
                 <span class="source-chip">
-                  <strong>{{ s.title }}</strong>
+                  <strong>{{ s.title | fmtText }}</strong>
                   @if (sourceMeta(s)) { <em>{{ sourceMeta(s) }}</em> }
                 </span>
               }
@@ -68,7 +68,7 @@
               <button type="button" class="k-head" (click)="toggleExpand(item)"
                       [attr.aria-expanded]="expandedId === item.id">
                 <span class="ico-block mint" aria-hidden="true"><ui-icon name="book" /></span>
-                <span class="k-title">{{ item.title }}</span>
+                <span class="k-title">{{ item.title | fmtText }}</span>
                 <span class="k-toggle">{{ expandedId === item.id ? '收起' : '展开' }}</span>
               </button>
               <div class="k-meta">
@@ -78,7 +78,7 @@
                 @if (item.updatedAt) { <span>更新 {{ item.updatedAt | fmtDate:'list' }}</span> }
                 @if (reviewedLabel(item.reviewed)) { <span [class.pending]="item.reviewed === false">{{ reviewedLabel(item.reviewed) }}</span> }
               </div>
-              <p class="k-snippet">{{ expandedId === item.id ? (item.body || item.snippet) : item.snippet }}</p>
+              <p class="k-snippet">{{ (expandedId === item.id ? (item.body || item.snippet) : item.snippet) | fmtText }}</p>
               @if (expandedId === item.id) {
                 <a class="k-link" routerLink="/education">到健康宣教按阶段查看 →</a>
               }

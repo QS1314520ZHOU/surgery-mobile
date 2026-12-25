@@ -22,7 +22,7 @@
       <div class="status-hero">
         <div class="phase">
           <span class="ico-block blue lg" aria-hidden="true"><ui-icon name="pulse" /></span>
-          <span>{{ d.phaseLabel || '—' }}</span>
+          <span>{{ (d.phaseLabel || '—') | fmtText }}</span>
         </div>
         @if (d.urgent) {
           <div class="urgent-line"><span class="badge urgent">急诊</span></div>
@@ -41,8 +41,8 @@
       @if (prep; as p) {
         <div class="panel stage">
           <div class="card-head"><span class="ico-block mint" aria-hidden="true"><ui-icon name="book" /></span><span class="card-head-main"><strong>当前说明</strong></span></div>
-          <div class="stage-title-sm">{{ p.stageTitle }}</div>
-          <p class="stage-body-sm">{{ p.stageBody }}</p>
+          <div class="stage-title-sm">{{ p.stageTitle | fmtText }}</div>
+          <p class="stage-body-sm">{{ p.stageBody | fmtText }}</p>
         </div>
       }
 
@@ -54,7 +54,7 @@
             <div class="tl-item" [class.done]="n.done">
               <div class="tl-dot"></div>
               <div>
-                <div class="tl-label">{{ n.label }}</div>
+                <div class="tl-label">{{ n.label | fmtText }}</div>
                 <div class="tl-time num">
                   @if (n.time) {
                     {{ n.time | fmtDate:'timeline' }}
@@ -77,8 +77,8 @@
             <div class="card-head"><span class="ico-block sand" aria-hidden="true"><ui-icon name="bell" /></span><span class="card-head-main"><strong>注意事项</strong></span></div>
             @for (c of p2.checklist; track c.id) {
               <div class="tip-row" [class.critical]="c.critical">
-                <div class="tip-title">{{ c.title }}</div>
-                <div class="tip-detail">{{ c.detail }}</div>
+                <div class="tip-title">{{ c.title | fmtText }}</div>
+                <div class="tip-detail">{{ c.detail | fmtText }}</div>
               </div>
             }
           </div>
@@ -95,7 +95,7 @@
             }
             @for (t of po.tips; track t) {
               <div class="tip-row">
-                <div class="tip-detail">{{ t }}</div>
+                <div class="tip-detail">{{ t | fmtText }}</div>
               </div>
             } @empty {
               @if (!po.hasAnalgesiaPump) { <p class="empty-inline">暂无术后提示，术后医护会补充</p> }

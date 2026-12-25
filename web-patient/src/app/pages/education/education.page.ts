@@ -1,12 +1,12 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { IconComponent } from '../../core/icon.component';
-import { FmtDatePipe } from '../../core/format.pipe';
+import { FmtDatePipe, FmtTextPipe } from '../../core/format.pipe';
 import { ApiService, EducationItem, EducationStage } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { SpeechService } from '../../core/speech.service';
 import { PageCacheService } from '../../core/page-cache.service';
 
-@Component({selector:'app-education',imports:[IconComponent,FmtDatePipe,BottomNavComponent],
+@Component({selector:'app-education',imports:[IconComponent,FmtDatePipe,FmtTextPipe,BottomNavComponent],
 templateUrl:'./education.page.html',styleUrl:'./education.page.scss'})
 export class EducationPage implements OnInit, OnDestroy {
   private api=inject(ApiService);

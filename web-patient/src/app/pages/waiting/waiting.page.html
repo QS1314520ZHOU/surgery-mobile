@@ -20,7 +20,7 @@
       <div class="wait-hero">
         <span class="ico-block blue lg wait-ava" aria-hidden="true">{{ w.maskedName | nameInitial }}</span>
         <div class="wait-name">{{ w.maskedName || '—' }}</div>
-        <div class="wait-phase">{{ w.phaseLabel || '—' }}</div>
+        <div class="wait-phase">{{ (w.phaseLabel || '—') | fmtText }}</div>
         @if (w.operRoom || w.planTime) {
           <div class="wait-meta meta-chips num">
             @if (w.operRoom) { <span class="meta-chip">{{ w.operRoom | operRoom }}</span> }
@@ -40,7 +40,7 @@
         @for (n of w.nodes; track n.label) {
           <div class="node" [class.done]="n.done">
             <span class="dot"></span>
-            <span class="lb">{{ n.label }}</span>
+            <span class="lb">{{ n.label | fmtText }}</span>
             <span class="tm num">
               @if (n.time) {
                 {{ n.time | fmtDate:'timeline' }}

@@ -212,6 +212,26 @@ public class ProgressService {
         return toInstant(value);
     }
 
+    private static final DateTimeFormatter DISPLAY_FMT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    /**
+     * 后端拼接展示文本（消息正文/摘要草稿等前端无法再格式化的字符串）专用：
+     * 按 Asia/Shanghai 输出 yyyy-MM-dd HH:mm，禁止把 ISO UTC 原文
+     * （如 2026-11-25T23:00:00Z）直接拼给用户看——那会比本地时间少 8 小时。
+     * 机器可解析字段仍返回 ISO 带时区，不走本方法。
+     * 无法解析的非空值原样保留，null 返回 null。
+     */
+    public static String displayTime(Object value) {
+        if (value == null) return null;
+        Instant instant = toInstant(value);
+        if (instant != null) {
+            return java.time.LocalDateTime.ofInstant(instant, ZONE).format(DISPLAY_FMT);
+        }
+        String text = String.valueOf(value).trim();
+        return text.isEmpty() ? null : text;
+    }
+
     private static Instant toInstant(Object value) {
         if (value == null) return null;
         if (value instanceof Instant) return (Instant) value;

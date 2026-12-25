@@ -1,7 +1,7 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 Page({
-  data: { loading: true, error: '', date: fmt.todayStr(), rooms: [], roomFilter: '全部', shownRooms: [], total: 0, totalText: '—', deptFilter: '全部科室', depts: ['全部科室'], statusFilter: '', keyword: '', missingRows: [] },
+  data: { loading: true, error: '', date: fmt.todayStr(), dateText: fmt.fmtDate(fmt.todayStr()), rooms: [], roomFilter: '全部', shownRooms: [], total: 0, totalText: '—', deptFilter: '全部科室', depts: ['全部科室'], statusFilter: '', keyword: '', missingRows: [] },
   onLoad(o) {
     let saved = {};
     try { saved = wx.getStorageSync('schedule_filters') || {}; } catch (e) { saved = {}; }
@@ -11,7 +11,7 @@ Page({
   },
   onShow() { if (api.ensureLogin()) this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
-  onDateChange(e) { this.setData({ date: e.detail.value }); this.load(); },
+  onDateChange(e) { this.setData({ date: e.detail.value, dateText: fmt.fmtDate(e.detail.value) }); this.load(); },
   async load() {
     const seq = (this._seq = (this._seq || 0) + 1);
     const date = this.data.date;

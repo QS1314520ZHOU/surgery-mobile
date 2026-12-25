@@ -48,6 +48,8 @@ Page({
         const m = mr.m, msgs = (m && m.list) || [];
         unread = (m && m.unreadCount != null) ? m.unreadCount : msgs.filter(x => !x.read).length;
         needAck = msgs.find(x => x.needAck && !x.ackedAt) || null;
+        if (needAck) needAck = Object.assign({}, needAck,
+          { title: fmt.fmtText(needAck.title), content: fmt.fmtText(needAck.content) });
         if (seq === this._seq) {
           if (unread > 0) wx.setTabBarBadge({ index: 2, text: fmt.fmtBadge(unread) });
           else wx.removeTabBarBadge({ index: 2 });
@@ -58,6 +60,9 @@ Page({
       if (tr) pendingFollowup = ((tr.t && (tr.t.list || tr.t.tasks)) || [])
         .filter(x => x.status !== 'submitted').length;
       else partialFail = true;
+      if (prep) { prep.stageTitle = fmt.fmtText(prep.stageTitle);
+        (prep.publishedItems || []).forEach(it => { it.title = fmt.fmtText(it.title);
+          it.detail = fmt.fmtText(it.detail); }); }
       const phase = surgery ? surgery.phase : '';
       const stepMap = { pending: 0, applied: 0, scheduled: 1, inRoom: 2, operStart: 2,
         operEnd: 3, anesEnd: 3, outRoom: 3, done: 3 };
