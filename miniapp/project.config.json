@@ -1,5 +1,5 @@
 {
-  "description": "手术麻醉患者端微信小程序（原生）。appid 为占位，导入后替换为院方 AppID。",
+  "description": "手术麻醉患者端微信小程序（原生）。appid 为患者端 AppID。",
   "packOptions": {
     "ignore": [],
     "include": []
