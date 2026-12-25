@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { IconComponent } from '../../core/icon.component';
 import { FmtDatePipe } from '../../core/format.pipe';
 import { ApiService, EducationItem, EducationStage } from '../../core/api.service';
@@ -8,7 +8,7 @@ import { PageCacheService } from '../../core/page-cache.service';
 
 @Component({selector:'app-education',imports:[IconComponent,FmtDatePipe,BottomNavComponent],
 templateUrl:'./education.page.html',styleUrl:'./education.page.scss'})
-export class EducationPage implements OnInit {
+export class EducationPage implements OnInit, OnDestroy {
   private api=inject(ApiService);
   speech=inject(SpeechService);
   private pageCache=inject(PageCacheService);
@@ -24,6 +24,7 @@ export class EducationPage implements OnInit {
     if(cached){ this.stage=cached.stage; this.items=cached.items||[]; this.openId=this.items[0]?.id||''; }
     this.load();
   }
+  ngOnDestroy(){ if(this.speech.speakingId.startsWith('edu:')) this.speech.stop(); }
   setStage(s:EducationStage){ if(this.stage===s) return; this.stage=s; this.load(); }
   load(){
     if(!this.items.length) this.loading=true;

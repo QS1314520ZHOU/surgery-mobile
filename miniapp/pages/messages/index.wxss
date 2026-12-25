@@ -1,8 +1,6 @@
 .msg.unread { border-left: 6rpx solid var(--blue); }
-.msg .title { font-size: 30rpx; }
-.msg .title { font-weight: 700; font-size: 29rpx; margin: 14rpx 0 8rpx; }
-.dot { display: inline-block; width: 16rpx; height: 16rpx; border-radius: 50%;
-  background: var(--danger); margin-left: 12rpx; vertical-align: middle; }
+.msg .title { font-weight: 700; font-size: 29rpx; }
+.dot { display: inline-block; width: 16rpx; height: 16rpx; border-radius: 50%; margin-left: 12rpx; vertical-align: middle; }
 .ack-row { display: flex; align-items: center; justify-content: space-between; margin-top: 20rpx;
   padding-top: 18rpx; border-top: 2rpx solid var(--line-soft); }
 

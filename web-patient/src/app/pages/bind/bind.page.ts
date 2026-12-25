@@ -69,9 +69,9 @@ export class BindPage implements OnDestroy {
           this.error = res.message;
         }
       },
-      error: () => {
+      error: (err) => {
         this.smsSending = false;
-        this.error = '发送失败，请检查后端服务';
+        this.error = err?.error?.message || '发送失败，请检查后端服务';
       },
     });
   }
@@ -103,6 +103,7 @@ export class BindPage implements OnDestroy {
           this.loading = false;
           if (res.code === 0) {
             this.pageCache.clear();
+            this.tokens.clear();
             this.tokens.token = res.data.token;
             this.router.navigateByUrl('/');
           } else {

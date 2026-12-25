@@ -1,10 +1,5 @@
 .sel {
   width: 100%;
-  border: 1.5px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  padding: 12px;
-  font-size: 14px;
-  background: #ffffff;
 }
 
 .pain-row {
@@ -17,18 +12,9 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  border: 1.5px solid var(--line-strong);
-  background: #fff;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  color: var(--ink-2);
-}
-
-.pain.on {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: #fff;
 }
 
 .seg {
@@ -38,42 +24,25 @@
 }
 
 .seg button {
-  border: 1.5px solid var(--line-strong);
-  background: #fff;
-  border-radius: 6px;
-  padding: 8px 14px;
-  font-size: 13px;
   cursor: pointer;
-  color: var(--ink-2);
 }
 
 .seg button.on {
-  background: var(--primary-soft);
-  border-color: var(--primary);
-  color: var(--primary-deep);
   font-weight: 700;
 }
 
 textarea {
   width: 100%;
-  border: 1.5px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  padding: 12px;
-  font-size: 14px;
-  font-family: "PingFang SC", "Noto Sans SC", "Source Han Sans SC", sans-serif;
   resize: vertical;
 }
 
 .ok-tip {
-  color: var(--primary);
   font-weight: 700;
   font-size: 14px;
-  margin-bottom: 10px;
 }
 
 .hist {
   padding: 12px 0;
-  border-bottom: 1px solid var(--line);
 }
 
 .hist:last-child {
@@ -94,8 +63,8 @@ textarea { font-family: "PingFang SC", "MiSans", "HarmonyOS Sans SC", "Noto Sans
 .pain.on { background: var(--primary); border-color: var(--primary); color: #fff; }
 .seg button { border: 1px solid var(--line); border-radius: 20px; background: #fff; color: var(--ink-2); font-weight: 600; }
 .seg button.on { background: var(--primary-soft); border-color: var(--primary-line); color: var(--primary-deep); }
-.ok-tip { color: #22703f; }
-.hist { border-bottom: 1px solid #eef3fa; }
+.ok-tip { color: var(--ok-deep); }
+.hist { border-bottom: 1px solid var(--paper); }
 
 /* 第三次审计：与全局表单控件对齐（16px、边框 token、分段按钮规格） */
 .sel, textarea { font-size: 16px; border-color: var(--line-strong); }

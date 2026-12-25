@@ -536,12 +536,12 @@ export class ApiService {
   }
 
   patientDetail(operId: string): Observable<ApiResponse<PatientDetail>> {
-    return this.http.get<ApiResponse<PatientDetail>>(`/api/staff/patients/${operId}`);
+    return this.http.get<ApiResponse<PatientDetail>>(`/api/staff/patients/${encodeURIComponent(operId)}`);
   }
 
   document(operId: string, type: string): Observable<ApiResponse<StructuredDoc>> {
     return this.http.get<ApiResponse<StructuredDoc>>(
-      `/api/staff/patients/${operId}/documents/${type}`
+      `/api/staff/patients/${encodeURIComponent(operId)}/documents/${encodeURIComponent(type)}`
     );
   }
 
@@ -864,12 +864,12 @@ export class ApiService {
 
   listChecks(operId: string): Observable<ApiResponse<{ list: CheckItem[] }>> {
     return this.http.get<ApiResponse<{ list: CheckItem[] }>>(
-      `/api/staff/patients/${operId}/checks`
+      `/api/staff/patients/${encodeURIComponent(operId)}/checks`
     );
   }
 
   saveCheck(operId: string, item: string, checked: boolean): Observable<ApiResponse<{ ok: boolean } & Partial<CheckItem>>> {
-    return this.http.post<ApiResponse<{ ok: boolean } & Partial<CheckItem>>>(`/api/staff/patients/${operId}/checks`, {
+    return this.http.post<ApiResponse<{ ok: boolean } & Partial<CheckItem>>>(`/api/staff/patients/${encodeURIComponent(operId)}/checks`, {
       item,
       checked,
     });

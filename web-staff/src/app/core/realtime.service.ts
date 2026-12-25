@@ -1,5 +1,5 @@
-import { Injectable, NgZone, inject } from '@angular/core';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
+import { BehaviorSubject, Subject, Subscription } from 'rxjs';
 import { ApiService, RealtimeEvent } from './api.service';
 import { TokenService } from './token.service';
 
@@ -27,16 +27,31 @@ export class RealtimeService {
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private inFlight = false;
   private started = false;
+  private pollSub: Subscription | null = null;
+  private readonly onVisibility = (): void => {
+    if (document.visibilityState === 'visible') this.schedule(800);
+  };
+  private readonly onOnline = (): void => this.schedule(800);
 
   constructor() {
     if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') this.schedule(800);
-      });
+      document.addEventListener('visibilitychange', this.onVisibility);
     }
     if (typeof window !== 'undefined') {
-      window.addEventListener('online', () => this.schedule(800));
+      window.addEventListener('online', this.onOnline);
     }
+    // 根单例随应用销毁：解绑监听、停轮询/提示定时器、退订在途请求，避免泄漏。
+    inject(DestroyRef).onDestroy(() => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', this.onVisibility);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('online', this.onOnline);
+      }
+      if (this.timer) clearTimeout(this.timer);
+      if (this.toastTimer) clearTimeout(this.toastTimer);
+      this.pollSub?.unsubscribe();
+    });
   }
 
   start(): void {
@@ -48,6 +63,7 @@ export class RealtimeService {
   dismissToast(): void {
     this.toast$.next(null);
     if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toastTimer = null;
   }
 
   private schedule(ms: number): void {
@@ -63,7 +79,7 @@ export class RealtimeService {
       return;
     }
     this.inFlight = true;
-    this.api.events(this.since || undefined).subscribe({
+    this.pollSub = this.api.events(this.since || undefined).subscribe({
       next: (res) => {
         this.inFlight = false;
         if (res.code !== 0) { this.backoff(); return; }

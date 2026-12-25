@@ -1,12 +1,11 @@
-
 .note { margin-bottom: 20rpx; }
 .msg-row { display: flex; margin-bottom: 18rpx; }
 .msg-row.user { justify-content: flex-end; }
-.bubble { max-width: 82%; background: #fff; box-shadow: var(--shadow);
+.bubble { max-width: 82%; background: var(--white); box-shadow: var(--shadow);
   border-radius: 24rpx; padding: 22rpx 26rpx; }
-.bubble.user { background: var(--blue); color: #fff; }
-.sources { margin-top: 18rpx; border-top: 2rpx solid var(--line); padding-top: 14rpx; }
-.src-title { font-size: 26rpx; color: var(--muted); margin-bottom: 8rpx; }
+.bubble.user { background: var(--blue); color: var(--white); }
+.sources { margin-top: 18rpx; padding-top: 14rpx; }
+.src-title { font-size: 26rpx; margin-bottom: 8rpx; }
 .src { font-size: 27rpx; margin-bottom: 8rpx; }
 
 .askbar { display: flex; gap: 16rpx; align-items: center; }
@@ -28,8 +27,8 @@
 .bubble.sending { color: var(--muted); }
 .sources { background: var(--alt); border-top: none; border-radius: 16rpx; padding: 16rpx 18rpx; }
 .src-title { font-weight: 700; color: var(--blue-deep); }
-.askbar { position: sticky; bottom: 24rpx; background: #fff; border-radius: 24rpx;
-  box-shadow: 0 8rpx 24rpx rgba(23, 74, 139, .12); padding: 16rpx; margin-top: 8rpx; }
+.askbar { position: sticky; bottom: 24rpx; background: var(--white); border-radius: 24rpx;
+  box-shadow: var(--shadow-lg); padding: 16rpx; }
 
 /* 审计：消息少时提问栏贴在气泡下方、下方大空白；整页纵向撑满，提问栏沉底 */
 .page { display: flex; flex-direction: column; min-height: 100vh; }
@@ -43,7 +42,6 @@
 /* 第四轮审计：气泡保留换行；来源长标题/模型名断行；提问按钮定宽不挤输入框 */
 .bubble { white-space: pre-wrap; }
 .src-name { word-break: break-word; }
-.mode-line .muted { word-break: break-all; }
 .ask-btn { min-width: 144rpx; box-sizing: border-box; }
 .page.font-large .bubble { font-size: 31rpx; }
 .page.font-xlarge .bubble { font-size: 34rpx; }

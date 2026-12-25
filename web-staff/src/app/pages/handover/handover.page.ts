@@ -35,7 +35,6 @@ const emptyItem = (): DraftItem => ({
   selector: 'app-handover',
   imports: [ListDatePipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './handover.page.html',
-  styleUrl: './handover.page.scss',
 })
 export class HandoverPage implements OnInit {
   private api = inject(ApiService);

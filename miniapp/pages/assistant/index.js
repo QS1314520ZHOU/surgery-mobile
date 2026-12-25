@@ -1,4 +1,3 @@
-
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const prefs = require('../../utils/prefs');
@@ -24,7 +23,7 @@ Page({
         updatedText: s.updatedAt ? fmt.fmtDetail(s.updatedAt, '') : '' }));
       const mode = (r && r.mode) || '';
       messages.push({ role: 'assistant', text: (r && r.answer) || '暂未找到相关资料，请咨询医护。',
-        mode, model: (r && r.model) || '',
+        mode,
         modeLabel: mode === 'llm' ? 'AI生成 · 基于院内已审核资料'
           : mode === 'retrieval' ? '资料检索'
           : mode === 'guide' ? '功能指南' : '', sources });

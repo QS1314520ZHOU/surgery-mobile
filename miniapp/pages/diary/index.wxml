@@ -1,9 +1,9 @@
-
 <view class="page {{fontClass}}">
   <view wx:if="{{loading && !surgeries.length}}" class="state loading">加载中…</view>
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!surgeries.length}}"><view class="empty"><view class="ico lg g">↗</view><view class="et">暂无手术记录</view><view class="ed">术后可在这里记录疼痛与活动恢复情况。</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="goConsult">咨询留言</button></view></view>
   <block wx:else>
+    <view wx:if="{{staleText}}" class="stale"><text class="stale-text">{{staleText}}</text><text hover-class="tap-hover" hover-stay-time="80" class="retry-link" bindtap="load">点击重试</text></view>
     <view class="card">
       <view class="card-head"><text class="ico g">↗</text><view class="h2">记录今天的恢复</view></view>
       <view class="field"><label>对应手术</label>

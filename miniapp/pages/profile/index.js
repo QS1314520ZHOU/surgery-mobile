@@ -1,10 +1,11 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const prefs = require('../../utils/prefs');
+const config = require('../../utils/config');
 Page({
   data: { loading: true, error: '', profile: null, initial: '患', shares: [], creating: false,
     surgeryCountText: '—', unreadCountText: '—',
-    subscribeNote: '', sharePath: '', fontClass: '', revoking: '', subscribing: false, unbinding: false, fontScale: prefs.getFontScale(),
+    subscribeNote: '', sharePath: '', fontClass: '', revoking: '', subscribing: false, unbinding: false, staleText: '', fontScale: prefs.getFontScale(),
     fontOpts: [{ k: 'standard', label: '标准' }, { k: 'large', label: '大字' }, { k: 'xlarge', label: '特大字' }] },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
@@ -14,7 +15,7 @@ Page({
     if (!this._loaded) this.setData({ loading: true, error: '' }); // loading 仅首载
     try {
       const profile = await api.profile();
-      let shares = [];
+      let shares = this.data.shares, sharesFail = false;
       try {
         const s = await api.familyShares();
         shares = ((s && s.list) || []).map(x => Object.assign({}, x, {
@@ -22,10 +23,11 @@ Page({
           statusLabel: { active: '生效中', expired: '已过期', revoked: '已撤销' }[x.status] || x.status,
           scopeLabel: x.scope === 'progress' ? '仅进度' : '进度+等候提示'
         }));
-      } catch (e) {}
+      } catch (e) { sharesFail = true; } // 保留旧授权记录，不误报「暂无授权」
       if (seq !== this._seq) return;
       this._loaded = true;
       this.setData({ loading: false, error: '', profile, shares,
+        staleText: sharesFail ? '授权记录刷新失败，以下为此前记录' : '',
         // 头像姓名首字；缺失计数显示「—」（0 照常显示）
         initial: fmt.initial(profile && profile.name, '患'),
         surgeryCountText: fmt.fmtCount(profile && profile.surgeryCount),
@@ -34,14 +36,16 @@ Page({
       if (this._loaded) this.setData({ loading: false }); // 保留旧数据
       else this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
-  setFont(e) { const k = e.currentTarget.dataset.k; prefs.setFontScale(k);
-    this.setData({ fontScale: k, fontClass: prefs.fontClass() });
-    wx.showToast({ title: '字号已保存' }); },
+  setFont(e) { const k = e.currentTarget.dataset.k;
+    const saved = prefs.setFontScale(k);
+    this.setData({ fontScale: k, fontClass: k === 'standard' ? '' : 'font-' + k });
+    wx.showToast(saved ? { title: '字号已保存' }
+      : { title: '字号保存失败', icon: 'none', duration: 2500 }); },
   goBind() { wx.navigateTo({ url: '/pages/bind/index' }); },
   // 使用说明真入口：文案全部取自现有页面说明，不新增承诺
   showHelp() {
     wx.showModal({ title: '使用说明', showCancel: false, confirmText: '知道了',
-      confirmColor: '#1e6fd9',
+      confirmColor: config.colors.primary,
       content: '绑定住院信息后，可查看手术安排、进度与术前准备。\n'
         + '排班、进度与术后提醒会显示在消息中。\n'
         + '家属免登录看脱敏进度，到期失效，可随时撤销。\n'
@@ -67,7 +71,7 @@ Page({
   async revoke(e) {
     if (this.data.revoking) return;
     const token = e.currentTarget.dataset.token;
-    const ok = await new Promise(res => wx.showModal({ title: '撤销授权', confirmText: '撤销', confirmColor: '#d93025',
+    const ok = await new Promise(res => wx.showModal({ title: '撤销授权', confirmText: '撤销', confirmColor: config.colors.danger,
       content: '撤销后家属将无法再查看，确定吗？', success: r => res(r.confirm) }));
     if (!ok) return;
     this.setData({ revoking: token });
@@ -108,11 +112,16 @@ Page({
   },
   async unbind() {
     if (this.data.unbinding) return;
-    const ok = await new Promise(res => wx.showModal({ title: '解除绑定', confirmText: '解除绑定', confirmColor: '#d93025',
+    const ok = await new Promise(res => wx.showModal({ title: '解除绑定', confirmText: '解除绑定', confirmColor: config.colors.danger,
       content: '解绑后需重新绑定才能查看，确定吗？', success: r => res(r.confirm) }));
     if (!ok) return;
     this.setData({ unbinding: true });
-    try { await api.unbind(); } catch (e) {}
+    try { await api.unbind(); }
+    catch (e) {
+      // 401 已由 api 层清 token 跳绑定；其余失败不假装解绑成功
+      if (e.code !== 401) { this.setData({ unbinding: false });
+        wx.showToast({ title: e.message || '解除绑定失败，请重试', icon: 'none', duration: 2500 }); return; }
+    }
     api.clearToken();
     wx.reLaunch({ url: '/pages/bind/index',
       fail: () => this.setData({ unbinding: false }) });

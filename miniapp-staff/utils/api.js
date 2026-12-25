@@ -4,15 +4,22 @@ const TOKEN_KEY = 'staff_token';
 const USER_KEY = 'staff_user';
 
 function baseUrl() {
-  try { return wx.getStorageSync('api_base_url') || config.baseUrl; }
-  catch (e) { return config.baseUrl; }
+  // 本地覆盖仅允许 HTTPS 或本机回环 HTTP，避免 token 被发往任意明文地址；去尾斜杠防双斜杠
+  try {
+    const override = String(wx.getStorageSync('api_base_url') || '').trim().replace(/\/+$/, '');
+    if (/^https:\/\/[^\s/]+/.test(override) ||
+        /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(override)) return override;
+  } catch (e) { /* 存储不可用时用默认地址 */ }
+  return config.baseUrl;
 }
 function getToken() { try { return wx.getStorageSync(TOKEN_KEY) || ''; } catch (e) { return ''; } }
-function setToken(t) { try { wx.setStorageSync(TOKEN_KEY, t || ''); } catch (e) {} }
+function setToken(t) { try { wx.setStorageSync(TOKEN_KEY, t || ''); return true; } catch (e) { return false; } }
 function getUser() { try { return wx.getStorageSync(USER_KEY) || null; } catch (e) { return null; } }
-function setUser(u) { try { wx.setStorageSync(USER_KEY, u || ''); } catch (e) {} }
+function setUser(u) { try { wx.setStorageSync(USER_KEY, u || ''); return true; } catch (e) { return false; } }
 function clearSession() {
-  try { wx.removeStorageSync(TOKEN_KEY); wx.removeStorageSync(USER_KEY); } catch (e) {}
+  // 一并清排班筛选缓存（旧版本曾持久化搜索关键词，可能含患者姓名）
+  try { wx.removeStorageSync(TOKEN_KEY); wx.removeStorageSync(USER_KEY);
+    wx.removeStorageSync('schedule_filters'); } catch (e) {}
 }
 
 let redirecting = false;
@@ -70,7 +77,7 @@ const post = (path, data, opts) => request('POST', path, data, opts);
 const enc = encodeURIComponent;
 
 module.exports = {
-  getToken, setToken, getUser, setUser, clearSession, ensureLogin, request, get, post,
+  getToken, setToken, getUser, setUser, clearSession, ensureLogin,
   // 登录（统一认证接入前沿用现有医护登录；小程序内不保存口令）
   login: (loginName, password) => post('/api/staff/login', { loginName, password }, { auth: false, silent401: true }),
   // 工作台 / 排班 / 患者

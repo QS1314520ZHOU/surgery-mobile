@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { cacheClear } from './page-cache';
 
 const KEY = 'surgery_staff_token';
 const USER = 'surgery_staff_user';
@@ -21,7 +22,14 @@ export class TokenService {
   }
   get user(): StaffUser | null {
     const raw = localStorage.getItem(USER);
-    return raw ? (JSON.parse(raw) as StaffUser) : null;
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as StaffUser;
+    } catch {
+      // 本地数据损坏时按未登录处理，不让页面构造期抛错白屏。
+      localStorage.removeItem(USER);
+      return null;
+    }
   }
   set user(u: StaffUser | null) {
     if (u) localStorage.setItem(USER, JSON.stringify(u));
@@ -30,5 +38,6 @@ export class TokenService {
   clear(): void {
     localStorage.removeItem(KEY);
     localStorage.removeItem(USER);
+    cacheClear();
   }
 }

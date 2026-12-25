@@ -21,7 +21,6 @@ import { cacheGet, cacheSet } from '../../core/page-cache';
   selector: 'app-visits',
   imports: [DetailDatePipe, InitialLabelPipe, ListDatePipe, PainLabelPipe, RoomLabelPipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './visits.page.html',
-  styleUrl: './visits.page.scss',
 })
 export class VisitsPage implements OnInit {
   private api = inject(ApiService);

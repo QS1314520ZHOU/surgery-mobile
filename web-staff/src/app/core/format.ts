@@ -132,14 +132,6 @@ export function percentLabel(value: unknown, fallback = '—'): string {
   return `${pct.toFixed(1)}%`;
 }
 
-/** 进度条宽度（0-100），与 percentLabel 同口径。 */
-export function percentValue(value: unknown): number {
-  const n = toNumber(value);
-  if (n === null) return 0;
-  const pct = Math.abs(n) <= 1 ? n * 100 : n;
-  return Math.min(100, Math.max(0, pct));
-}
-
 /** 周转：分钟取整；缺失「—」。 */
 export function turnoverLabel(value: unknown, fallback = '—'): string {
   const n = toNumber(value);
@@ -205,10 +197,6 @@ export class RoomLabelPipe implements PipeTransform {
 @Pipe({ name: 'roomShort' })
 export class RoomShortPipe implements PipeTransform {
   transform(value: unknown, fallback = '—'): string { return roomShort(value, fallback); }
-}
-@Pipe({ name: 'percentLabel' })
-export class PercentLabelPipe implements PipeTransform {
-  transform(value: unknown, fallback = '—'): string { return percentLabel(value, fallback); }
 }
 @Pipe({ name: 'painLabel' })
 export class PainLabelPipe implements PipeTransform {

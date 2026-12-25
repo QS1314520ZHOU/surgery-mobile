@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
@@ -25,7 +25,7 @@ import { cacheGet, cacheSet } from '../../core/page-cache';
   templateUrl: './patient-detail.page.html',
   styleUrl: './patient-detail.page.scss',
 })
-export class PatientDetailPage implements OnInit {
+export class PatientDetailPage implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private route = inject(ActivatedRoute);
 
@@ -116,6 +116,12 @@ export class PatientDetailPage implements OnInit {
     { key: 'fuSuDan', label: '复苏单' },
     { key: 'shuHouZhenTongPeiFang', label: '术后镇痛' },
   ];
+
+  private flashTimer: ReturnType<typeof setTimeout> | null = null;
+
+  ngOnDestroy(): void {
+    if (this.flashTimer) clearTimeout(this.flashTimer);
+  }
 
   ngOnInit(): void {
     this.operId = this.route.snapshot.paramMap.get('operId') || '';
@@ -408,6 +414,7 @@ export class PatientDetailPage implements OnInit {
   loadSummaryDraft(): void {
     const seq = ++this.summarySeq;
     this.summaryLoading = true;
+    this.summaryError = '';
     this.api.summaryDraft(this.operId).subscribe({
       next: (res) => {
         if (seq !== this.summarySeq) return;
@@ -424,12 +431,15 @@ export class PatientDetailPage implements OnInit {
           this.summaryReviewComment = res.data.reviewComment || '';
           this.summaryReviewedBy = res.data.reviewedBy || '';
           this.summaryReviewedAt = res.data.reviewedAt || '';
+        } else if (res.code !== 0) {
+          this.summaryError = res.message || '已保存摘要草稿加载失败，编辑前请重试加载，避免覆盖原草稿';
         }
       },
-      error: () => {
+      error: (err) => {
         if (seq !== this.summarySeq) return;
-        // 已保存草稿加载失败不阻断详情，生成/保存时再提示
+        // 不阻断详情，但必须提示：否则编辑区为空会被误认为无草稿，保存将覆盖已有草稿。
         this.summaryLoading = false;
+        this.summaryError = err?.error?.message || '已保存摘要草稿加载失败，编辑前请重试加载，避免覆盖原草稿';
       },
     });
   }
@@ -658,6 +668,10 @@ export class PatientDetailPage implements OnInit {
           this.checks = res.data.list.map((c) => ({ ...c, checked: !!c.checked }));
         }
       },
+      error: () => {
+        // 保存本身已成功，仅确认人/时间刷新失败：提示但不回滚勾选状态。
+        if (seq === this.checksSeq) this.checkError = '核查已保存，确认信息刷新失败，重新进入可查看';
+      },
     });
   }
 
@@ -745,6 +759,7 @@ export class PatientDetailPage implements OnInit {
     this.sourceHint = `已定位到${hit[2]}：${s.label}`;
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     el.classList.add('source-flash');
-    setTimeout(() => el.classList.remove('source-flash'), 1600);
+    if (this.flashTimer) clearTimeout(this.flashTimer);
+    this.flashTimer = setTimeout(() => el.classList.remove('source-flash'), 1600);
   }
 }

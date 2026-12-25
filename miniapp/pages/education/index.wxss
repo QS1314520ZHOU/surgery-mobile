@@ -1,11 +1,10 @@
 .title { font-weight: 700; font-size: 30rpx; line-height: 1.4; flex: 1; }
-.body { margin-top: 18rpx; padding-top: 18rpx; border-top: 2rpx solid var(--line-soft);
-  white-space: pre-wrap; font-size: 28rpx; }
+.body { margin-top: 18rpx; padding-top: 18rpx;
+  white-space: pre-wrap; }
 .read-row { display: flex; align-items: center; gap: 12rpx; margin-top: 18rpx;
-  padding-top: 16rpx; border-top: 2rpx solid var(--line-soft);
-  color: var(--muted); font-size: 25rpx; }
+  padding-top: 16rpx; border-top: 2rpx solid var(--line-soft); font-size: 25rpx; }
 
-.edu-head { display: flex; align-items: center; gap: 20rpx; }
+.edu-head { display: flex; gap: 20rpx; }
 .card:nth-child(4n+2) .edu-head .ico { background: var(--ico-b-bg); color: var(--ico-b); }
 .card:nth-child(4n+3) .edu-head .ico { background: var(--ico-a-bg); color: var(--ico-a); }
 .card:nth-child(4n) .edu-head .ico { background: var(--ico-p-bg); color: var(--ico-p); }

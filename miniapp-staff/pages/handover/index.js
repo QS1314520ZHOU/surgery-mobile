@@ -92,7 +92,7 @@ Page({
     const idx = e.currentTarget.dataset.index;
     const it = h && h.items[idx];
     if (!it || it.confirmed || it.busy) return;
-    it.busy = true; this.setData({ list: this.data.list });
+    it.busy = true; this.setData({ list: this.data.list, shownList: this.data.shownList });
     try { await api.confirmHandoverItem(h.id, idx); wx.showToast({ title: '已逐项确认' }); }
     catch (err) { wx.showToast({ title: err.message || '确认失败（仅接收人可确认）', icon: 'none', duration: 2500 }); }
     this.load();
@@ -100,7 +100,7 @@ Page({
   async confirmAll(e) {
     const h = this.data.list.find(x => x.id === e.currentTarget.dataset.id) || this.data.list[e.currentTarget.dataset.index];
     if (!h || h.busy) return;
-    h.busy = true; this.setData({ list: this.data.list });
+    h.busy = true; this.setData({ list: this.data.list, shownList: this.data.shownList });
     try { await api.confirmHandover(h.id); wx.showToast({ title: '整单已确认接收' }); }
     catch (err) { wx.showToast({ title: err.message || '确认失败（仅接收人可确认）', icon: 'none', duration: 2500 }); }
     this.load();

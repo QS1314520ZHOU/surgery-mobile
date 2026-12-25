@@ -1,4 +1,4 @@
-.surg-card { background: #fff; border-radius: 24rpx; box-shadow: var(--shadow);
+.surg-card { background: var(--white); border-radius: 24rpx; box-shadow: var(--shadow);
   overflow: hidden; margin-bottom: 24rpx; }
 .surg-bar { display: none; }
 .surg-body { padding: 28rpx; }
@@ -18,10 +18,10 @@
 /* 完成宝蓝实心白勾、当前白心蓝圈、待完成淡蓝灰 */
 .step .dot { position: relative; z-index: 1; width: 36rpx; height: 36rpx; margin: 0 auto;
   border-radius: 50%; box-sizing: border-box; background: var(--line);
-  color: #fff; font-size: 22rpx; line-height: 36rpx; }
+  color: var(--white); font-size: 22rpx; line-height: 36rpx; }
 .step.done .dot { background: var(--blue); }
-.step.cur .dot { background: #fff; border: 6rpx solid var(--blue); }
-.step-label { margin-top: 10rpx; font-size: 24rpx; color: var(--faint); }
+.step.cur .dot { background: var(--white); border: 6rpx solid var(--blue); }
+.step-label { margin-top: 10rpx; font-size: 24rpx; }
 .step.cur .step-label { color: var(--blue-deep); font-weight: 700; }
 .step.done .step-label { color: var(--blue-deep); }
 .grid { display: flex; flex-wrap: wrap; background: none; box-shadow: none; border-radius: 0; }
@@ -34,26 +34,25 @@
 .grid-item:nth-child(4n+3) .ico { background: var(--ico-a-bg); color: var(--ico-a); }
 .grid-item:nth-child(4n) .ico { background: var(--ico-p-bg); color: var(--ico-p); }
 .grid-label { margin-top: 10rpx; font-size: 25rpx; font-weight: 600; }
-.ack-title { font-weight: 700; font-size: 29rpx; margin: 14rpx 0 8rpx; }
+.ack-title { font-weight: 700; font-size: 29rpx; }
 .ack-card .btn { margin-top: 22rpx; width: 100%; box-sizing: border-box; }
 .prep-item { display: flex; gap: 16rpx; padding: 16rpx 0; border-bottom: 2rpx solid var(--line-soft); }
 .prep-num { width: 44rpx; height: 44rpx; flex-shrink: 0; text-align: center; line-height: 44rpx;
-  background: var(--ico-b-bg); border-radius: 50%;
-  color: var(--blue); font-size: 24rpx; font-weight: 700; }
+  background: var(--ico-b-bg); border-radius: 50%; font-size: 24rpx; font-weight: 700; }
 .prep-main { flex: 1; min-width: 0; }
 .prep-foot { margin-top: 16rpx; }
 
 .ack-body { margin-top: 18rpx; }
 .ack-title { margin: 10rpx 0 0; }
-.prep-item:nth-child(4n+3) .prep-num { background: var(--ico-g-bg); color: var(--ico-g); }
-.prep-item:nth-child(4n) .prep-num { background: var(--ico-a-bg); color: var(--ico-a); }
-.prep-item:nth-child(4n+1) .prep-num { background: var(--ico-p-bg); color: var(--ico-p); }
+.prep-item:nth-child(4n+3) .prep-num { background: var(--ico-g-bg); }
+.prep-item:nth-child(4n) .prep-num { background: var(--ico-a-bg); }
+.prep-item:nth-child(4n+1) .prep-num { background: var(--ico-p-bg); }
 
 /* 审计：手术名带图标块（与手术列表一致） */
 .name-row { display: flex; align-items: center; gap: 20rpx; margin-top: 18rpx; }
 .name-row .surg-name { margin: 0; flex: 1; min-width: 0; }
 .cancelled-note { display: flex; align-items: center; gap: 14rpx; }
-.cancelled-note .ico { background: #fff; color: var(--muted); }
+.cancelled-note .ico { background: var(--white); color: var(--muted); }
 .cancelled-text { flex: 1; min-width: 0; }
 .prep-foot { padding-top: 14rpx; border-top: 2rpx solid var(--line-soft);
   font-size: 24rpx; }
@@ -63,9 +62,9 @@
 .ack-card .card-head > .muted { flex-shrink: 0; }
 .step-label { color: var(--muted); }
 .prep-num { color: var(--blue-deep); }
-.prep-item:nth-child(4n+3) .prep-num { color: #1e7a43; }
-.prep-item:nth-child(4n) .prep-num { color: #a85400; }
-.prep-item:nth-child(4n+1) .prep-num { color: #6548a8; }
+.prep-item:nth-child(4n+3) .prep-num { color: var(--ico-g); }
+.prep-item:nth-child(4n) .prep-num { color: var(--amber-ink); }
+.prep-item:nth-child(4n+1) .prep-num { color: var(--ico-p); }
 .page.font-large .surg-name { font-size: 40rpx; }
 .page.font-xlarge .surg-name { font-size: 44rpx; }
 .page.font-large .ack-title { font-size: 32rpx; }

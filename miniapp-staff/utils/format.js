@@ -128,7 +128,7 @@ function qualityStatusLabel(status) {
   return { open: '待整改', rectified: '待复核', closed: '已关闭', reopened: '已退回' }[status] || status || '';
 }
 module.exports = {
-  parse, fmtTime, fmtDateTime, fmtClock, fmtTimeline, isToday, fmtDate, fmtPeriodText, todayStr,
+  parse, fmtTime, fmtDateTime, fmtClock, fmtTimeline, fmtDate, fmtPeriodText, todayStr,
   orDash, roomLabel, fmtRate, fmtCount, fmtMinutes, badgeText, fmtPain, versionLabel,
   firstChar, lenError, stageLabel, sexLabel, taskStatusLabel, reviewStatusLabel, qualityStatusLabel
 };

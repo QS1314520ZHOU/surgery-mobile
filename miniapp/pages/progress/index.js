@@ -5,12 +5,17 @@ Page({
   data: { loading: true, error: '', progress: null, operId: '', updatedText: '', fontClass: '' },
   onLoad(q) { this.setData({ operId: (q && q.operId) || '' }); },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load();
-    this.stopTimer(); this._timer = setInterval(() => this.load(true), 60000); },
+    this.stopTimer(); this._timer = setInterval(() => this.load(), 60000); },
   onHide() { this.stopTimer(); },
   onUnload() { this.stopTimer(); },
   stopTimer() { if (this._timer) { clearInterval(this._timer); this._timer = null; } },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() { // 不收参数：bindtap 会传入事件对象，曾被误当 silent
+    if (this._inflight) return; // 定时刷新与手动刷新不并发
+    this._inflight = true;
+    try { await this._load(); } finally { this._inflight = false; }
+  },
+  async _load() {
     const seq = (this._seq = (this._seq || 0) + 1);
     if (!this._loaded) this.setData({ loading: true, error: '' }); // loading 仅首载，定时/返回后台刷新
     try {

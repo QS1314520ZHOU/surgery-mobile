@@ -1,8 +1,8 @@
 // 统一展示格式化口径（全小程序共用，页面不再直出后端原始串）：
 // 日期：列表/卡片 fmtList「M月D日 HH:mm」（跨年加年份）；详情/记录 fmtDetail
 //       「yyyy-MM-dd HH:mm」；今日内时间线 fmtTimeline「HH:mm」（非今日退回 fmtList）。
-// 手术间 fmtRoom「X号手术间」（已含「手术间」不重复拼接）；比率 fmtPercent 一位小数%；
-// 周转分钟 fmtMinutes 取整；缺失计数 fmtCount「—」；角标 fmtBadge 封顶 99+；
+// 手术间 fmtRoom「X号手术间」（已含「手术间」不重复拼接）；
+// 缺失计数 fmtCount「—」；角标 fmtBadge 封顶 99+；
 // 疼痛分 fmtPain「x/10」；版本号 fmtVersion「版本 x」；头像首字 initial。
 function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
@@ -51,31 +51,12 @@ function fmtTimeline(v, fallback) {
     && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
   return today && !p.dateOnly ? clock(d) : fmtList(v, fallback);
 }
-function fmtDate(v, fallback) { // 纯日期 yyyy-MM-dd
-  const p = parse(v);
-  if (!p) return fallback == null ? '—' : fallback;
-  const d = p.d;
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-}
-// 兼容旧调用名，等同列表口径
-function fmtTime(v, fallback) { return fmtList(v, fallback); }
-
 // 手术间：'3'→'3号手术间'，'3号'→'3号手术间'，已含「手术间」原样，缺失 ''
 function fmtRoom(v) {
   const s = v == null ? '' : String(v).trim();
   if (!s) return '';
   if (s.indexOf('手术间') >= 0) return s;
   return /号$/.test(s) ? s + '手术间' : s + '号手术间';
-}
-// 比率：入参 0~1 小数，一位小数%；缺失/非数「—」
-function fmtPercent(v) {
-  if (v == null || v === '' || isNaN(Number(v))) return '—';
-  return (Number(v) * 100).toFixed(1) + '%';
-}
-// 周转等分钟数取整；缺失/非数「—」
-function fmtMinutes(v) {
-  if (v == null || v === '' || isNaN(Number(v))) return '—';
-  return Math.round(Number(v)) + '分钟';
 }
 // 计数：缺失「—」，0 照常显示 0
 function fmtCount(v) {
@@ -110,6 +91,6 @@ function messageTypeLabel(type) {
   return { schedule: '排班通知', schedule_change: '排班变更', change: '排班变更',
     progress: '进度更新', postop: '术后提醒', urgent: '重要提醒', info: '通知' }[type] || '通知';
 }
-module.exports = { fmtList, fmtDetail, fmtTimeline, fmtDate, fmtTime, fmtRoom,
-  fmtPercent, fmtMinutes, fmtCount, fmtBadge, fmtPain, fmtVersion, initial,
+module.exports = { fmtList, fmtDetail, fmtTimeline, fmtRoom,
+  fmtCount, fmtBadge, fmtPain, fmtVersion, initial,
   stageLabel, messageTypeLabel };

@@ -10,7 +10,6 @@ import { cacheGet, cacheSet } from '../../core/page-cache';
   selector: 'app-emergency',
   imports: [ListDatePipe, RoomShortPipe, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './emergency.page.html',
-  styleUrl: './emergency.page.scss',
 })
 export class EmergencyPage implements OnInit {
   private api = inject(ApiService);

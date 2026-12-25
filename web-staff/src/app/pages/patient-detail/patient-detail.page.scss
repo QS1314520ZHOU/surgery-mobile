@@ -1,11 +1,4 @@
-.doc-title-bar {
-  background: #c9dbfa;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  padding: 10px 14px;
-}
+
 
 .check-panel {
   padding: 4px 0;
@@ -16,7 +9,6 @@
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
   font-size: 14px;
   cursor: pointer;
 }
@@ -25,29 +17,10 @@
   border-bottom: none;
 }
 
-.check-line input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--primary);
-}
-
-.doc-sec-title {
-  background: #f4f8ff;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  color: var(--ink-2);
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--line);
-}
-
 .doc-line {
   display: grid;
-  grid-template-columns: 38% 1fr;
   gap: 8px;
   font-size: 13px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
 
@@ -61,29 +34,29 @@
   font-variant-numeric: tabular-nums;
 }
 
-.check-line { min-height: 52px; }
-.check-line input { width: 22px; height: 22px; flex-shrink: 0; }
-.check-line.is-saving { opacity: .65; }
-.check-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.check-name .saving { color: var(--primary); font-weight: 700; margin-left: 6px; }
-.check-meta { color: var(--ink-3); font-size: 12px; line-height: 1.5; }
-.check-error { margin: 0 12px 12px; }
+.check-line { min-height: 52px;}
+.check-line input { width: 22px; height: 22px; flex-shrink: 0;}
+.check-line.is-saving { opacity: .65;}
+.check-body { display: flex; flex-direction: column; gap: 2px; min-width: 0;}
+.check-name .saving { color: var(--primary); font-weight: 700; margin-left: 6px;}
+.check-meta { color: var(--ink-3); font-size: 12px; line-height: 1.5;}
+.check-error { margin: 0 12px 12px;}
 
 /* demo v2 */
 .doc-title-bar {
-  background: #c9dbfa; color: var(--primary-deep);
+  background: var(--primary-line); color: var(--primary-deep);
   font-size: 13px; font-weight: 600; letter-spacing: 0; padding: 9px 14px;
 }
 .doc-sec-title {
-  background: #eef5ff; color: var(--primary-deep);
+  background: var(--primary-softer); color: var(--primary-deep);
   font-size: 12px; font-weight: 600; letter-spacing: 0; padding: 8px 14px; border-bottom: 0;
 }
-.doc-line { padding: 9px 14px; border-bottom: 1px solid #eef3fa; }
-.check-line { border-bottom: 1px solid #eef3fa; }
-.check-line input { accent-color: var(--primary); }
+.doc-line { padding: 9px 14px; border-bottom: 1px solid var(--board);}
+.check-line { border-bottom: 1px solid var(--board);}
+.check-line input { accent-color: var(--primary);}
 
 /* 第四次审计：文书行长标签/长值在窄屏撑破（组件样式权重高于全局） */
-.doc-line { grid-template-columns: minmax(0, 38%) minmax(0, 1fr); }
-.doc-line .k { min-width: 0; overflow-wrap: anywhere; }
-.doc-line .v { min-width: 0; }
-.check-name, .check-meta { overflow-wrap: anywhere; }
+.doc-line { grid-template-columns: minmax(0, 38%) minmax(0, 1fr);}
+.doc-line .k { min-width: 0; overflow-wrap: anywhere;}
+.doc-line .v { min-width: 0;}
+.check-name, .check-meta { overflow-wrap: anywhere;}

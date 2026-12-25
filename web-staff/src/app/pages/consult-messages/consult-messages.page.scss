@@ -1,11 +1,10 @@
-.consult-card { margin: 0 16px 12px; }
-.consult-content { margin: 10px 0; line-height: 1.7; overflow-wrap: anywhere; }
+
+.consult-content { margin: 10px 0; line-height: 1.7; overflow-wrap: anywhere;}
 .consult-reply {
-  margin-top: 12px; padding: 12px 14px; border-radius: 8px;
-  background: var(--ok-soft, #e8f4ec); border: 1px solid var(--line);
+  margin-top: 12px; padding: 12px 14px;
 }
-.consult-reply p { margin: 6px 0; line-height: 1.7; overflow-wrap: anywhere; }
+.consult-reply p { margin: 6px 0; line-height: 1.7; overflow-wrap: anywhere;}
 
 /* demo v2 */
-.consult-card { margin: 0 12px 12px; }
-.consult-reply { border-radius: 10px; background: var(--ok-soft); border: 0; }
+.consult-card { margin: 0 12px 12px;}
+.consult-reply { border-radius: 10px; background: var(--ok-soft); border: 0;}

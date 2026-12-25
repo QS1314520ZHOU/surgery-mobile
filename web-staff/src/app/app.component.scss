@@ -3,36 +3,32 @@
 .realtime-toast {
   position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 50%;
   transform: translateX(-50%); z-index: 59;
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center;
   width: max-content; max-width: calc(100vw - 28px); min-height: 44px;
-  padding: 10px 14px; border-radius: 6px; cursor: pointer;
-  background: #1e6fd9; border: 1px solid rgba(255,255,255,.18);
-  color: #fff; font-size: 13px; font-weight: 700; line-height: 1.4; text-align: left;
-  box-shadow: none;
+  color: var(--on-primary); font-size: 13px; line-height: 1.4; text-align: left;
 }
-.realtime-toast-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #2e9e5b; }
-.realtime-toast-text { overflow-wrap: anywhere; }
-.realtime-toast-go { flex: none; color: #c9dbfa; }
-.realtime-toast-close { flex: none; padding: 4px 2px 4px 6px; opacity: .75; }
+.realtime-toast-dot { flex: none; width: 8px; height: 8px; border-radius: 50%;}
+.realtime-toast-text { overflow-wrap: anywhere;}
+.realtime-toast-go { flex: none;}
 
 /* demo v2 */
-.realtime-toast { border-radius: 10px; box-shadow: var(--shadow-lg); background: var(--primary); border: 0; }
-.realtime-toast-dot { background: #fff; }
-.realtime-toast { font-weight: 600; }
+.realtime-toast { border-radius: 10px; box-shadow: var(--shadow-lg); background: var(--primary); border: 0;}
+.realtime-toast-dot { background: var(--surface);}
+.realtime-toast { font-weight: 600;}
 
 /* 第四次审计：关闭此前是 button 内的 span[role=button]（嵌套可交互、
    键盘不可达、点击区约 20px）；拆为同级真按钮，关闭区 44×44，
    长标题在主按钮内断行，不挤压「查看/关闭」。 */
-.realtime-toast { padding: 0 4px 0 14px; gap: 2px; cursor: default; }
+.realtime-toast { padding: 0 4px 0 14px; gap: 2px; cursor: default;}
 .realtime-toast-main {
   display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0;
   min-height: 44px; padding: 10px 0; border: 0; background: none;
   color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
-.realtime-toast-text { flex: 1; min-width: 0; }
-.realtime-toast-go { color: #fff; text-decoration: underline; text-underline-offset: 2px; }
+.realtime-toast-text { flex: 1; min-width: 0;}
+.realtime-toast-go { color: var(--on-primary); text-decoration: underline; text-underline-offset: 2px;}
 .realtime-toast-close {
   flex: none; width: 44px; height: 44px; padding: 0; border: 0;
-  background: none; color: #fff; font: inherit; cursor: pointer; opacity: 1;
+  background: none; color: var(--on-primary); font: inherit; cursor: pointer; opacity: 1;
 }
-.realtime-toast-main:active, .realtime-toast-close:active { opacity: .75; }
+.realtime-toast-main:active, .realtime-toast-close:active { opacity: .75;}

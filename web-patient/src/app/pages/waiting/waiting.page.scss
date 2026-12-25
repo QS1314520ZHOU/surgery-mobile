@@ -1,48 +1,20 @@
-.wait-hero {
-  background: var(--primary-deep);
-  color: #ffffff;
-  border-radius: var(--radius);
-  margin: 0 12px 12px;
-  padding: 28px 20px;
-  border: 1px solid var(--primary);
-  text-align: center;
-}
-
-.wait-name {
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-}
-
 .wait-phase {
-  font-size: 24px;
-  font-weight: 700;
   margin-top: 10px;
-  letter-spacing: 0.08em;
 }
 
 .wait-meta {
   margin-top: 12px;
   font-size: 14px;
-  opacity: 0.8;
 }
 
 .wait-eta {
-  margin-top: 8px;
   font-size: 15px;
-  font-weight: 700;
-  color: #c9dbfa;
 }
 
 .wait-tag {
   display: inline-block;
   margin-top: 12px;
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  padding: 4px 12px;
-  border-radius: 6px;
 }
 
 .node {
@@ -51,8 +23,6 @@
   gap: 10px;
   align-items: center;
   padding: 12px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 14px;
 }
 
 .node:last-child {
@@ -60,14 +30,7 @@
 }
 
 .dot {
-  width: 10px;
-  height: 10px;
   border-radius: 50%;
-  background: var(--line-strong);
-}
-
-.node.done .dot {
-  background: var(--ok);
 }
 
 .node.done .lb {
@@ -86,9 +49,9 @@
 /* demo v2：白卡 + 胶囊，状态不靠大色块 */
 .wait-hero {
   background: #fff; color: var(--ink); border: 0; border-radius: 12px;
-  box-shadow: var(--shadow); margin: 0 12px 12px; padding: 18px 14px; text-align: center;
+  box-shadow: var(--shadow); margin: 0 12px 12px; text-align: center;
 }
-.wait-name { font-size: 16px; font-weight: 600; letter-spacing: 0; color: var(--ink-2); }
+.wait-name { font-weight: 600; letter-spacing: 0; color: var(--ink-2); }
 .wait-phase { font-size: 20px; font-weight: 600; letter-spacing: 0; color: var(--ink); }
 .wait-meta { color: var(--ink-2); opacity: 1; }
 .wait-eta {
@@ -99,8 +62,8 @@
   border: 0; border-radius: 20px; padding: 3px 10px; letter-spacing: 0;
   background: var(--alert-soft); color: var(--alert); font-weight: 600;
 }
-.node { border-bottom: 1px solid #eef3fa; }
-.dot { width: 12px; height: 12px; background: #d6e2f0; }
+.node { border-bottom: 1px solid var(--paper); }
+.dot { width: 12px; height: 12px; }
 .node.done .dot { background: var(--primary); }
 
 /* 第三次审计：hero 内边距、姓名与节点字号与家属/进度页对齐 */

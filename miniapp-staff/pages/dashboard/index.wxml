@@ -106,7 +106,8 @@
         <view class="arrow">›</view>
       </view>
     </view>
-    <view wx:if="{{!next && !emergency.length && !myCases.length}}" class="state">
+    <view wx:if="{{emergencyFailed || myCasesFailed}}" class="notice">部分数据加载失败（{{emergencyFailed ? '急诊看板' : ''}}{{emergencyFailed && myCasesFailed ? '、' : ''}}{{myCasesFailed ? '我的病例' : ''}}），下拉可重试；未显示不代表暂无病例。</view>
+    <view wx:if="{{!next && !emergency.length && !myCases.length && !emergencyFailed && !myCasesFailed}}" class="state">
       <view class="s-ico">○</view>
       <view class="s-title">暂无待接台病例</view>
       <view class="s-desc">今日暂无下一台、急诊与我的病例；新排班或急诊到达后将在此显示。</view>

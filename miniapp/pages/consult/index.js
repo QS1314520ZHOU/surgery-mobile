@@ -3,7 +3,7 @@ const fmt = require('../../utils/format');
 const prefs = require('../../utils/prefs');
 Page({
   data: { loading: true, error: '', list: [], content: '', sending: false, fontClass: '',
-    surgeries: [], surgeryIndex: 0, operId: '', errContent: false,
+    surgeries: [], surgeryIndex: 0, operId: '', errContent: false, staleText: '',
     disclaimer: '这里不是急诊通道：如有紧急情况请立即联系病房医护或急诊，不要等待留言回复。' },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); this.startPoll(); },
   onHide() { this.stopPoll(); },
@@ -11,10 +11,16 @@ Page({
   startPoll() {
     this.stopPoll();
     this._timer = setInterval(async () => {
+      if (this._polling) return; // 上一周期未返回不叠加请求
+      this._polling = true;
       try {
         const first = !this._since;
         const r = await api.events(this._since);
         if (r && r.serverTime) this._since = r.serverTime;
+        // 咨询页前台时 app 轮询让行，角标在此更新
+        const n = r && r.unreadCount;
+        if (n > 0) wx.setTabBarBadge({ index: 2, text: fmt.fmtBadge(n) });
+        else if (n === 0) wx.removeTabBarBadge({ index: 2 });
         if (first) return; // 首次只建基线，避免把近24h旧回复误报为新回复
         const evts = (r && r.events) || [];
         if (evts.some(e => e.type === 'consult_reply' || e.type === 'consult')) {
@@ -22,6 +28,7 @@ Page({
           this.load();
         }
       } catch (e) { /* 静默，下个周期重试 */ }
+      this._polling = false;
     }, 30000);
   },
   stopPoll() { if (this._timer) { clearInterval(this._timer); this._timer = null; } },
@@ -34,8 +41,9 @@ Page({
       try { const sl = await api.surgeries();
         const surgeries = (Array.isArray(sl) ? sl : (sl && sl.list) || [])
           .map(x => Object.assign({}, x, { label: (x.operName || x.name || '手术') + ' · ' + fmt.fmtList(x.planTime, '待定') }));
-        if (surgeries.length) this.setData({ surgeries,
-          operId: this.data.operId || surgeries[0].operId }); } catch (e) {}
+        if (surgeries.length) this.setData({ surgeries, staleText: '',
+          operId: this.data.operId || surgeries[0].operId }); }
+      catch (e) { this.setData({ staleText: '手术列表刷新失败，留言仍可提交' }); }
       if (!this.data.content) { try { const draft = wx.getStorageSync('consult_draft');
         if (draft) this.setData({ content: draft }); } catch (e) {} }
       if (seq !== this._seq) return;

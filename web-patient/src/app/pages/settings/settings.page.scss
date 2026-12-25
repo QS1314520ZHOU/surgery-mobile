@@ -4,7 +4,6 @@
   gap: 8px;
   font-size: 14px;
   padding: 11px 0;
-  border-bottom: 1px solid var(--line);
 }
 
 .row:last-child {
@@ -17,60 +16,26 @@
   font-weight: 600;
 }
 
-.menu {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  margin: 0 12px 12px;
-  overflow: hidden;
-  box-shadow: var(--shadow);
-}
-
-.menu a,
-.menu button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 15px 16px;
-  border: none;
-  border-bottom: 1px solid var(--line);
-  background: none;
-  font-size: 15px;
-  color: var(--ink);
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.menu a:last-child,
-.menu button:last-child {
-  border-bottom: none;
-}
-
-.menu .danger {
-  color: var(--alert);
-  font-weight: 600;
-}
-
-.notice-row { padding: 14px 16px; font-size: 14px; line-height: 1.6; color: var(--ink-2); }
+.notice-row { font-size: 14px; line-height: 1.6; color: var(--ink-2); }
 .notice-row p { margin: 0 0 8px; }
 .notice-row p:last-child { margin-bottom: 0; }
 .notice-row a { color: var(--primary); font-weight: 700; }
 .menu .subscribe-btn {
-  width: auto; min-height: 44px; margin-top: 4px; padding: 10px 18px;
-  border: 0; border-radius: 6px; background: var(--primary); color: #fff;
-  font-size: 14px; font-weight: 700; text-align: center; justify-content: center;
+  width: auto; min-height: 44px; padding: 10px 18px;
+  border: 0; color: #fff;
+  font-size: 14px; text-align: center; justify-content: center;
 }
 .menu .subscribe-btn:disabled { opacity: .7; }
 
 /* demo v2 */
-.row { border-bottom: 1px solid #eef3fa; }
+.row { border-bottom: 1px solid var(--paper); }
 .menu {
   background: #fff; border: 0; border-radius: 12px; box-shadow: var(--shadow);
   margin: 0 12px 12px; padding: 2px 14px; overflow: visible;
 }
 .menu a, .menu button {
   display: flex; align-items: center; gap: 12px; width: 100%;
-  padding: 11px 0; border: 0; border-bottom: 1px solid #eef3fa;
+  padding: 11px 0; border: 0; border-bottom: 1px solid var(--paper);
   background: none; font-size: 14px; font-weight: 500; color: var(--ink);
   text-align: left; text-decoration: none; cursor: pointer; min-height: 52px;
 }
@@ -92,7 +57,7 @@
 .kpi-row a + a { border-left: 1px solid var(--line); }
 .kpi-row strong { display: block; font-size: 24px; line-height: 1.2; }
 .kpi-row strong small { font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 2px; }
-.kpi-row span { display: block; margin-top: 3px; color: var(--ink-3); font-size: 12px; }
+.kpi-row span { display: block; margin-top: 3px; font-size: 12px; }
 
 /* 第三次审计：解绑确认按钮此前被 .menu button 压成透明底墨字行，
    危险按钮不红、取消按钮无底；恢复与家属授权确认组同规格。 */
@@ -100,9 +65,9 @@
   width: 100%; min-height: 48px; padding: 11px 18px; border-bottom: 0;
   font-size: 14px; font-weight: 600; justify-content: center;
 }
-.menu .confirm-actions .cancel-btn { background: #eef3fa; color: var(--ink-2); }
+.menu .confirm-actions .cancel-btn { background: var(--paper); color: var(--ink-2); }
 .menu .confirm-actions .danger-btn { background: var(--alert); color: #fff; }
 .menu .subscribe-btn { margin-top: 10px; }
-.kpi-row { border-top-color: #eef3fa; }
-.kpi-row a + a { border-left-color: #eef3fa; }
+.kpi-row { border-top-color: var(--paper); }
+.kpi-row a + a { border-left-color: var(--paper); }
 .kpi-row span { color: var(--ink-2); }

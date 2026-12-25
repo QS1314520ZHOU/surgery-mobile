@@ -22,6 +22,7 @@ export class FamilyPage implements OnInit, OnDestroy {
   }
   ngOnDestroy(){ if(this.timer) clearInterval(this.timer); }
   load(auto=false){
+    if(auto && typeof document!=='undefined' && document.hidden) return;
     if(this.invalidTitle && auto) return;
     if(this.data) this.refreshing=true; else if(!auto) this.loading=true;
     if(!auto) this.error='';

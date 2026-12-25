@@ -2,7 +2,6 @@
   border-radius: 20rpx; padding: 20rpx 22rpx; color: var(--blue-deep); }
 .node-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16rpx; }
 .foot { margin-top: 20rpx; }
-.center { text-align: center; }
 
 /* 审计：底部说明带图标、更新时间与进度页同款分隔线 */
 .center { display: flex; align-items: center; gap: 16rpx; text-align: left; }

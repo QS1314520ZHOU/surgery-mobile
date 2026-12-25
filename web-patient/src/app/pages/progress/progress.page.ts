@@ -36,7 +36,7 @@ export class ProgressPage implements OnInit {
             if(seq!==this.loadSeq || p.code!==0) return;
             this.prep=p.data;
             this.pageCache.set('progress:'+this.operId,{data:this.data,prep:this.prep,updatedAt:this.updatedAt?.toISOString()??null});
-          }});
+          },error:()=>{ /* 准备事项为补充信息：失败保留缓存旧值，不覆盖进度主体 */ }});
         } else this.error=res.message||'加载失败';
       },
       error:err=>{ if(seq!==this.loadSeq) return; this.loading=false; this.refreshing=false; this.error=err?.error?.message||'加载失败，请检查网络后重试'; }

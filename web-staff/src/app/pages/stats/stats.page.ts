@@ -12,7 +12,6 @@ import { cacheGet, cacheSet } from '../../core/page-cache';
   selector: 'app-stats',
   imports: [DayLabelPipe, DetailDatePipe, InitialLabelPipe, ListDatePipe, RoomLabelPipe, DecimalPipe, FormsModule, BottomNavComponent, IconComponent],
   templateUrl: './stats.page.html',
-  styleUrl: './stats.page.scss',
 })
 export class StatsPage implements OnInit {
   private api = inject(ApiService);

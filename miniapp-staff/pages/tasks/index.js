@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const config = require('../../utils/config');
 const FILTERS = [
   { key: 'all', label: '全部' }, { key: 'pending', label: '待处理' },
   { key: 'processing', label: '处理中' }, { key: 'processed', label: '已处理' },
@@ -55,7 +56,7 @@ Page({
     if (action === 'transfer') {
       const res = await new Promise(r => wx.showModal({
         title: '转交待办', editable: true, placeholderText: '接收人姓名',
-        confirmText: '转交', confirmColor: '#1e6fd9',
+        confirmText: '转交', confirmColor: config.confirmColor,
         success: r, fail: () => r({ confirm: false })
       }));
       const toStaff = res.confirm && res.content ? res.content.trim() : '';
@@ -69,7 +70,7 @@ Page({
     // 标记已处理二次确认
     const ok = await new Promise(r => wx.showModal({
       title: '标记已处理', content: '确认将该待办标记为已处理？',
-      confirmText: '确认处理', confirmColor: '#1e6fd9', cancelText: '取消',
+      confirmText: '确认处理', confirmColor: config.confirmColor, cancelText: '取消',
       success: res => r(!!res.confirm), fail: () => r(false)
     }));
     if (!ok) return;

@@ -3,11 +3,15 @@ const config = require('./config');
 const TOKEN_KEY = 'patient_token';
 
 function baseUrl() {
-  try { return wx.getStorageSync('api_base_url') || config.baseUrl; }
-  catch (e) { return config.baseUrl; }
+  try {
+    const override = wx.getStorageSync('api_base_url') || '';
+    // 开发覆盖仅接受 https 或本机 http，拒绝把 token 发往明文/任意地址
+    if (/^https:\/\//.test(override) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(override)) return override;
+  } catch (e) { /* 存储不可用时用默认地址 */ }
+  return config.baseUrl;
 }
 function getToken() { try { return wx.getStorageSync(TOKEN_KEY) || ''; } catch (e) { return ''; } }
-function setToken(t) { try { wx.setStorageSync(TOKEN_KEY, t || ''); } catch (e) {} }
+function setToken(t) { try { wx.setStorageSync(TOKEN_KEY, t || ''); return true; } catch (e) { return false; } }
 function clearToken() { try { wx.removeStorageSync(TOKEN_KEY); } catch (e) {} }
 
 let redirecting = false;
@@ -62,7 +66,7 @@ const get = (path, data, opts) => request('GET', path, data, opts);
 const post = (path, data, opts) => request('POST', path, data, opts);
 
 module.exports = {
-  getToken, setToken, clearToken, request, get, post,
+  getToken, setToken, clearToken,
   // 绑定
   sendSms: (req) => post('/api/patient/sms/send', req, { auth: false, silent401: true }),
   bind: (req) => post('/api/patient/bind', req, { auth: false, silent401: true }),
@@ -93,10 +97,9 @@ module.exports = {
   surveyTasks: () => get('/api/patient/surveys/tasks'),
   surveys: () => get('/api/patient/surveys'),
   submitSurvey: (payload) => post('/api/patient/surveys', payload),
-  rehabDiary: () => get('/api/patient/rehab-diary'),
+  rehabDiary: (operId) => get('/api/patient/rehab-diary', { operId }),
   submitRehabDiary: (entry) => post('/api/patient/rehab-diary', entry),
   appHelp: (question) => post('/api/app-help', { question, role: 'patient' }),
-  knowledgeSearch: (q) => get('/api/patient/knowledge/search', { q }),
   events: (since) => get('/api/patient/events', since ? { since } : {}),
   // 平台配置（订阅消息是否开通）
   platformConfig: () => get('/api/platform/config', {}, { auth: false, silent401: true })

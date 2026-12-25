@@ -13,5 +13,15 @@ export class TokenService {
   }
   clear(): void {
     localStorage.removeItem(KEY);
+    // 会话结束（解绑/登录失效）一并清掉本机准备清单勾选，
+    // 避免同一设备下一位患者看到上一位的勾选状态。
+    try {
+      const stale: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k?.startsWith('prep-notes:')) stale.push(k);
+      }
+      stale.forEach(k => localStorage.removeItem(k));
+    } catch { /* 存储不可用时不阻断解绑流程 */ }
   }
 }

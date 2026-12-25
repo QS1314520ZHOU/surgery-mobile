@@ -115,23 +115,6 @@ export function formatOperRoom(value: unknown): string {
   return s;
 }
 
-/** 比率：一位小数 %。入参 0~1 按比率换算，>1 视为已是百分数值；缺失「—」。 */
-export function formatPercent(value: unknown): string {
-  if (value === null || value === undefined || value === '') return '—';
-  const n = Number(value);
-  if (!Number.isFinite(n)) return '—';
-  const pct = Math.abs(n) <= 1 ? n * 100 : n;
-  return `${pct.toFixed(1)}%`;
-}
-
-/** 周转时长（分钟）取整；缺失「—」。 */
-export function formatTurnover(value: unknown): string {
-  if (value === null || value === undefined || value === '') return '—';
-  const n = Number(value);
-  if (!Number.isFinite(n)) return '—';
-  return `${Math.round(n)} 分钟`;
-}
-
 /** 角标计数：超过 99 显 99+；缺失「—」。 */
 export function formatBadge(value: unknown): string {
   if (value === null || value === undefined || value === '') return '—';
@@ -173,16 +156,6 @@ export class FmtDatePipe implements PipeTransform {
 @Pipe({ name: 'operRoom' })
 export class OperRoomPipe implements PipeTransform {
   transform(value: unknown): string { return formatOperRoom(value); }
-}
-
-@Pipe({ name: 'fmtPercent' })
-export class FmtPercentPipe implements PipeTransform {
-  transform(value: unknown): string { return formatPercent(value); }
-}
-
-@Pipe({ name: 'fmtTurnover' })
-export class FmtTurnoverPipe implements PipeTransform {
-  transform(value: unknown): string { return formatTurnover(value); }
 }
 
 @Pipe({ name: 'badgeCount' })

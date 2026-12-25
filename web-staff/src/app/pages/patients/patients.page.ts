@@ -11,7 +11,6 @@ import { cacheGet, cacheSet } from '../../core/page-cache';
   selector: 'app-patients',
   imports: [ListDatePipe, RoomShortPipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './patients.page.html',
-  styleUrl: './patients.page.scss',
 })
 export class PatientsPage implements OnInit, OnDestroy {
   private api = inject(ApiService);

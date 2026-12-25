@@ -1,8 +1,8 @@
-
 <view class="page {{fontClass}}">
   <view wx:if="{{loading && !surgeries.length && !shares.length}}" class="state loading">加载中…</view>
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <block wx:else>
+    <view wx:if="{{staleText}}" class="stale"><text class="stale-text">{{staleText}}</text><text hover-class="tap-hover" hover-stay-time="80" class="retry-link" bindtap="load">点击重试</text></view>
     <view class="card">
       <view class="card-head"><text class="ico p">♡</text><view class="h2">新建家属授权</view></view>
       <view class="desc-box with-ico"><text class="ico ico-sm p">♡</text><text class="with-ico-text">家属免登录查看脱敏进度，不含诊断、住院号与文书；到期自动失效，可随时撤销。</text></view>

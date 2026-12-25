@@ -4,8 +4,6 @@
   grid-template-columns: 88px 1fr;
   gap: 8px;
   font-size: 14px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
 }
 
 .kv > div:last-child,
@@ -20,17 +18,16 @@
 }
 
 .v {
-  word-break: break-all;
   line-height: 1.55;
 }
 
 /* demo v2 */
-.kv > div, .row { border-bottom: 1px solid #eef3fa; }
+.kv > div, .row { border-bottom: 1px solid var(--paper); }
 
 /* 素面补齐：手术信息改 2 列信息砖，评估/检验行值靠右对齐 */
 .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 2px 0 12px; }
 .kv > div {
-  display: block; padding: 11px 12px; border: 0; border-radius: 10px; background: #f4f8ff;
+  display: block; padding: 11px 12px; border: 0; border-radius: 10px; background: var(--surface-2);
 }
 .kv > div .v { display: block; margin-top: 7px; font-weight: 600; overflow-wrap: anywhere; }
 .row { grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 11px 0; }

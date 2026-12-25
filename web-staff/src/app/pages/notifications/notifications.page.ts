@@ -20,7 +20,6 @@ type SortMode = 'newest' | 'oldest';
   selector: 'app-notifications',
   imports: [ListDatePipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './notifications.page.html',
-  styleUrl: './notifications.page.scss',
 })
 export class NotificationsPage implements OnInit, OnDestroy {
   private api = inject(ApiService);

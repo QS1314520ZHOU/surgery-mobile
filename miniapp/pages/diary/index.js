@@ -1,10 +1,9 @@
-
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const prefs = require('../../utils/prefs');
 Page({
   data: { loading: true, error: '', surgeries: [], surgeryIndex: 0, operId: '',
-    pain: 2, activity: '可自主活动', note: '', submitting: false, list: [], errNote: false,
+    pain: 2, activity: '可自主活动', note: '', submitting: false, list: [], errNote: false, staleText: '',
     activityOpts: ['可自主活动', '需搀扶', '卧床为主'] },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
@@ -12,20 +11,28 @@ Page({
     const seq = (this._seq = (this._seq || 0) + 1);
     if (!this._loaded) this.setData({ loading: true, error: '' }); // loading 仅首载，保留已填内容
     try {
-      const [s, d] = await Promise.all([api.surgeries(), api.rehabDiary().catch(() => null)]);
-      if (seq !== this._seq) return;
+      const s = await api.surgeries();
       const surgeries = (Array.isArray(s) ? s : (s && s.list) || [])
         .map(x => Object.assign({}, x, { label: (x.operName || x.name || '手术') + ' · ' + fmt.fmtList(x.planTime, '待定') }));
-      const entries = Array.isArray(d) ? d : (d && d.list) || [];
       // 返回页面保留已选手术
       let idx = surgeries.findIndex(x => x.operId === this.data.operId);
       if (idx < 0) idx = 0;
+      const operId = surgeries[idx] ? surgeries[idx].operId : '';
+      // 日记按手术查询（后端必填 operId）；失败保留旧记录并提示，不误报「暂无日记」
+      let list = this.data.list, staleText = '';
+      if (operId) {
+        try {
+          const d = await api.rehabDiary(operId);
+          const entries = Array.isArray(d) ? d : (d && d.list) || [];
+          list = entries.map(x => Object.assign({}, x, {
+            timeText: fmt.fmtDetail(x.createdAt || x.submittedAt, ''),
+            painText: fmt.fmtPain(x.pain) }));
+        } catch (e) { staleText = '日记记录刷新失败，以下为此前记录'; }
+      } else list = [];
+      if (seq !== this._seq) return;
       this._loaded = true;
       this.setData({ loading: false, error: '', surgeries, surgeryIndex: idx,
-        operId: surgeries[idx] ? surgeries[idx].operId : '',
-        list: entries.map(x => Object.assign({}, x, {
-          timeText: fmt.fmtDetail(x.createdAt || x.submittedAt, ''),
-          painText: fmt.fmtPain(x.pain) })) });
+        operId, list, staleText });
     } catch (e) { if (seq !== this._seq) return;
       if (this._loaded) this.setData({ loading: false }); // 保留旧记录
       else this.setData({ loading: false, error: e.message || '加载失败' }); }
@@ -33,7 +40,8 @@ Page({
   goConsult() { wx.navigateTo({ url: '/pages/consult/index' }); },
   pickSurgery(e) {
     const idx = Number(e.detail.value);
-    this.setData({ surgeryIndex: idx, operId: this.data.surgeries[idx].operId });
+    this.setData({ surgeryIndex: idx, operId: this.data.surgeries[idx].operId, list: [] });
+    this.load(); // 日记按所选手术重新查询
   },
   painChange(e) { this.setData({ pain: e.detail.value }); },
   chip(e) { if (this.data.submitting) return;

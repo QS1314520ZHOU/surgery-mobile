@@ -7,21 +7,11 @@
 .quick-links {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
-  gap: 8px;
-  margin: 0 12px 12px;
 }
 
 .quick-links a {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 14px 8px;
   text-align: center;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--primary-deep);
   text-decoration: none;
-  box-shadow: var(--shadow);
 }
 
 .stage-body-sm {
@@ -32,7 +22,6 @@
 
 .tip-row {
   padding: 11px 0;
-  border-bottom: 1px solid var(--line);
 }
 
 .tip-row:last-child {
@@ -61,10 +50,8 @@
   border: 0; border-radius: 12px; box-shadow: var(--shadow);
   padding: 15px 6px; font-size: 13px; font-weight: 600; color: var(--primary-deep); background: #fff;
 }
-.quick-links a:nth-child(1) { background: #e3eefc; color: #174a8b; }
-.quick-links a:nth-child(2) { background: #e4f4ec; color: #22703f; }
-.quick-links a:nth-child(3) { background: #fdf0e2; color: #93500a; }
-.tip-row { border-bottom: 1px solid #eef3fa; }
+
+.tip-row { border-bottom: 1px solid var(--paper); }
 
 /* 素面补齐：相关服务白卡 + 图标块 */
 .quick-links a:nth-child(1), .quick-links a:nth-child(2), .quick-links a:nth-child(3) { background: #fff; color: var(--ink); }

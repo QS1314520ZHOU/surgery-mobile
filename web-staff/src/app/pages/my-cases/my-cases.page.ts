@@ -10,7 +10,6 @@ import { cacheGet, cacheSet } from '../../core/page-cache';
   selector: 'app-my-cases',
   imports: [InitialLabelPipe, ListDatePipe, RoomShortPipe, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './my-cases.page.html',
-  styleUrl: './my-cases.page.scss',
 })
 export class MyCasesPage implements OnInit {
   private api = inject(ApiService);

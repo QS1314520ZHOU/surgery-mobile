@@ -1,4 +1,3 @@
-
 <view class="page {{fontClass}}">
   <view wx:if="{{loading && !surgeries.length}}" class="state loading">加载中…</view>
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>

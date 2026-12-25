@@ -8,6 +8,7 @@
     <button hover-class="btn-hover" hover-stay-time="80" class="btn" bindtap="goBind">去绑定</button>
   </view>
   <block wx:else>
+    <view wx:if="{{staleText}}" class="stale"><text class="stale-text">{{staleText}}</text><text hover-class="tap-hover" hover-stay-time="80" class="retry-link" bindtap="load">点击重试</text></view>
     <view class="card">
       <view class="profile-head">
         <view class="avatar">{{initial}}</view>

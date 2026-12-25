@@ -1,7 +1,7 @@
-
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const prefs = require('../../utils/prefs');
+const config = require('../../utils/config');
 Page({
   data: { loading: true, error: '', prep: null, operId: '', acking: false,
     publishedText: '', ackText: '', verifiedText: '', memo: '', versionChanged: false, fontClass: '',
@@ -53,7 +53,7 @@ Page({
     if (this.data.acking || !this.data.prep) return;
     // 阅读回执二次确认
     const ok = await new Promise(res => wx.showModal({ title: '阅读确认',
-      content: '确认已阅读准备事项？', confirmText: '确认', confirmColor: '#1e6fd9',
+      content: '确认已阅读准备事项？', confirmText: '确认', confirmColor: config.colors.primary,
       success: r => res(r.confirm) }));
     if (!ok) return;
     this.setData({ acking: true });

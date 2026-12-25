@@ -20,7 +20,7 @@ Page({
     try {
       const data = await api.login(loginName.trim(), password);
       if (!data || !data.token) throw new Error('登录失败，未返回会话');
-      api.setToken(data.token);
+      if (!api.setToken(data.token)) throw new Error('登录状态保存失败，请重试');
       api.setUser(data.user || null);
       this.setData({ password: '' }); // 口令不留存
       wx.switchTab({ url: '/pages/dashboard/index' });

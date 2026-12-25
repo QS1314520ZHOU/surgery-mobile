@@ -1,9 +1,10 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const config = require('../../utils/config');
 const FILTERS = [{ key: 'all', label: '全部' }, { key: 'pending', label: '待访视' }, { key: 'done', label: '已完成' }];
 Page({
   data: { loading: true, error: '', list: [], filters: FILTERS, filter: 'all',
-    pendingCount: null, surveyPendingCount: null, notes: {}, selected: {}, batchBusy: false, assigneeFilter: '全部负责人', assignees: ['全部负责人'], shownList: [] },
+    pendingCount: null, surveyPendingCount: null, notes: {}, selected: {}, selectedCount: 0, batchBusy: false, assigneeFilter: '全部负责人', assignees: ['全部负责人'], shownList: [] },
   onLoad(o) { if (o && o.filter) this.setData({ filter: o.filter }); },
   onShow() { if (api.ensureLogin()) this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
@@ -60,7 +61,7 @@ Page({
     if (action === 'pending') {
       const ok = await new Promise(r => wx.showModal({
         title: '退回待访视', content: '确认将该访视退回待访视状态？',
-        confirmText: '确认退回', confirmColor: '#d93025', cancelText: '取消',
+        confirmText: '确认退回', confirmColor: config.dangerColor, cancelText: '取消',
         success: res => r(!!res.confirm), fail: () => r(false)
       }));
       if (!ok) return;
@@ -68,7 +69,7 @@ Page({
     const noteLenErr = action !== 'assign'
       ? fmt.lenError((this.data.notes[v.operId] != null ? this.data.notes[v.operId] : (v.visitNote || '')).trim(), 500, '访视记录') : '';
     if (noteLenErr) { wx.showToast({ title: noteLenErr, icon: 'none', duration: 2500 }); return; }
-    v.busy = true; this.setData({ list: this.data.list });
+    v.busy = true; this.setData({ list: this.data.list, shownList: this.data.shownList });
     try {
       if (action === 'assign') { await api.assignVisit(v.operId); wx.showToast({ title: '已分配给我' }); }
       else {

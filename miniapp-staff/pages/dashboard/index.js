@@ -1,7 +1,7 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 Page({
-  data: { loading: true, error: '', user: null, today: null, pendingCount: null, next: null, emergency: [], myCases: [], visitPending: null, consultPending: null, handoverPending: null, workSummary: null, summaryError: '', avatarText: '医', dateText: '今日', todayCounts: null },
+  data: { loading: true, error: '', user: null, today: null, pendingCount: null, next: null, emergency: [], myCases: [], visitPending: null, consultPending: null, handoverPending: null, workSummary: null, summaryError: '', emergencyFailed: false, myCasesFailed: false, avatarText: '医', dateText: '今日', todayCounts: null },
   onShow() { if (api.ensureLogin()) this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
@@ -48,9 +48,13 @@ Page({
             { pendingText: fmt.fmtCount(sec.pendingCount), countText: fmt.fmtCount(sec.count) })),
           modeLabel: summary.mode === 'llm' ? 'AI 生成' : '模板汇总' }) : null,
         summaryError: summary ? '' : '工作汇总加载失败',
+        emergencyFailed: !emergency, myCasesFailed: !myCases,
         emergency: ((emergency && emergency.list) || []).map(mapRow), myCases: ((myCases && myCases.list) || []).map(mapRow) });
-      if (pendingCount > 0) wx.setTabBarBadge({ index: 3, text: fmt.badgeText(pendingCount) });
-      else wx.removeTabBarBadge({ index: 3 });
+      // 待办数未知（请求失败）时不动角标，避免误清
+      if (pendingCount != null) {
+        if (pendingCount > 0) wx.setTabBarBadge({ index: 3, text: fmt.badgeText(pendingCount) });
+        else wx.removeTabBarBadge({ index: 3 });
+      }
     } catch (e) {
       if (seq !== this._seq) return;
       if (hasOld) { this.setData({ loading: false });

@@ -67,7 +67,7 @@ Page({
     try {
       const r = await api.bind(Object.assign({}, v,
         { smsCode: (this.data.smsCode || '').trim() }));
-      if (r && r.token) api.setToken(r.token);
+      if (r && r.token && !api.setToken(r.token)) throw new Error('绑定信息保存失败，请重试');
       wx.showToast({ title: '绑定成功' });
       wx.switchTab({ url: '/pages/home/index' });
     } catch (e) { wx.showToast({ title: e.message || '绑定失败', icon: 'none', duration: 2500 }); }

@@ -1,2 +1,1 @@
-/* 完整性缺项属异常：橙色标记（其余标记保持中性） */
-.tag.amber { background: var(--amber-bg); color: var(--amber-ink); }
+/* 页面样式复用 app.wxss 设计 token（完整性缺项 .tag.amber 已在 app.wxss 定义） */

@@ -2,7 +2,7 @@
 
 医护端原生小程序工程，与患者端 `../miniapp/` 共用同一套后端 `/api/**`，
 但为**独立小程序**（独立 AppID），避免医护功能暴露给患者包体。
-视觉沿用深海军蓝 + 临床蓝 + 薄荷绿，红色只给急诊/超时。
+视觉为宝蓝（#1e6fd9）+ 浅蓝灰底 + 白卡，红色只给急诊、橙色只给超时/异常。
 
 页面（12）：login 登录 / dashboard 工作台 / tasks 统一待办 / schedule 排班 /
 patients 患者查询 / patient-detail 患者详情（完整性、核查、文书、问卷审核、
@@ -12,7 +12,7 @@ tabBar：工作台 / 排班 / 患者 / 消息（待办）/ 我的，待办数显
 
 ## 快速开始
 1. 微信开发者工具导入本目录（`miniapp-staff/`）。
-2. `project.config.json` 中 `appid` 为占位 `touristappid`，替换为院方医护端 AppID。
+2. `project.config.json` 中 `appid` 替换为院方医护端 AppID（与患者端分开）。
 3. `utils/config.js` 中 `baseUrl` 替换为院方备案 HTTPS 域名（BFF 地址，与患者端共用）；
    开发期可勾选「不校验合法域名」或用本地存储 `api_base_url` 覆盖连测试环境。
 4. 真机预览前在微信公众平台配置 request 合法域名。

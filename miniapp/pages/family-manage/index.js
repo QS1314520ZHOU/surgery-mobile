@@ -1,10 +1,10 @@
-
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const prefs = require('../../utils/prefs');
+const config = require('../../utils/config');
 Page({
   data: { loading: true, error: '', surgeries: [], surgeryIndex: 0, shares: [],
-    scope: 'progress_waiting', hours: 72, creating: false, sharePath: '', fontClass: '', revoking: '',
+    scope: 'progress_waiting', hours: 72, creating: false, sharePath: '', fontClass: '', revoking: '', staleText: '',
     scopeOpts: [{ v: 'progress_waiting', label: '进度+等候提示' }, { v: 'progress', label: '仅进度' }],
     hourOpts: [{ v: 24, label: '24小时' }, { v: 72, label: '72小时' }, { v: 168, label: '7天' }] },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
@@ -16,14 +16,15 @@ Page({
       const [s, sh] = await Promise.all([api.surgeries(), api.familyShares().catch(() => null)]);
       const surgeries = (Array.isArray(s) ? s : (s && s.list) || [])
         .map(x => Object.assign({}, x, { label: (x.operName || x.name || '手术') + ' · ' + fmt.fmtList(x.planTime, '待定') }));
-      const shares = ((sh && sh.list) || []).map(x => Object.assign({}, x, {
+      const shares = sh ? ((sh.list) || []).map(x => Object.assign({}, x, {
         expiresText: x.expiresAt ? fmt.fmtList(x.expiresAt, '') : '',
         createdText: x.createdAt ? fmt.fmtList(x.createdAt, '') : '',
         statusLabel: { active: '生效中', expired: '已过期', revoked: '已撤销' }[x.status] || x.status,
-        scopeLabel: x.scope === 'progress' ? '仅进度' : '进度+等候提示' }));
+        scopeLabel: x.scope === 'progress' ? '仅进度' : '进度+等候提示' })) : this.data.shares;
       if (seq !== this._seq) return;
       this._loaded = true;
       this.setData({ loading: false, error: '', surgeries, shares,
+        staleText: sh ? '' : '授权记录刷新失败，以下为此前记录',
         surgeryIndex: Math.min(this.data.surgeryIndex, Math.max(surgeries.length - 1, 0)) });
     } catch (e) { if (seq !== this._seq) return;
       if (this._loaded) this.setData({ loading: false }); // 保留旧记录
@@ -49,7 +50,7 @@ Page({
   async revoke(e) {
     if (this.data.revoking) return;
     const token = e.currentTarget.dataset.token;
-    const ok = await new Promise(res => wx.showModal({ title: '撤销授权', confirmText: '撤销', confirmColor: '#d93025',
+    const ok = await new Promise(res => wx.showModal({ title: '撤销授权', confirmText: '撤销', confirmColor: config.colors.danger,
       content: '撤销后家属将无法再查看，确定吗？', success: r => res(r.confirm) }));
     if (!ok) return;
     this.setData({ revoking: token });

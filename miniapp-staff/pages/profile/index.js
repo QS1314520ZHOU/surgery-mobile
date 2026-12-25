@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const config = require('../../utils/config');
 Page({
   data: { user: null, loading: true, error: '', avatarText: '医' },
   onShow() { this.load(); },
@@ -21,7 +22,7 @@ Page({
   logout() {
     wx.showModal({
       title: '退出登录', content: '退出后需重新登录才能查看医护数据。',
-      confirmText: '退出', confirmColor: '#d93025', cancelText: '取消',
+      confirmText: '退出', confirmColor: config.dangerColor, cancelText: '取消',
       success: (res) => {
         if (!res.confirm) return;
         api.clearSession();

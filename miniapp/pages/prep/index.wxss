@@ -1,10 +1,9 @@
 .fasting .info-rows { margin-top: 4rpx; border-top: none; }
-.fasting-note { margin-top: 14rpx; }
 .prep-item { display: flex; gap: 16rpx; padding: 16rpx 0; border-bottom: 2rpx solid var(--line-soft); }
 .prep-item:last-of-type { border-bottom: none; }
 .prep-num, .prep-check { width: 44rpx; height: 44rpx; flex-shrink: 0; text-align: center;
   line-height: 44rpx; background: var(--ico-b-bg);
-  border-radius: 50%; color: var(--blue); font-size: 24rpx; font-weight: 700; }
+  border-radius: 50%; font-size: 24rpx; font-weight: 700; }
 .prep-main { flex: 1; min-width: 0; }
 .prep-title { font-weight: 600; }
 .prep-foot { margin-top: 16rpx; }
@@ -14,9 +13,9 @@
 .area { min-height: 110rpx; }
 
 .fasting .strong { font-size: 32rpx; color: var(--blue-deep); }
-.prep-item:nth-child(4n+3) .prep-num, .prep-item:nth-child(4n+3) .prep-check { background: var(--ico-g-bg); color: var(--ico-g); }
-.prep-item:nth-child(4n) .prep-num, .prep-item:nth-child(4n) .prep-check { background: var(--ico-a-bg); color: var(--ico-a); }
-.prep-item:nth-child(4n+1) .prep-num, .prep-item:nth-child(4n+1) .prep-check { background: var(--ico-p-bg); color: var(--ico-p); }
+.prep-item:nth-child(4n+3) .prep-num, .prep-item:nth-child(4n+3) .prep-check { background: var(--ico-g-bg); }
+.prep-item:nth-child(4n) .prep-num, .prep-item:nth-child(4n) .prep-check { background: var(--ico-a-bg); }
+.prep-item:nth-child(4n+1) .prep-num, .prep-item:nth-child(4n+1) .prep-check { background: var(--ico-p-bg); }
 .ack-stale { margin: 18rpx 0 0; }
 
 /* 审计：禁食标签淡橙胶囊；发布/来源脚注加分隔线 */
@@ -27,6 +26,6 @@
 /* 第四轮审计：准备事项长标题/详情断行；编号徽标字色加深 */
 .prep-main { word-break: break-word; }
 .prep-num, .prep-check { color: var(--blue-deep); }
-.prep-item:nth-child(4n+3) .prep-num, .prep-item:nth-child(4n+3) .prep-check { color: #1e7a43; }
-.prep-item:nth-child(4n) .prep-num, .prep-item:nth-child(4n) .prep-check { color: #a85400; }
-.prep-item:nth-child(4n+1) .prep-num, .prep-item:nth-child(4n+1) .prep-check { color: #6548a8; }
+.prep-item:nth-child(4n+3) .prep-num, .prep-item:nth-child(4n+3) .prep-check { color: var(--ico-g); }
+.prep-item:nth-child(4n) .prep-num, .prep-item:nth-child(4n) .prep-check { color: var(--amber-ink); }
+.prep-item:nth-child(4n+1) .prep-num, .prep-item:nth-child(4n+1) .prep-check { color: var(--ico-p); }

@@ -3,9 +3,11 @@ const fmt = require('../../utils/format');
 Page({
   data: { loading: true, error: '', date: fmt.todayStr(), rooms: [], roomFilter: '全部', shownRooms: [], total: 0, totalText: '—', deptFilter: '全部科室', depts: ['全部科室'], statusFilter: '', keyword: '', missingRows: [] },
   onLoad(o) {
-    const saved = wx.getStorageSync('schedule_filters') || {};
+    let saved = {};
+    try { saved = wx.getStorageSync('schedule_filters') || {}; } catch (e) { saved = {}; }
+    // 关键词不持久化（可能含患者姓名）；旧缓存中的 keyword 直接丢弃
     this.setData({ roomFilter: saved.roomFilter || '全部', deptFilter: saved.deptFilter || '全部科室',
-      statusFilter: (o && o.status) || saved.statusFilter || '', keyword: saved.keyword || '' });
+      statusFilter: (o && o.status) || saved.statusFilter || '' });
   },
   onShow() { if (api.ensureLogin()) this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
@@ -58,9 +60,12 @@ Page({
       else this.setData({ loading: false, error: e.message || '加载失败' });
     }
   },
+  persistFilters() {
+    const { roomFilter, deptFilter, statusFilter } = this.data;
+    try { wx.setStorageSync('schedule_filters', { roomFilter, deptFilter, statusFilter }); } catch (e) {}
+  },
   applyRoom() {
     const { roomFilter, deptFilter, statusFilter, keyword } = this.data;
-    wx.setStorageSync('schedule_filters', { roomFilter, deptFilter, statusFilter, keyword });
     const kw = keyword.trim();
     const match = r => (deptFilter === '全部科室' || r.srcDeptName === deptFilter)
       && (!statusFilter || (r.phaseLabel || r.scheduleFlag || '').includes(statusFilter)
@@ -74,9 +79,9 @@ Page({
       acc.concat(g.rows.filter(r => match(r) && !fmt.parse(r.planTime))), []);
     this.setData({ shownRooms, missingRows });
   },
-  setRoom(e) { this.setData({ roomFilter: e.currentTarget.dataset.room }); this.applyRoom(); },
-  setDept(e) { this.setData({ deptFilter: e.currentTarget.dataset.dept }); this.applyRoom(); },
-  setStatus(e) { this.setData({ statusFilter: e.currentTarget.dataset.status }); this.applyRoom(); },
+  setRoom(e) { this.setData({ roomFilter: e.currentTarget.dataset.room }); this.persistFilters(); this.applyRoom(); },
+  setDept(e) { this.setData({ deptFilter: e.currentTarget.dataset.dept }); this.persistFilters(); this.applyRoom(); },
+  setStatus(e) { this.setData({ statusFilter: e.currentTarget.dataset.status }); this.persistFilters(); this.applyRoom(); },
   onKeyword(e) { this.setData({ keyword: e.detail.value }); this.applyRoom(); },
   openPatient(e) {
     const operId = e.currentTarget.dataset.operId;

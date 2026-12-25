@@ -1,4 +1,5 @@
 <view class="page {{fontClass}}">
+  <view wx:if="{{staleText}}" class="stale"><text class="stale-text">{{staleText}}</text><text hover-class="tap-hover" hover-stay-time="80" class="retry-link" bindtap="load">点击重试</text></view>
   <view class="warn"><text class="ico ico-sm b">!</text><text class="warn-text">{{disclaimer}}</text></view>
   <view class="card">
     <view class="card-head"><text class="ico a">✉</text>

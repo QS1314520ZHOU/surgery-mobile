@@ -1,6 +1,7 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const prefs = require('../../utils/prefs');
+const config = require('../../utils/config');
 
 Page({
   data: { loading: true, error: '', bound: false, surgery: null, surgeries: [], prep: null,
@@ -23,6 +24,9 @@ Page({
     // loading 仅首载；返回页面保留旧数据后台刷新，不整页闪 loading
     if (!this._loaded) this.setData({ loading: true, error: '', bound: true });
     else this.setData({ bound: true });
+    // 消息/随访与手术列表无依赖，并行发起，避免串行瀑布
+    const messagesP = api.messages().then(m => ({ m }), () => null);
+    const tasksP = api.surveyTasks().then(t => ({ t }), () => null);
     try {
       const list = await api.surgeries();
       const surgeries = (Array.isArray(list) ? list : (list && list.list) || [])
@@ -31,20 +35,29 @@ Page({
       let savedId = ''; try { savedId = wx.getStorageSync('home_oper_id') || ''; } catch (e) {}
       const surgery = surgeries.find(s => s.operId === savedId)
         || surgeries.find(s => s.phase !== 'done') || surgeries[0] || null;
-      let prep = null;
-      if (surgery) { try { prep = await api.prep(surgery.operId); } catch (e) {} }
-      let unread = 0, needAck = null;
-      try {
-        const m = await api.messages();
-        const msgs = (m && m.list) || [];
+      // 部分请求失败保留此前数据并提示，不清零成「无消息/无待办」
+      let partialFail = false;
+      let prep = this.data.prep;
+      if (surgery) {
+        try { prep = await api.prep(surgery.operId); }
+        catch (e) { partialFail = true; if (!this.data.surgery || this.data.surgery.operId !== surgery.operId) prep = null; }
+      } else prep = null;
+      let unread = this.data.unread, needAck = this.data.needAck;
+      const mr = await messagesP;
+      if (mr) {
+        const m = mr.m, msgs = (m && m.list) || [];
         unread = (m && m.unreadCount != null) ? m.unreadCount : msgs.filter(x => !x.read).length;
         needAck = msgs.find(x => x.needAck && !x.ackedAt) || null;
-        if (unread > 0) wx.setTabBarBadge({ index: 2, text: fmt.fmtBadge(unread) });
-        else wx.removeTabBarBadge({ index: 2 });
-      } catch (e) {}
-      let pendingFollowup = 0;
-      try { const t = await api.surveyTasks();
-        pendingFollowup = ((t && t.tasks) || []).filter(x => x.status !== 'submitted').length; } catch (e) {}
+        if (seq === this._seq) {
+          if (unread > 0) wx.setTabBarBadge({ index: 2, text: fmt.fmtBadge(unread) });
+          else wx.removeTabBarBadge({ index: 2 });
+        }
+      } else partialFail = true;
+      let pendingFollowup = this.data.pendingFollowup;
+      const tr = await tasksP;
+      if (tr) pendingFollowup = ((tr.t && (tr.t.list || tr.t.tasks)) || [])
+        .filter(x => x.status !== 'submitted').length;
+      else partialFail = true;
       const phase = surgery ? surgery.phase : '';
       const stepMap = { pending: 0, applied: 0, scheduled: 1, inRoom: 2, operStart: 2,
         operEnd: 3, anesEnd: 3, outRoom: 3, done: 3 };
@@ -54,7 +67,8 @@ Page({
         cancelled: phase === 'cancelled',
         phaseStep: stepMap[phase] != null ? stepMap[phase] : 0,
         prepPublishedText: prep && prep.publishedAt ? fmt.fmtList(prep.publishedAt, '') : '',
-        staleText: '', lastUpdated: fmt.fmtList(Date.now()),
+        staleText: partialFail ? '部分数据刷新失败，以下含此前数据' : '',
+        lastUpdated: fmt.fmtList(Date.now()),
         planTimeText: surgery ? fmt.fmtList(surgery.planTime, '待定') : '' });
     } catch (e) {
       if (seq !== this._seq) return;
@@ -88,7 +102,7 @@ Page({
     // 待办类二次确认
     const ok = await new Promise(res => wx.showModal({ title: '确认收到',
       content: '确认已收到「' + (m.title || '该通知') + '」？', confirmText: '确认收到',
-      confirmColor: '#1e6fd9', success: r => res(r.confirm) }));
+      confirmColor: config.colors.primary, success: r => res(r.confirm) }));
     if (!ok) return;
     this.setData({ acking: true });
     try { await api.ackMessage(m.id); wx.showToast({ title: '已确认收到' }); await this.load(); }

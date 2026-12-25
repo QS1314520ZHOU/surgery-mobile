@@ -1,4 +1,3 @@
-
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const prefs = require('../../utils/prefs');
@@ -55,7 +54,9 @@ Page({
           need_more: '需补充信息' }[status] || (existing ? '已提交' : ''),
         canEdit: !existing || status === 'need_more' });
     } catch (e) { if (seq !== this._existSeq) return;
-      /* 尚无问卷：保留空白表单 */ this.setData({ existing: null, canEdit: true }); }
+      // 后端无问卷时返回空视图而非报错；此处失败是真失败，禁止按空白问卷提交覆盖
+      this.setData({ canEdit: false,
+        formError: '已填问卷加载失败，请下拉刷新重试后再填写' }); }
   },
   goPage(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); },
   pickSurgery(e) {

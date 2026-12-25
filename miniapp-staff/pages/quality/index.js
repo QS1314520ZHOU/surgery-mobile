@@ -18,13 +18,13 @@ function formatStatsAnswer(a) {
       else if (row.reason != null) lines.push(row.reason + '：' + fmt.fmtCount(row.count) + ' 台 · ' + fmt.fmtRate(row.rate));
       else if (row.room != null) lines.push(fmt.roomLabel(row.room) + '：' + fmt.fmtCount(row.count) + ' 台' +
         (row.avgTurnoverMinutes == null ? '，周转样本不足' : '，平均周转 ' + fmt.fmtMinutes(row.avgTurnoverMinutes) + ' 分钟'));
-      else lines.push(JSON.stringify(row));
+      else lines.push('该行结果字段未识别，请联系管理员核对统计口径');
     });
   } else if (r && typeof r === 'object') {
     if (r.label) lines.push(r.label + '：' + fmt.fmtRate(r.rate) +
       (r.denominator != null ? '（' + fmt.fmtCount(r.numerator) + '/' + fmt.fmtCount(r.denominator) + '）' : ''));
     if (r.definition) lines.push('口径：' + r.definition);
-    if (!lines.length) lines.push(JSON.stringify(r));
+    if (!lines.length) lines.push('该结果字段未识别，请联系管理员核对统计口径');
   } else if (r != null) lines.push(String(r));
   else lines.push('暂无结果');
   const meta = a.meta || {};
@@ -39,7 +39,7 @@ Page({
   data: { loading: true, error: '', daysList: DAYS, days: 14, stats: null, metrics: [],
     cancelReasons: [], deptVolume: [], roomUtilization: [], metaText: '',
     byPerson: [], byPersonNote: '', workloadNote: '',
-    statsQuestion: '', statsQuerying: false, statsAnswer: null, statsQueryError: '',
+    statsQuestion: '', statsQuerying: false, statsAnswer: null, statsQueryError: '', definitionText: '',
     issues: [], issuesLoading: true, issuesError: '', openCount: 0, notes: {},
     showForm: false, form: { title: '', assignee: '', metricKey: '', detail: '', dueDate: '' }, creating: false, invalid: {}, noteInvalidId: '' },
   onShow() { if (api.ensureLogin()) this.load(); },

@@ -1,11 +1,10 @@
-
 .task { padding: 22rpx 24rpx; background: var(--bg); border-radius: 20rpx; margin-bottom: 16rpx; }
 .task.active { background: var(--next-bg); border: 2rpx solid var(--sel); }
 .area { min-height: 110rpx; }
 .submit { width: 100%; }
 .hist { padding: 18rpx 0; border-bottom: 2rpx solid var(--line); }
 .task-name { font-weight: 700; font-size: 29rpx; }
-.due-row { display: flex; align-items: center; gap: 10rpx; margin-top: 10rpx; }
+.due-row { display: flex; align-items: center; gap: 10rpx; }
 .hist { border-bottom-color: var(--line-soft); }
 .hist:last-child { border-bottom: none; }
 

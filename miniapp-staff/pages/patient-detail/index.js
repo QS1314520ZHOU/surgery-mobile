@@ -21,7 +21,9 @@ Page({
     questionnaire: null, qRows: [], qError: '', qComment: '', qBusy: '',
     summary: '', summarySources: [], summaryMeta: '', summaryError: '', summaryBusy: '', aiDraft: '', aiMode: '', aiModel: '',
     reviewComment: '', prep: null, prepHistory: [], prepError: '', prepItems: [{ title: '', detail: '' }], prepBusy: false,
-    qCommentInvalid: false, reviewCommentInvalid: false, prepTitleInvalid: false, summaryInvalid: false
+    qCommentInvalid: false, reviewCommentInvalid: false, prepTitleInvalid: false, summaryInvalid: false,
+    phaseLabel: '', docEmpty: false, docMeta: '', qStatusLabel: '', prepAckText: '',
+    summaryReview: '', summaryDisclaimer: ''
   },
   onLoad(options) { this.setData({ operId: options.operId || '' }); },
   onShow() { if (api.ensureLogin() && this.data.operId) this.loadAll(); },
@@ -76,7 +78,7 @@ Page({
           percent: total ? Math.round(ok / total * 1000) / 10 : 0,
           percentText: total ? fmt.fmtRate(ok / total) : '—' },
         missingText: missing.join('、'), completenessError: '' });
-    } catch (e) { this.setData({ completenessError: e.message || '资料完整性加载失败' }); }
+    } catch (e) { if (seq === this._compSeq) this.setData({ completenessError: e.message || '资料完整性加载失败' }); }
   },
   async loadChecks() {
     const seq = (this._checksSeq = (this._checksSeq || 0) + 1);
@@ -91,7 +93,7 @@ Page({
           timeText: c.updatedAt ? fmt.fmtDateTime(c.updatedAt, '') : '', busy: false };
       });
       this.setData({ checks, checksError: '' });
-    } catch (e) { this.setData({ checksError: e.message || '核查加载失败' }); }
+    } catch (e) { if (seq === this._checksSeq) this.setData({ checksError: e.message || '核查加载失败' }); }
   },
   async toggleCheck(e) {
     const idx = e.currentTarget.dataset.index;
@@ -143,7 +145,7 @@ Page({
       // 后台刷新不冲掉正在编辑的审核意见
       if (!this._qCommentDirty) patch.qComment = (q && (q.reviewComment || q.comment)) || '';
       this.setData(patch);
-    } catch (e) { this.setData({ qError: e.message || '问卷加载失败' }); }
+    } catch (e) { if (seq === this._qSeq) this.setData({ qError: e.message || '问卷加载失败' }); }
   },
   onQComment(e) { this._qCommentDirty = true; this.setData({ qComment: e.detail.value, qCommentInvalid: false }); },
   async reviewQuestionnaire(e) {
@@ -184,7 +186,7 @@ Page({
           (cur.patientAckStatus === 'acknowledged' || (p && p.patientAckAt)
             ? '患者已确认 ' + fmt.fmtDateTime(cur.patientAckAt || p.patientAckAt, '') + '（未读 ' + fmt.fmtCount(cur.unreadCount) + '）'
             : '患者尚未确认（未读 ' + (cur.unreadCount == null ? '—' : fmt.fmtCount(cur.unreadCount)) + '）') });
-    } catch (e) { this.setData({ prepError: e.message || '准备发布加载失败' }); }
+    } catch (e) { if (seq === this._prepSeq) this.setData({ prepError: e.message || '准备发布加载失败' }); }
   },
   onPrepItem(e) {
     const items = this.data.prepItems.slice();
@@ -222,7 +224,7 @@ Page({
       // 后台刷新不冲掉未保存的草稿编辑
       if (!this._summaryDirty) patch.summary = (s && s.content) || '';
       this.setData(patch);
-    } catch (e) { this.setData({ summaryError: e.message || '摘要草稿加载失败' }); }
+    } catch (e) { if (seq === this._summarySeq) this.setData({ summaryError: e.message || '摘要草稿加载失败' }); }
   },
   onSummaryInput(e) { this._summaryDirty = true; this.setData({ summary: e.detail.value, summaryInvalid: false }); },
   onReviewComment(e) { this.setData({ reviewComment: e.detail.value, reviewCommentInvalid: false }); },

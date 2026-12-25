@@ -1,6 +1,6 @@
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FmtDatePipe, OperRoomPipe } from '../../core/format.pipe';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, SurgerySummary, Prep, MessageItem } from '../../core/api.service';
@@ -9,7 +9,7 @@ import { PageCacheService } from '../../core/page-cache.service';
 
 @Component({selector:'app-home',imports:[FmtDatePipe, OperRoomPipe,RouterLink,IconComponent,BottomNavComponent],
 templateUrl:'./home.page.html',styleUrl:'./home.page.scss'})
-export class HomePage implements OnInit {
+export class HomePage implements OnInit, OnDestroy {
   private api=inject(ApiService); private router=inject(Router);
   speech=inject(SpeechService);
   private pageCache=inject(PageCacheService);
@@ -37,6 +37,7 @@ export class HomePage implements OnInit {
     }
     this.load();
   }
+  ngOnDestroy(){ if(this.speech.speakingId==='prep') this.speech.stop(); }
   load(){
     if(!this.list.length) this.loading=true;
     this.error=''; this.prepError='';

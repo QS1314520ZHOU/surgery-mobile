@@ -66,8 +66,6 @@ export class SurveyPage implements OnInit {
     if(match && !this.eligible.some(s=>s.operId===match.operId)) this.eligible=[match,...this.eligible];
     if(match) this.operId=pending.operId;
   }
-  taskFor(operId:string){ return this.tasks.find(t=>t.operId===operId); }
-  get currentTask(){ return this.taskFor(this.operId); }
   get pendingCount(){ return this.tasks.filter(t=>t.status==='pending').length; }
   private isPostOp(s:SurgerySummary){
     const phase=(s.phase||'').toLowerCase();

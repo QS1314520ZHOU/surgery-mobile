@@ -1,7 +1,6 @@
-
 .picker { line-height: 44rpx; }
 .submit { width: 100%; margin-top: 20rpx; }
-.share-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx;
+.share-row { display: flex; align-items: center; justify-content: space-between;
   padding: 20rpx 0; border-bottom: 2rpx solid var(--line); }
 .share-main { flex: 1; min-width: 0; }
 .share-scope { font-size: 27rpx; font-weight: 600; }

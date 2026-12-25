@@ -13,7 +13,6 @@ import { cacheGet, cacheSet } from '../../core/page-cache';
   selector: 'app-schedule',
   imports: [DayLabelPipe, ListDatePipe, RoomLabelPipe, TimeLabelPipe, NgTemplateOutlet, FormsModule, RouterLink, IconComponent, BottomNavComponent],
   templateUrl: './schedule.page.html',
-  styleUrl: './schedule.page.scss',
 })
 export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
   private api = inject(ApiService);
@@ -37,6 +36,7 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
 
   private loadSeq = 0;
   private queryTimer: ReturnType<typeof setTimeout> | null = null;
+  private scrollTimer: ReturnType<typeof setTimeout> | null = null;
 
   get todayStr(): string {
     const d = new Date();
@@ -266,12 +266,13 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     // 从底部导航「排班」进入时，直接定位到排班列表区。
     if (this.router.url.split(/[?#]/)[0] === '/schedule') {
-      setTimeout(() => this.scrollToSchedule(), 60);
+      this.scrollTimer = setTimeout(() => this.scrollToSchedule(), 60);
     }
   }
 
   ngOnDestroy(): void {
     if (this.queryTimer) clearTimeout(this.queryTimer);
+    if (this.scrollTimer) clearTimeout(this.scrollTimer);
   }
 
   scrollToSchedule(): void {
