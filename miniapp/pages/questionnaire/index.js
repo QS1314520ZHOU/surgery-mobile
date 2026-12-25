@@ -9,11 +9,17 @@ const FIELDS = [
   { key: 'chronic', label: '慢性病', required: true, ph: '高血压/糖尿病等，没有请填“无”' },
   { key: 'note', label: '补充说明（选填）', required: false, ph: '其他想告诉医护的情况' }
 ];
-const withLen = answers => FIELDS.map(f => Object.assign({}, f,
-  { len: String((answers || {})[f.key] || '').length }));
+const withLen = (answers, missing) => FIELDS.map(f => {
+  const val = String((answers || {})[f.key] || '');
+  return Object.assign({}, f, {
+    len: val.length,
+    answer: val,
+    isMissing: !!(missing && missing[f.key])
+  });
+});
 Page({
-  data: { loading: true, error: '', surgeries: [], surgeryIndex: 0, operId: '',
-    fields: withLen({}), answers: {}, existing: null, reviewLabel: '', canEdit: true,
+  data: { loading: true, error: '', surgeries: [], surgeryIndex: 0, surgeryLabel: '', operId: '',
+    fields: withLen({}, {}), answers: {}, existing: null, reviewLabel: '', canEdit: true,
     submitting: false, formError: '', missing: {} },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
@@ -31,6 +37,7 @@ Page({
       if (idx < 0) idx = 0;
       this._loaded = true;
       this.setData({ loading: false, error: '', surgeries, surgeryIndex: idx,
+        surgeryLabel: (surgeries[idx] && surgeries[idx].label) || '',
         operId: surgeries[idx] ? surgeries[idx].operId : '' });
       // 有未提交修改时不拉旧问卷覆盖已填内容
       if (this.data.operId && !this._dirty) await this.loadExisting();
@@ -50,7 +57,7 @@ Page({
       if (existing) existing.reviewComment = fmt.fmtText(existing.reviewComment);
       const status = existing ? (existing.reviewStatus || '') : '';
       const answers = existing && existing.answers ? Object.assign({}, existing.answers) : {};
-      this.setData({ existing, answers, fields: withLen(answers),
+      this.setData({ existing, answers, fields: withLen(answers, {}),
         reviewLabel: { pending: '待医护审核', approved: '医护已审核', reviewed: '医护已审核',
           need_more: '需补充信息' }[status] || (existing ? '已提交' : ''),
         canEdit: !existing || status === 'need_more' });
@@ -63,8 +70,10 @@ Page({
   pickSurgery(e) {
     const idx = Number(e.detail.value);
     this._dirty = false;
-    this.setData({ surgeryIndex: idx, operId: this.data.surgeries[idx].operId,
-      existing: null, answers: {}, fields: withLen({}), formError: '', missing: {} });
+    this.setData({ surgeryIndex: idx,
+      surgeryLabel: (this.data.surgeries[idx] && this.data.surgeries[idx].label) || '',
+      operId: this.data.surgeries[idx].operId,
+      existing: null, answers: {}, fields: withLen({}, {}), formError: '', missing: {} });
     this.loadExisting();
   },
   input(e) {
@@ -74,7 +83,7 @@ Page({
     answers[key] = e.detail.value;
     const missing = Object.assign({}, this.data.missing);
     if (String(e.detail.value || '').trim() && String(e.detail.value).length <= 500) delete missing[key];
-    this.setData({ answers, fields: withLen(answers), missing,
+    this.setData({ answers, fields: withLen(answers, missing), missing,
       formError: Object.keys(missing).length ? this.data.formError : '' });
   },
   async submit() {

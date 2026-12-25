@@ -85,9 +85,14 @@ Page({
     this.setData({ creating: false });
   },
   onComment(e) {
+    const id = e.currentTarget.dataset.id;
+    const val = e.detail.value || '';
     const comments = Object.assign({}, this.data.comments);
-    comments[e.currentTarget.dataset.id] = e.detail.value;
-    this.setData({ comments, commentInvalidId: '' });
+    comments[id] = val;
+    // WXML 不支持 comments[item.id]，长度挂在条目上渲染
+    const entries = this.data.entries.map(en =>
+      en.id === id ? Object.assign({}, en, { commentLen: val.length }) : en);
+    this.setData({ comments, entries, commentInvalidId: '' });
   },
   async reviewEntry(e) {
     const { index, result } = e.currentTarget.dataset;

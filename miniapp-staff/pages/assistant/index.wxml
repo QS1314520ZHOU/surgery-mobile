@@ -95,7 +95,7 @@
       <view class="field">
         <label>审核意见（退回时必填） <text class="req">*</text></label>
         <input placeholder-class="ph" class="input {{commentInvalidId === item.id ? 'invalid' : ''}}" placeholder="审核意见（退回时必填）" data-id="{{item.id}}" bindinput="onComment" maxlength="500" />
-        <view class="len-hint">{{(comments[item.id] || '').length}}/500</view>
+        <view class="len-hint">{{item.commentLen || 0}}/500</view>
       </view>
       <view class="btn-row">
         <button class="btn sm mint" loading="{{item.busy}}" disabled="{{item.busy}}" data-index="{{index}}" data-result="approved" bindtap="reviewEntry" hover-class="is-hover" hover-stay-time="80">审核通过</button>

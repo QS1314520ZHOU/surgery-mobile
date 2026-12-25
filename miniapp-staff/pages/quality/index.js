@@ -162,9 +162,13 @@ Page({
     this.setData({ creating: false });
   },
   onNote(e) {
+    const id = e.currentTarget.dataset.id;
+    const val = e.detail.value || '';
     const notes = Object.assign({}, this.data.notes);
-    notes[e.currentTarget.dataset.id] = e.detail.value;
-    this.setData({ notes, noteInvalidId: '' });
+    notes[id] = val;
+    const issues = this.data.issues.map(it =>
+      it.id === id ? Object.assign({}, it, { noteLen: val.length }) : it);
+    this.setData({ notes, issues, noteInvalidId: '' });
   },
   async actIssue(e) {
     const { index, action } = e.currentTarget.dataset;

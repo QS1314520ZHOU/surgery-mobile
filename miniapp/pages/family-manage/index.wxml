@@ -10,7 +10,7 @@
       <view class="field"><label>对应手术</label>
         <picker wx:if="{{surgeries.length}}" range="{{surgeries}}" range-key="label"
           value="{{surgeryIndex}}" bindchange="pickSurgery">
-          <view class="input picker"><text>{{surgeries[surgeryIndex].label}}</text><text class="chev">›</text></view></picker>
+          <view class="input picker"><text>{{surgeryLabel}}</text><text class="chev">›</text></view></picker>
         <view wx:else class="empty-inline no-surg"><text class="e-ico">◷</text><text>暂无手术安排，排班确定后可创建授权。</text></view></view>
       <view class="field"><label>授权范围</label><view class="chips {{creating ? 'disabled' : ''}}">
         <text hover-class="tap-hover" hover-stay-time="80" wx:for="{{scopeOpts}}" wx:key="v" class="chip {{scope===item.v ? 'on' : ''}}"
