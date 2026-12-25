@@ -1,5 +1,7 @@
 package com.hospital.surgerymobile.service;
 
+import org.springframework.beans.factory.annotation.Qualifier;
+
 import org.bson.Document;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -24,7 +26,7 @@ public class StaffWorkbenchService {
     private final StaffService staffService;
     private final PatientService patientService;
 
-    public StaffWorkbenchService(MongoTemplate ordbTemplate, ProgressService progress,
+    public StaffWorkbenchService(@Qualifier("ordbTemplate") MongoTemplate ordbTemplate, ProgressService progress,
                                  StaffService staffService, PatientService patientService) {
         this.ordb = ordbTemplate;
         this.progress = progress;
@@ -237,7 +239,8 @@ public class StaffWorkbenchService {
             List<Map<String, Object>> rows = new ArrayList<>();
             for (String k : d.keySet()) {
                 if (k.startsWith("_") || k.equals("operId") || k.equals("flag")
-                        || k.equals("_class") || k.equals("lastEditTime") || k.equals("syncToMySQLTime")) {
+                        || k.equals("_class") || k.equals("lastEditTime") || k.equals("syncToMySQLTime")
+                        || isSensitiveKey(k)) {
                     continue;
                 }
                 Object v = d.get(k);
@@ -256,7 +259,7 @@ public class StaffWorkbenchService {
                         Document od = (Document) o;
                         rows.add(row("方案" + (i++),
                                 firstNonBlank(od.getString("name"), od.getString("zhenTongMethod"),
-                                        od.getString("mode"), od.toJson())));
+                                        od.getString("mode"), "方案已配置（详见 PC 端）")));
                     } else if (o != null) {
                         rows.add(row("方案" + (i++), String.valueOf(o)));
                     }
@@ -273,6 +276,21 @@ public class StaffWorkbenchService {
             if (v != null && !v.isBlank()) return v;
         }
         return null;
+    }
+
+    /**
+     * 文书字段敏感键过滤：复苏单为全字段平铺展示，身份证/电话/住址等
+     * 与复苏记录无关的个人敏感字段不得随文书下发（最小必要）。
+     */
+    static boolean isSensitiveKey(String key) {
+        if (key == null) return true;
+        String k = key.toLowerCase();
+        return k.contains("social") || k.contains("idcard")
+                || k.contains("identity") || k.contains("phone")
+                || k.contains("mobile") || k.contains("tel")
+                || k.contains("address") || k.contains("pwd")
+                || k.contains("password") || k.contains("patientid")
+                || k.contains("visitid");
     }
 
     private String shortId(String id) {

@@ -43,6 +43,18 @@ function ensureLogin() {
  * @param {object} [opts] {auth=true, silent401=false}
  * @returns {Promise<any>} 后端 ApiResponse.data
  */
+
+// 创建类请求幂等键：前端生成 UUID，后端按 idempotencyKey 去重防重复落库
+function uuid() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+function withIdem(body) {
+  return Object.assign({}, body || {}, { idempotencyKey: (body && body.idempotencyKey) || uuid() });
+}
+
 function request(method, path, data, opts) {
   opts = opts || {};
   const auth = opts.auth !== false;
@@ -100,7 +112,7 @@ module.exports = {
   reviewSummary: (operId, result, comment) =>
     post('/api/staff/patients/' + enc(operId) + '/summary-draft/review', { result, comment }),
   prepPublish: (operId) => get('/api/staff/patients/' + enc(operId) + '/prep-publish'),
-  publishPrep: (operId, items) => post('/api/staff/patients/' + enc(operId) + '/prep-publish', { items }),
+  publishPrep: (operId, items) => post('/api/staff/patients/' + enc(operId) + '/prep-publish', withIdem({ items })),
   emergency: () => get('/api/staff/emergency'),
   myCases: () => get('/api/staff/my-cases'),
   events: (since) => get('/api/staff/events', since ? { since } : {}),
@@ -117,7 +129,7 @@ module.exports = {
   recordVisit: (operId, note, status) => post('/api/staff/visits/' + enc(operId) + '/record', { note, status }),
   // 交接班
   handovers: (box) => get('/api/staff/handovers', { box: box || 'in' }),
-  createHandover: (req) => post('/api/staff/handovers', req),
+  createHandover: (req) => post('/api/staff/handovers', withIdem(req)),
   confirmHandover: (id) => post('/api/staff/handovers/' + enc(id) + '/confirm', {}),
   confirmHandoverItem: (id, index) => post('/api/staff/handovers/' + enc(id) + '/items/' + index + '/confirm', {}),
   // 咨询回复（非急诊通道）
@@ -131,14 +143,14 @@ module.exports = {
   // 质控与整改
   stats: (days) => get('/api/staff/stats', days ? { days } : {}),
   qualityIssues: (status) => get('/api/staff/quality-issues', status && status !== 'all' ? { status } : {}),
-  createQualityIssue: (req) => post('/api/staff/quality-issues', req),
+  createQualityIssue: (req) => post('/api/staff/quality-issues', withIdem(req)),
   rectifyQualityIssue: (id, note) => post('/api/staff/quality-issues/' + enc(id) + '/rectify', { note }),
   reviewQualityIssue: (id, result, comment) =>
     post('/api/staff/quality-issues/' + enc(id) + '/review', { result, comment }),
   // AI 知识检索与知识库管理（仅检索/整理，医疗判断由医护负责）
   knowledgeSearch: (q) => get('/api/staff/knowledge/search', { q }),
   knowledgeEntries: (status) => get('/api/staff/knowledge/entries', status && status !== 'all' ? { status } : {}),
-  createKnowledgeEntry: (req) => post('/api/staff/knowledge/entries', req),
+  createKnowledgeEntry: (req) => post('/api/staff/knowledge/entries', withIdem(req)),
   reviewKnowledgeEntry: (id, result, comment) =>
     post('/api/staff/knowledge/entries/' + enc(id) + '/review', comment ? { result, comment } : { result })
 };

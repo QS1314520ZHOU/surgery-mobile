@@ -32,7 +32,8 @@ class StaffServiceStatsTest {
         PatientService patientService = mock(PatientService.class);
         when(app.findOne(any(Query.class), eq(Document.class), eq("staff_sessions")))
                 .thenReturn(new Document().append("staffId", "s1")
-                        .append("trueName", "张三"));
+                        .append("trueName", "张三")
+                        .append("createdAt", java.time.Instant.now().toString()));
         when(ordb.find(any(Query.class), eq(Document.class), anyString()))
                 .thenReturn(List.of());
         MongoCollection<Document> collection = mock(MongoCollection.class);

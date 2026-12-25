@@ -29,6 +29,18 @@ function goBind() {
  * @param {object} [opts] {auth=true, silent401=false}
  * @returns {Promise<any>} 后端 ApiResponse.data
  */
+
+// 创建类请求幂等键：前端生成 UUID，后端按 idempotencyKey 去重防重复落库
+function uuid() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+function withIdem(body) {
+  return Object.assign({}, body || {}, { idempotencyKey: (body && body.idempotencyKey) || uuid() });
+}
+
 function request(method, path, data, opts) {
   opts = opts || {};
   const auth = opts.auth !== false;
@@ -85,20 +97,20 @@ module.exports = {
   ackMessage: (id) => post('/api/patient/messages/' + encodeURIComponent(id) + '/ack', {}),
   // 家属授权与只读
   familyShares: () => get('/api/patient/family-shares'),
-  createFamilyShare: (req) => post('/api/patient/family-shares', req),
+  createFamilyShare: (req) => post('/api/patient/family-shares', withIdem(req)),
   revokeFamilyShare: (shareToken) => post('/api/patient/family-shares/' + encodeURIComponent(shareToken) + '/revoke', {}),
   familyView: (shareToken) => get('/api/family/' + encodeURIComponent(shareToken), {}, { auth: false, silent401: true }),
   // 咨询留言
   consultMessages: () => get('/api/patient/consult-messages'),
-  submitConsultMessage: (content, operId) => post('/api/patient/consult-messages', operId ? { content, operId } : { content }),
+  submitConsultMessage: (content, operId) => post('/api/patient/consult-messages', withIdem(operId ? { content, operId } : { content })),
   // 术前问卷 / 随访 / 康复日记 / 知识问答
   preopQuestionnaire: (operId) => get('/api/patient/preop-questionnaire', operId ? { operId } : {}),
-  submitPreopQuestionnaire: (operId, answers) => post('/api/patient/preop-questionnaire', { operId, answers }),
+  submitPreopQuestionnaire: (operId, answers) => post('/api/patient/preop-questionnaire', withIdem({ operId, answers })),
   surveyTasks: () => get('/api/patient/surveys/tasks'),
   surveys: () => get('/api/patient/surveys'),
-  submitSurvey: (payload) => post('/api/patient/surveys', payload),
+  submitSurvey: (payload) => post('/api/patient/surveys', withIdem(payload)),
   rehabDiary: (operId) => get('/api/patient/rehab-diary', { operId }),
-  submitRehabDiary: (entry) => post('/api/patient/rehab-diary', entry),
+  submitRehabDiary: (entry) => post('/api/patient/rehab-diary', withIdem(entry)),
   appHelp: (question) => post('/api/app-help', { question, role: 'patient' }),
   events: (since) => get('/api/patient/events', since ? { since } : {}),
   // 平台配置（订阅消息是否开通）

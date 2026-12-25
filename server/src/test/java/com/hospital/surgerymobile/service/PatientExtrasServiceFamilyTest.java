@@ -1,5 +1,7 @@
 package com.hospital.surgerymobile.service;
 
+import com.hospital.surgerymobile.model.ApiException;
+
 import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -179,7 +181,8 @@ class PatientExtrasServiceFamilyTest {
                 .thenReturn(new Document().append("visitID", "V1"));
         when(patientService.findOperation("op1")).thenReturn(new Document()
                 .append("_id", "op1").append("visitID", "V2"));
-        assertThrows(SecurityException.class, () -> service.createFamilyShare(
-                "token", Map.of("operId", "op1")));
+        ApiException e = assertThrows(ApiException.class,
+                () -> service.createFamilyShare("token", Map.of("operId", "op1")));
+        assertEquals(403, e.getCode());
     }
 }

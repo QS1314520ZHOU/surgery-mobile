@@ -1,7 +1,12 @@
 package com.hospital.surgerymobile.service;
 
+import org.springframework.beans.factory.annotation.Qualifier;
+
+import com.hospital.surgerymobile.model.ApiException;
 import com.hospital.surgerymobile.model.LoginRequest;
 import com.hospital.surgerymobile.security.HandAnesPassword;
+import com.hospital.surgerymobile.security.LoginThrottle;
+import com.hospital.surgerymobile.security.SessionExpiry;
 import org.bson.Document;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -41,49 +46,84 @@ public class StaffService {
     private final ProgressService progress;
     private final PatientService patientService;
     private final String demoPassword;
+    private final boolean demoPasswordEnabled;
+    private final LoginThrottle throttle = new LoginThrottle();
 
-    public StaffService(MongoTemplate ordbTemplate, MongoTemplate appTemplate,
+    /** 医护会话有效期（小时），默认 12 小时，院方确认后调整。 */
+    @Value("${surgery.session.staff-ttl-hours:12}")
+    private long staffTtlHours = 12;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public StaffService(@Qualifier("ordbTemplate") MongoTemplate ordbTemplate, @Qualifier("appTemplate") MongoTemplate appTemplate,
                         ProgressService progress, PatientService patientService,
-                        @Value("${surgery.staff-demo-password}") String demoPassword) {
+                        @Value("${surgery.staff-demo-password:}") String demoPassword,
+                        @Value("${surgery.staff-demo-enabled:false}")
+                        boolean demoPasswordEnabled) {
         this.ordb = ordbTemplate;
         this.app = appTemplate;
         this.progress = progress;
         this.patientService = patientService;
-        this.demoPassword = demoPassword;
+        this.demoPassword = demoPassword == null ? "" : demoPassword;
+        this.demoPasswordEnabled = demoPasswordEnabled;
+    }
+
+    /** 兼容旧构造（测试/手工装配）：演示密码默认关闭。 */
+    public StaffService(@Qualifier("ordbTemplate") MongoTemplate ordbTemplate, @Qualifier("appTemplate") MongoTemplate appTemplate,
+                        ProgressService progress, PatientService patientService,
+                        String demoPassword) {
+        this(ordbTemplate, appTemplate, progress, patientService, demoPassword, false);
     }
 
     /**
      * 登录校验顺序：
      * 1) 手麻 account.pwd = MD5(明文) 大写 hex（正式复用）
-     * 2) 演示密码（application.yml，便于本地联调；生产应关闭或改为空）
+     * 2) 演示密码（仅 surgery.staff-demo-enabled=true 且配置了
+     *    surgery.staff-demo-password 时生效，默认关闭，仅限本地联调）
      */
     public Map<String, Object> login(LoginRequest req) {
+        if (req == null) {
+            throw new IllegalArgumentException("缺少登录信息");
+        }
         if (req.getLoginName() == null || req.getLoginName().trim().isEmpty()) {
             throw new IllegalArgumentException("请输入工号/登录名");
         }
+        if (req.getLoginName().trim().length() > 64) {
+            throw new IllegalArgumentException("工号/登录名不合法");
+        }
+        if (req.getPassword() == null || req.getPassword().isEmpty()) {
+            throw new IllegalArgumentException("请输入密码");
+        }
+        if (req.getPassword().length() > 128) {
+            throw new IllegalArgumentException("密码不合法");
+        }
         String key = req.getLoginName().trim();
+        throttle.check(key);
+        // 只按工号/登录名匹配：姓名不唯一，按 trueName 登录会命中同名
+        // 任意账号（弱口令账号间可串号），故不再支持姓名登录。
         Document account = ordb.findOne(
                 new Query(new Criteria().orOperator(
                         Criteria.where("loginName").is(key),
-                        Criteria.where("workID").is(key),
-                        Criteria.where("trueName").is(key)
+                        Criteria.where("workID").is(key)
                 )),
                 Document.class,
                 "account");
         if (account == null || !Boolean.TRUE.equals(account.getBoolean("canLogin"))) {
-            throw new IllegalArgumentException("账号不存在或不可登录");
+            throttle.recordFailure(key);
+            throw new SecurityException("账号不存在或不可登录");
         }
 
         String raw = req.getPassword() == null ? "" : req.getPassword();
         String stored = account.getString("pwd");
         boolean ok = HandAnesPassword.matches(raw, stored);
-        if (!ok && demoPassword != null && !demoPassword.isEmpty()
+        if (!ok && demoPasswordEnabled && !demoPassword.isEmpty()
                 && demoPassword.equals(raw)) {
-            ok = true; // 本地演示通道
+            ok = true; // 本地演示通道（默认关闭，见构造注释）
         }
         if (!ok) {
-            throw new IllegalArgumentException("密码错误（与手麻系统同一套口令）");
+            throttle.recordFailure(key);
+            throw new SecurityException("密码错误（与手麻系统同一套口令）");
         }
+        throttle.recordSuccess(key);
 
         String token = UUID.randomUUID().toString().replace("-", "");
         String staffId = account.getString("loginName");
@@ -93,9 +133,11 @@ public class StaffService {
                 .append("trueName", account.getString("trueName"))
                 .append("role", account.getString("role"))
                 .append("officeName", account.getString("officeName"))
-                .append("createdAt", Instant.now().toString());
-        app.getCollection("staff_sessions").deleteMany(new Document("staffId", staffId));
-        app.getCollection("staff_sessions").insertOne(session);
+                .append("deptCode", account.getString("deptCode"))
+                .append("createdAt", Instant.now().toString())
+                .append("expiresAt", SessionExpiry.expiresAt(
+                        Instant.now(), staffTtlHours));
+        replaceSession(staffId, token, session);
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("token", token);
@@ -124,15 +166,28 @@ public class StaffService {
                 .append("trueName", account.getString("trueName"))
                 .append("role", account.getString("role"))
                 .append("officeName", account.getString("officeName"))
+                .append("deptCode", account.getString("deptCode"))
                 .append("createdAt", Instant.now().toString())
+                .append("expiresAt", SessionExpiry.expiresAt(
+                        Instant.now(), staffTtlHours))
                 .append("via", "wechat");
-        app.getCollection("staff_sessions")
-                .deleteMany(new Document("staffId", account.getString("loginName")));
-        app.getCollection("staff_sessions").insertOne(session);
+        replaceSession(account.getString("loginName"), token, session);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("token", token);
         out.put("user", user(account));
         return out;
+    }
+
+    /**
+     * 会话单例原子替换：先清同医护的其它会话（含历史重复），再 replaceOne
+     * upsert。原 deleteMany+insertOne 并发登录会留下两个有效 token；
+     * 唯一索引 staff_sessions.staffId + duplicate key 重试收敛后只剩一个。
+     */
+    private void replaceSession(String staffId, String token, Document session) {
+        app.getCollection("staff_sessions").deleteMany(new Document("staffId", staffId)
+                .append("token", new Document("$ne", token)));
+        MongoWrites.replaceUpsert(app.getCollection("staff_sessions"),
+                new Document("staffId", staffId), session);
     }
 
     public Document requireStaff(String token) {
@@ -142,6 +197,9 @@ public class StaffService {
                 Document.class,
                 "staff_sessions");
         if (s == null) throw new SecurityException("登录已失效");
+        if (SessionExpiry.isExpired(s, staffTtlHours, Instant.now())) {
+            throw new SecurityException("登录已过期，请重新登录");
+        }
         return s;
     }
 
@@ -158,20 +216,35 @@ public class StaffService {
     /** 当日（或指定日期）手术排班。 */
     public Map<String, Object> schedule(String token, String dateStr) {
         requireStaff(token);
-        LocalDate date = (dateStr == null || dateStr.trim().isEmpty())
-                ? LocalDate.now(ZONE) : LocalDate.parse(dateStr.trim());
+        LocalDate date;
+        if (dateStr == null || dateStr.trim().isEmpty()) {
+            date = LocalDate.now(ZONE);
+        } else {
+            try {
+                date = LocalDate.parse(dateStr.trim());
+            } catch (java.time.format.DateTimeParseException e) {
+                throw new IllegalArgumentException("date 须为 yyyy-MM-dd");
+            }
+        }
         Instant start = date.atStartOfDay(ZONE).toInstant();
         Instant end = date.plusDays(1).atStartOfDay(ZONE).toInstant();
 
+        // 单日排班安全上限：防异常数据/误查导致无界加载；命中上限时 truncated=true 明示。
         List<Document> ops = ordb.find(
                 new Query(Criteria.where("schedule.planTime")
                         .gte(java.util.Date.from(start))
-                        .lt(java.util.Date.from(end))),
+                        .lt(java.util.Date.from(end)))
+                        .with(org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.ASC,
+                                "schedule.planTime"))
+                        .limit(2000),
                 Document.class,
                 "operation");
+        List<Map<String, Object>> timelines = progress.buildTimelines(ops);
 
         List<Map<String, Object>> list = new ArrayList<>();
-        for (Document op : ops) {
+        for (int i = 0; i < ops.size(); i++) {
+            Document op = ops.get(i);
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("operId", ProgressService.idToString(op.get("_id")));
             Document schedule = op.get("schedule", Document.class);
@@ -195,13 +268,14 @@ public class StaffService {
                 row.put("srcDeptName", applied.getString("srcDeptName"));
                 row.put("shuQianZhenDuan", applied.getString("shuQianZhenDuan"));
             }
-            row.put("phaseLabel", progress.buildTimeline(op).get("phaseLabel"));
+            row.put("phaseLabel", timelines.get(i).get("phaseLabel"));
             list.add(row);
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("date", date.toString());
         out.put("list", list);
         out.put("total", list.size());
+        out.put("truncated", ops.size() >= 2000);
         return out;
     }
 
@@ -209,6 +283,9 @@ public class StaffService {
     public Map<String, Object> patients(String token, String keyword) {
         requireStaff(token);
         Query query = new Query();
+        if (keyword != null && keyword.trim().length() > 50) {
+            throw new IllegalArgumentException("搜索关键词过长");
+        }
         if (keyword != null && !keyword.trim().isEmpty()) {
             String k = keyword.trim();
             query.addCriteria(new Criteria().orOperator(
@@ -222,8 +299,29 @@ public class StaffService {
                 .limit(50);
 
         List<Document> ops = ordb.find(query, Document.class, "operation");
-        List<Map<String, Object>> list = new ArrayList<>();
+        List<Map<String, Object>> timelines = progress.buildTimelines(ops);
+        // 麻醉单 ASA/方式一次 $in 批量取，替代逐台 findOne（原上限 50 台 = 50 次查询）。
+        Map<String, Document> mazuiByOper = new HashMap<>();
+        List<String> hexIds = new ArrayList<>();
         for (Document op : ops) {
+            String id = ProgressService.idToString(op.get("_id"));
+            if (id != null && id.matches("[0-9a-fA-F]{24}")) hexIds.add(id);
+        }
+        if (!hexIds.isEmpty()) {
+            Query mzQuery = new Query(Criteria.where("operId").in(hexIds));
+            mzQuery.fields().include("operId", "asa", "mazuiMethod");
+            List<Document> mzDocs = ordb.find(mzQuery, Document.class, "mazuiDan");
+            if (mzDocs != null) {
+                for (Document mz : mzDocs) {
+                    if (mz.getString("operId") != null) {
+                        mazuiByOper.putIfAbsent(mz.getString("operId"), mz);
+                    }
+                }
+            }
+        }
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (int i = 0; i < ops.size(); i++) {
+            Document op = ops.get(i);
             Map<String, Object> row = new LinkedHashMap<>();
             String operId = ProgressService.idToString(op.get("_id"));
             row.put("operId", operId);
@@ -247,17 +345,12 @@ public class StaffService {
                 row.put("planTime", schedule.get("planTime"));
                 row.put("operRoom", schedule.getString("operRoom"));
             }
-            if (operId != null && operId.matches("[0-9a-fA-F]{24}")) {
-                Document mz = ordb.findOne(
-                        new Query(Criteria.where("operId").is(operId)),
-                        Document.class,
-                        "mazuiDan");
-                if (mz != null) {
-                    row.put("asa", mz.getString("asa"));
-                    row.put("mazuiMethod", mz.getString("mazuiMethod"));
-                }
+            Document mz = operId == null ? null : mazuiByOper.get(operId);
+            if (mz != null) {
+                row.put("asa", mz.getString("asa"));
+                row.put("mazuiMethod", mz.getString("mazuiMethod"));
             }
-            row.put("phaseLabel", progress.buildTimeline(op).get("phaseLabel"));
+            row.put("phaseLabel", timelines.get(i).get("phaseLabel"));
             list.add(row);
         }
         Map<String, Object> out = new LinkedHashMap<>();
@@ -269,7 +362,7 @@ public class StaffService {
     public Map<String, Object> patientDetail(String token, String operId) {
         requireStaff(token);
         Document op = patientService.findOperation(operId);
-        if (op == null) throw new IllegalArgumentException("手术记录不存在");
+        if (op == null) throw new ApiException(404, "手术记录不存在");
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("operId", ProgressService.idToString(op.get("_id")));
@@ -636,8 +729,9 @@ public class StaffService {
         if (operIds.isEmpty()) return hit;
         MongoTemplate tpl = ordbColl ? ordb : app;
         Set<String> wanted = new HashSet<>(operIds);
-        for (Document d : tpl.find(new Query(Criteria.where("operId").in(operIds)),
-                Document.class, collection)) {
+        Query q = new Query(Criteria.where("operId").in(operIds));
+        q.fields().include("operId");
+        for (Document d : tpl.find(q, Document.class, collection)) {
             String id = d.getString("operId");
             if (id != null && wanted.contains(id)) hit.add(id);
         }
@@ -760,16 +854,51 @@ public class StaffService {
         return out;
     }
 
-    /** 周期内自有库可归属记录的人员操作量（应用内口径，非临床工作量）。 */
+    /**
+     * 周期内自有库可归属记录的人员操作量（应用内口径，非临床工作量）。
+     * 原实现 6 个集合各 limit(10000) 全量拉回内存再按时间过滤；
+     * 改为按各集合时间字段（ISO 字符串）下推宽窗过滤 + 字段投影，
+     * 精确周期判定仍由 aggregatePersonWorkload 解析时间完成。
+     * 宽窗各放宽 1 天：ISO 字符串字典序与时间序在秒内小数位有偏差，
+     * 放宽后保证是真超集，不漏周期内记录。
+     */
     private List<Map<String, Object>> personWorkload(Instant from, Instant to) {
+        String lo = from.minusSeconds(24 * 3600).toString();
+        String hi = to.plusSeconds(24 * 3600).toString();
         return aggregatePersonWorkload(
-                app.find(new Query().limit(10000), Document.class, "staff_visit_records"),
-                app.find(new Query().limit(10000), Document.class, "staff_task_processes"),
-                app.find(new Query().limit(10000), Document.class, "preop_checks"),
-                app.find(new Query().limit(10000), Document.class, "staff_handovers"),
-                app.find(new Query().limit(10000), Document.class, "consult_messages"),
-                app.find(new Query().limit(10000), Document.class, "prep_publications"),
+                workloadDocs("staff_visit_records", lo, hi,
+                        new String[]{"updatedAt", "visitedAt"},
+                        "assignee", "status", "visitedBy", "updatedAt", "visitedAt"),
+                workloadDocs("staff_task_processes", lo, hi,
+                        new String[]{"claimedAt", "processedAt"},
+                        "claimedBy", "staffId", "claimedAt", "status",
+                        "processedBy", "processedAt"),
+                workloadDocs("preop_checks", lo, hi,
+                        new String[]{"updatedAt"},
+                        "staffName", "staffId", "checked", "updatedAt"),
+                workloadDocs("staff_handovers", lo, hi,
+                        new String[]{"confirmedAt"},
+                        "status", "confirmedBy", "confirmedAt"),
+                workloadDocs("consult_messages", lo, hi,
+                        new String[]{"repliedAt"},
+                        "repliedBy", "repliedAt"),
+                workloadDocs("prep_publications", lo, hi,
+                        new String[]{"publishedAt"},
+                        "publishedBy", "staffId", "publishedAt"),
                 from, to);
+    }
+
+    /** 时间字段任一落在 [lo,hi) 的文档（投影裁剪，安全上限 10000）。 */
+    private List<Document> workloadDocs(String collection, String lo, String hi,
+                                        String[] timeFields, String... include) {
+        Criteria[] any = new Criteria[timeFields.length];
+        for (int i = 0; i < timeFields.length; i++) {
+            any[i] = Criteria.where(timeFields[i]).gte(lo).lt(hi);
+        }
+        Query q = new Query(new Criteria().orOperator(any)).limit(10000);
+        q.fields().include(include);
+        List<Document> docs = app.find(q, Document.class, collection);
+        return docs == null ? List.of() : docs;
     }
 
     /**
@@ -948,8 +1077,9 @@ public class StaffService {
     private long countCheckedPairs(List<String> operIds) {
         if (operIds.isEmpty()) return 0;
         Set<String> pairs = new HashSet<>();
-        for (Document d : app.find(new Query(Criteria.where("operId").in(operIds)),
-                Document.class, "preop_checks")) {
+        Query q = new Query(Criteria.where("operId").in(operIds));
+        q.fields().include("operId", "item", "checked");
+        for (Document d : app.find(q, Document.class, "preop_checks")) {
             if (Boolean.TRUE.equals(d.getBoolean("checked"))
                     && StaffExtrasService.CHECK_ITEMS.contains(d.getString("item"))) {
                 pairs.add(d.getString("operId") + "|" + d.getString("item"));
@@ -961,9 +1091,10 @@ public class StaffService {
     private long countVisitDone(List<String> postopIds) {
         if (postopIds.isEmpty()) return 0;
         Set<String> hit = new HashSet<>();
-        for (Document d : app.find(new Query(Criteria.where("operId").in(postopIds)
-                        .and("status").is("done")),
-                Document.class, "staff_visit_records")) {
+        Query q = new Query(Criteria.where("operId").in(postopIds)
+                .and("status").is("done"));
+        q.fields().include("operId");
+        for (Document d : app.find(q, Document.class, "staff_visit_records")) {
             if (d.getString("operId") != null) hit.add(d.getString("operId"));
         }
         return hit.size();

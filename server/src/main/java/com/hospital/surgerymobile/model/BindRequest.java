@@ -19,4 +19,11 @@ public class BindRequest {
     public void setSmsCode(String smsCode) { this.smsCode = smsCode; }
     public String getBindTicket() { return bindTicket; }
     public void setBindTicket(String bindTicket) { this.bindTicket = bindTicket; }
+
+    /** 脱敏 toString：身份证后四位/验证码/票据不进日志。 */
+    @Override
+    public String toString() {
+        return "BindRequest{visitID=" + visitID + ", name=***"
+                + ", idCardLast4=***, smsCode=***, bindTicket=***}";
+    }
 }

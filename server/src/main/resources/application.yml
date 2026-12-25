@@ -1,9 +1,39 @@
 server:
   port: 8080
+  # 错误体不回显异常消息/堆栈/绑定错误（可能含 token/密码/身份证等提交值）；
+  # 业务错误由 GlobalExceptionHandler 统一信封 + 脱敏。
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+    include-exception: false
+  # Tomcat 超时/上限：慢连接不长期占用线程，请求体设上限防内存打爆。
+  # 本服务为 JSON 小请求（问卷/留言/核查），2MB 足够；如需大附件另行放宽。
+  tomcat:
+    # 访问日志默认关闭且保持关闭：家属分享 token 在 URL 路径中，
+    # 开启 accesslog 会把 shareToken 明文落盘。如需访问日志，
+    # 必须先做路径脱敏（/api/family/***）。
+    accesslog:
+      enabled: false
+    connection-timeout: 10s
+    keep-alive-timeout: 15s
+    max-keep-alive-requests: 100
+    accept-count: 100
+    max-http-post-size: 2MB
+    threads:
+      max: 200
+      min-spare: 10
 
 spring:
   application:
     name: surgery-mobile-server
+  # 路径不存在时抛 NoHandlerFoundException，由 GlobalExceptionHandler
+  # 返回统一信封 404，而不是 Spring 默认错误体。本服务为纯 API，无静态资源。
+  mvc:
+    throw-exception-if-no-handler-found: true
+  web:
+    resources:
+      add-mappings: false
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.mongo.MongoAutoConfiguration
@@ -11,14 +41,35 @@ spring:
 
 surgery:
   mongo:
-    uri: mongodb://127.0.0.1:27017
+    uri: ${MONGO_URI:mongodb://127.0.0.1:27017}
+    # ORDB/DataCenter 只读连接（上线必须用院方只读账号）；自有库读写连接。
+    # 未配置时回退 uri（本地演示单连接）。代码层另有 ReadOnlyMongoTemplate
+    # 拦截 ORDB 写操作，但不替代只读账号。账号密码只走环境变量。
+    ordb-uri: ${MONGO_ORDB_URI:}
+    app-uri: ${MONGO_APP_URI:}
     ordb: ORDB
     datacenter: DataCenter
     app: surgery_mobile
-  # 本地演示：医护端固定演示密码；生产替换为院内统一认证
-  staff-demo-password: demo1234
-  # 本地演示：短信验证码固定返回（无短信通道）
-  mock-sms-code: "123456"
+    # Mongo 超时/连接池（见 MongoConfig，覆盖 URI 同名参数）：
+    # 连接/选主/池等待默认 5s，读 15s；质控大查询若超时可调大 read-timeout-ms。
+    connect-timeout-ms: ${MONGO_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${MONGO_READ_TIMEOUT_MS:15000}
+    server-selection-timeout-ms: ${MONGO_SERVER_SELECTION_TIMEOUT_MS:5000}
+    max-pool-size: ${MONGO_MAX_POOL_SIZE:100}
+    pool-wait-timeout-ms: ${MONGO_POOL_WAIT_TIMEOUT_MS:5000}
+  # 演示通道（默认关闭）：仅本地联调时经环境变量开启，禁止在生产开启。
+  # 医护演示密码：SURGERY_STAFF_DEMO_ENABLED=true 且设置演示密码后生效；
+  # 患者演示验证码：SURGERY_DEMO_SMS_ENABLED=true 且设置演示码后，
+  # /api/patient/sms/send 才返回 demoCode。关闭时短信接口如实报 501。
+  staff-demo-enabled: ${SURGERY_STAFF_DEMO_ENABLED:false}
+  staff-demo-password: ${SURGERY_STAFF_DEMO_PASSWORD:}
+  # 会话有效期：医护默认 12 小时、患者绑定默认 30 天，过期须重新登录/绑定。
+  # 院方确认后可经环境变量调整（小时）。
+  session:
+    staff-ttl-hours: ${SURGERY_STAFF_SESSION_TTL_HOURS:12}
+    patient-ttl-hours: ${SURGERY_PATIENT_SESSION_TTL_HOURS:720}
+  demo-sms-enabled: ${SURGERY_DEMO_SMS_ENABLED:false}
+  mock-sms-code: ${SURGERY_MOCK_SMS_CODE:}
 
 # 微信小程序（患者端/医护端两套，独立 AppID）：默认关闭；
 # AppSecret 仅经环境变量注入，禁止写入仓库/小程序包体。联调见 docs/MINIPROGRAM.md。

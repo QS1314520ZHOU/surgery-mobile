@@ -13,4 +13,11 @@ public class LoginRequest {
     public void setPassword(String password) { this.password = password; }
     public String getBindTicket() { return bindTicket; }
     public void setBindTicket(String bindTicket) { this.bindTicket = bindTicket; }
+
+    /** 脱敏 toString：密码/票据不进日志。 */
+    @Override
+    public String toString() {
+        return "LoginRequest{loginName=" + loginName
+                + ", password=***, bindTicket=***}";
+    }
 }

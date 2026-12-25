@@ -1,5 +1,7 @@
 package com.hospital.surgerymobile.service;
 
+import com.hospital.surgerymobile.model.ApiException;
+
 import com.mongodb.client.MongoCollection;
 import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
@@ -79,8 +81,10 @@ class BusinessLoopServiceTest {
         when(patientService.findOperation(anyString())).thenReturn(new Document()
                 .append("_id", "0123456789abcdef01234567")
                 .append("visitID", "V2"));
-        assertThrows(SecurityException.class, () -> service.submitQuestionnaire("token",
-                questionnaireBody(Map.of("allergy", "无"))));
+        ApiException e = assertThrows(ApiException.class,
+                () -> service.submitQuestionnaire("token",
+                        questionnaireBody(Map.of("allergy", "无"))));
+        assertEquals(403, e.getCode());
     }
 
     @Test

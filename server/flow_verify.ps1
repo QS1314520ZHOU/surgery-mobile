@@ -1,4 +1,4 @@
-﻿# 完整业务流程联调 + 统计对账
+# 完整业务流程联调 + 统计对账
 $ErrorActionPreference = "Continue"
 $base = "http://localhost:8080"
 $report = @()
@@ -35,7 +35,11 @@ function Post-Json($url, $jsonBody, $token) {
 }
 
 Log "=== A login ==="
-$login = Post-Json "$base/api/staff/login" '{"loginName":"黄勇智","password":"123456"}'
+# 登录只认工号/登录名（不再支持姓名登录）：联调前设置 $env:STAFF_LOGIN_NAME / $env:STAFF_PASSWORD
+$staffLogin = if ($env:STAFF_LOGIN_NAME) { $env:STAFF_LOGIN_NAME } else { "黄勇智" }
+$staffPwd = if ($env:STAFF_PASSWORD) { $env:STAFF_PASSWORD } else { "123456" }
+$loginBody = @{ loginName = $staffLogin; password = $staffPwd } | ConvertTo-Json -Compress
+$login = Post-Json "$base/api/staff/login" $loginBody
 if (-not $login.ok -or $login.data.code -ne 0) { Log "LOGIN FAIL $($login.raw)"; exit 1 }
 $st = $login.data.data.token
 Log "staff token ok"
@@ -100,7 +104,7 @@ $ck2 = Get-Json "$base/api/staff/patients/a10000000000000000000001/checks" $st
 Log "after: $($ck2.raw)"
 
 Log "=== J patient bind + survey + family ==="
-$bind = Post-Json "$base/api/patient/bind" '{"visitID":"TEST000003","name":"联调患者丙","smsCode":"123456"}' $null
+$bind = Post-Json "$base/api/patient/bind" '{"visitID":"TEST000003","name":"联调患者丙","idCardLast4":"0003"}' $null
 Log "bind: $($bind.raw)"
 $pat = $null
 if ($bind.ok -and $bind.data.code -eq 0) { $pat = $bind.data.data.token }

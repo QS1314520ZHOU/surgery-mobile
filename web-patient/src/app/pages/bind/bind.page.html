@@ -22,11 +22,11 @@
           [attr.aria-invalid]="!!error && !name.trim() ? true : null" />
       </div>
       <div class="field">
-        <label for="bind-idcard">身份证后四位（选填）</label>
+        <label for="bind-idcard">身份证后四位<span class="req" aria-hidden="true">*</span></label>
         <input id="bind-idcard" [(ngModel)]="idCardLast4" placeholder="如 774X" maxlength="4"
           autocomplete="off" [disabled]="loading"
-          [class.field-invalid]="!!error && idCardLast4.trim().length > 4"
-          [attr.aria-invalid]="!!error && idCardLast4.trim().length > 4 ? true : null" />
+          [class.field-invalid]="!!error && !idCardValid"
+          [attr.aria-invalid]="!!error && !idCardValid ? true : null" />
         <div class="char-count" [class.over]="idCardLast4.trim().length > 4">{{ idCardLast4.trim().length }} / 4 位</div>
       </div>
       <div class="field">

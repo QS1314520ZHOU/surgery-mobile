@@ -1,5 +1,7 @@
 package com.hospital.surgerymobile.service;
 
+import org.springframework.beans.factory.annotation.Qualifier;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,7 +35,7 @@ public class DingtalkService extends AbstractStaffPlatformService {
             "https://oapi.dingtalk.com/topapi/message/corpconversation/asyncsend_v2";
 
     @Autowired
-    public DingtalkService(MongoTemplate appTemplate, WechatHttpClient http,
+    public DingtalkService(@Qualifier("appTemplate") MongoTemplate appTemplate, WechatHttpClient http,
                            StaffService staffService,
                            @Value("${platform.dingtalk.enabled:false}") boolean enabled,
                            @Value("${platform.dingtalk.corp-id:}") String corpId,
@@ -46,7 +48,7 @@ public class DingtalkService extends AbstractStaffPlatformService {
     }
 
     /** 单测构造：注入假 HTTP、配置与时钟。 */
-    DingtalkService(MongoTemplate appTemplate, WechatHttpClient http,
+    DingtalkService(@Qualifier("appTemplate") MongoTemplate appTemplate, WechatHttpClient http,
                     StaffService staffService, Config config, LongSupplier clock) {
         super(appTemplate, http, staffService, config, clock);
     }

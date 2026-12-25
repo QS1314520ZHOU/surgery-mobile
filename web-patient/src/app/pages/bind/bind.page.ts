@@ -76,14 +76,16 @@ export class BindPage implements OnDestroy {
     });
   }
 
+  get idCardValid(): boolean { return /^[0-9]{3}[0-9Xx]$/.test(this.idCardLast4.trim()); }
+
   submit(): void {
     this.error = '';
     if (!this.visitID.trim() || !this.name.trim()) {
       this.error = '请输入住院号和姓名';
       return;
     }
-    if (this.idCardLast4.trim().length > 4) {
-      this.error = '身份证后四位不能超过 4 位';
+    if (!this.idCardValid) {
+      this.error = '请输入身份证后四位（末位可为 X）';
       return;
     }
     if (this.smsCode.trim() && !this.smsCodeValid) {
@@ -95,7 +97,7 @@ export class BindPage implements OnDestroy {
       .bind({
         visitID: this.visitID.trim(),
         name: this.name.trim(),
-        idCardLast4: this.idCardLast4.trim() || undefined,
+        idCardLast4: this.idCardLast4.trim(),
         smsCode: this.smsCode.trim() || undefined,
       })
       .subscribe({

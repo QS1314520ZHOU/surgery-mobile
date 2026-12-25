@@ -59,7 +59,7 @@ class PatientFlowServiceMessagesTest {
         timeline.put("planTime", PLAN.toString());
         timeline.put("estimatedEndTime", "2026-12-25T03:30:00Z");
         timeline.put("nodes", List.of());
-        when(progress.buildTimeline(any(Document.class))).thenReturn(timeline);
+        when(progress.buildTimelines(anyList())).thenReturn(List.of(timeline));
     }
 
     @SuppressWarnings("unchecked")

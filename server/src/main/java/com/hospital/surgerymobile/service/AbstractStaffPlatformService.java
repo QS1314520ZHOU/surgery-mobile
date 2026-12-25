@@ -1,8 +1,11 @@
 package com.hospital.surgerymobile.service;
 
+import org.springframework.beans.factory.annotation.Qualifier;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hospital.surgerymobile.model.ApiException;
+import com.hospital.surgerymobile.security.LogSanitizer;
 import org.bson.Document;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -69,7 +72,7 @@ public abstract class AbstractStaffPlatformService {
     private volatile String cachedToken;
     private volatile long tokenExpiresAtMillis;
 
-    protected AbstractStaffPlatformService(MongoTemplate appTemplate,
+    protected AbstractStaffPlatformService(@Qualifier("appTemplate") MongoTemplate appTemplate,
                                            WechatHttpClient http,
                                            StaffService staffService,
                                            Config config, LongSupplier clock) {
@@ -224,6 +227,20 @@ public abstract class AbstractStaffPlatformService {
         }
         String externalId = doc.getString("externalId");
         String now = Instant.ofEpochMilli(clock.getAsLong()).toString();
+        // 先原子核销票据再写绑定：并发使用同一票据只有一方能绑定，
+        // 中途失败票据也不再可重放（原先写绑定后才标记 used，可并发双绑）。
+        long claimed = MongoWrites.modified(
+                app.getCollection("platform_bind_tickets").updateOne(
+                        new Document("_id", doc.getString("_id"))
+                                .append("used", false)
+                                .append("expiresAtMillis",
+                                        new Document("$gte", clock.getAsLong())),
+                        new Document("$set", new Document("used", true)
+                                .append("usedAt", now))));
+        if (claimed == 0) {
+            throw new IllegalArgumentException("绑定票据已使用，请重新"
+                    + displayName() + "免登");
+        }
         // 同一 externalId / 同一 staffId 旧绑定失效，避免串号。
         app.getCollection("platform_bindings").deleteMany(
                 new Document("platform", platform())
@@ -231,17 +248,25 @@ public abstract class AbstractStaffPlatformService {
         app.getCollection("platform_bindings").deleteMany(
                 new Document("platform", platform())
                         .append("staffId", staffId.trim()));
-        app.getCollection("platform_bindings").insertOne(new Document()
+        Document binding = new Document()
                 .append("_id", UUID.randomUUID().toString())
                 .append("platform", platform())
                 .append("externalId", externalId)
                 .append("staffId", staffId.trim())
                 .append("status", "active")
-                .append("boundAt", now));
-        app.getCollection("platform_bind_tickets").updateOne(
-                new Document("_id", doc.getString("_id")),
-                new Document("$set", new Document("used", true)
-                        .append("usedAt", now)));
+                .append("boundAt", now);
+        if (!MongoWrites.insertIdempotent(
+                app.getCollection("platform_bindings"), binding)) {
+            // 并发绑定同一 externalId/staffId 撞唯一索引：清冲突后重试一次。
+            app.getCollection("platform_bindings").deleteMany(
+                    new Document("platform", platform())
+                            .append("externalId", externalId));
+            app.getCollection("platform_bindings").deleteMany(
+                    new Document("platform", platform())
+                            .append("staffId", staffId.trim()));
+            binding.append("_id", UUID.randomUUID().toString());
+            app.getCollection("platform_bindings").insertOne(binding);
+        }
         audit("platform_bind", staffId.trim());
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
@@ -253,10 +278,10 @@ public abstract class AbstractStaffPlatformService {
     /** 医护解绑本平台（统一认证接入前预留）。 */
     public void unbindStaff(String staffId) {
         if (staffId == null || staffId.isBlank()) return;
-        app.getCollection("platform_bindings").deleteMany(
-                new Document("platform", platform())
-                        .append("staffId", staffId.trim()));
-        audit("platform_unbind", staffId.trim());
+        long deleted = MongoWrites.deleted(app.getCollection("platform_bindings")
+                .deleteMany(new Document("platform", platform())
+                        .append("staffId", staffId.trim())));
+        if (deleted > 0) audit("platform_unbind", staffId.trim());
     }
 
     // ---------- access_token ----------
@@ -348,7 +373,7 @@ public abstract class AbstractStaffPlatformService {
             }
             out.put("sent", r.errcode == 0);
             out.put("errcode", r.errcode);
-            out.put("errmsg", r.errmsg);
+            out.put("errmsg", LogSanitizer.sanitize(r.errmsg));
             if (r.errcode != 0) {
                 out.put("reason", displayName() + "返回 errcode=" + r.errcode);
             }
@@ -373,12 +398,12 @@ public abstract class AbstractStaffPlatformService {
                     .append("platform", platform())
                     .append("externalIdMasked", mask(externalId))
                     .append("staffId", staffId)
-                    .append("title", title)
+                    .append("title", LogSanitizer.sanitize(title))
                     .append("status", Boolean.TRUE.equals(result.get("sent"))
                             ? "success" : "failed")
                     .append("errcode", result.get("errcode"))
-                    .append("errmsg", result.get("errmsg"))
-                    .append("reason", result.get("reason"))
+                    .append("errmsg", LogSanitizer.sanitizeValue(result.get("errmsg")))
+                    .append("reason", LogSanitizer.sanitizeValue(result.get("reason")))
                     .append("createdAt",
                             Instant.ofEpochMilli(clock.getAsLong()).toString()));
         } catch (Exception ignored) {
@@ -405,7 +430,7 @@ public abstract class AbstractStaffPlatformService {
         int errcode = node.hasNonNull("errcode")
                 ? node.get("errcode").asInt(0) : 0;
         if (errcode != 0) {
-            String errmsg = text(node, "errmsg");
+            String errmsg = LogSanitizer.sanitize(text(node, "errmsg"));
             throw new ApiException(502, displayName() + what + "失败 errcode="
                     + errcode + (errmsg == null ? "" : "：" + errmsg));
         }

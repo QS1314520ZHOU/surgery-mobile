@@ -16,14 +16,12 @@ surgery-mobile/
 ## 账号
 
 ### 医护端（与手麻系统同一套口令）
-- 密码算法：`account.pwd = MD5(明文)` **32 位大写十六进制**（已接入校验）
-- 演示账号：姓名 **黄勇智**（骨科·医生）/ 密码 **`123456`**（库内默认口令）
-- 也可用工号 `64df237d4400cd0007efe0b2` 登录
-- 其他账号用各自手麻密码即可；本地仍保留 `demo1234` 作联调后门（`application.yml` 可关）
+- 登录只认**工号 / 登录名**（不再支持姓名登录）；密码算法：`account.pwd = MD5(明文)` **32 位大写十六进制**（已接入校验），用各自手麻密码登录。
+- 演示通道默认关闭，仅本地联调时经环境变量开启：`SURGERY_STAFF_DEMO_ENABLED=true` 且设置 `SURGERY_STAFF_DEMO_PASSWORD`（值只走环境变量，禁止写入仓库）。生产禁止开启。
 
 ### 病人端
-- 住院号 `2610187042`，姓名 `陈桂第`，身份证后四位 `774X`，验证码 `123456`（点获取自动填）
-- 或直接 `?token=<绑定返回的token>`
+- 绑定须填住院号 + 姓名 + **身份证后四位（必填）**。
+- 演示验证码默认关闭；仅本地联调时经环境变量开启：`SURGERY_DEMO_SMS_ENABLED=true` 且设置 `SURGERY_MOCK_SMS_CODE`（值只走环境变量）。关闭时短信接口如实报 501，不伪造已发送。生产需 HIS 实时取号 + 真实短信通道。
 
 ## 本地启动
 
@@ -47,10 +45,9 @@ node node_modules/@angular/cli/bin/ng.js serve --port 4201 --host 127.0.0.1
 
 | 端 | URL | 账号 |
 |---|---|---|
-| 病人端 | http://127.0.0.1:4200 | 住院号 `2610187042` / 陈桂第 / `774X` / 验证码 `123456` |
-| 医护端 | http://127.0.0.1:4201 | **黄勇智** / **`123456`**（手麻 MD5 口令，实测通过） |
+| 病人端 | http://127.0.0.1:4200 | 住院号 + 姓名 + 身份证后四位绑定 |
+| 医护端 | http://127.0.0.1:4201 | 工号 / 登录名 + 手麻密码 |
 
-演示会话也可用 `?token=<token>` 注入（登录接口返回值）。
 
 ## API 摘要
 
@@ -63,13 +60,13 @@ node node_modules/@angular/cli/bin/ng.js serve --port 4201 --host 127.0.0.1
 - `GET /api/staff/patients/{operId}/documents/{mazuiDan|shuQianDan|fuSuDan|shuHouZhenTongPeiFang}`
 - `GET /api/staff/stats`、`GET /api/health`
 
-鉴权：请求头 `X-Token`（或 query `token`）。病人 token 存 `surgery_mobile.bindings`，医护存 `staff_sessions`。
+鉴权：请求头 `X-Token`。病人 token 存 `surgery_mobile.bindings`，医护存 `staff_sessions`。
 
 ## 数据说明（只读生产）
 
 - 手术/麻醉/文书/质控均只读查询 **ORDB**；进度节点映射 `operation.status` + `operFlowTimePojo` + `schedule.flag`。
-- 绑定校验：`visitID` + 姓名 + 身份证后四位；**手机号 Mongo 内为空**，演示环境不发真实短信（返回固定码 `123456`）；生产需 HIS 实时取号 + 短信通道。
-- **口令复用**：`StaffService` 用 `HandAnesPassword.matches` 校验 `MD5(明文)` 大写 hex，与手麻 `account.pwd` 一致；`demo1234` 仅作本地联调后门。
+- 绑定校验：`visitID` + 姓名 + 身份证后四位（必填）；演示验证码默认关闭，仅本地联调经环境变量开启（见「账号」）；生产需 HIS 实时取号 + 短信通道。
+- **口令复用**：`StaffService` 用 `HandAnesPassword.matches` 校验 `MD5(明文)` 大写 hex，与手麻 `account.pwd` 一致；演示密码通道默认关闭，仅本地联调经环境变量开启。
 - 不向生产库写入业务数据；仅 `surgery_mobile` 库写会话/绑定。
 
 ## 构建

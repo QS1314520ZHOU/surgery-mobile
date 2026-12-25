@@ -51,12 +51,12 @@ public class PatientController {
     }
 
     @PostMapping("/sms/send")
-    public ApiResponse<Map<String, Object>> sendSms(@RequestBody BindRequest req) {
+    public ApiResponse<Map<String, Object>> sendSms(@RequestBody(required = false) BindRequest req) {
         return ApiResponse.ok(service.sendSms(req));
     }
 
     @PostMapping("/bind")
-    public ApiResponse<Map<String, Object>> bind(@RequestBody BindRequest req) {
+    public ApiResponse<Map<String, Object>> bind(@RequestBody(required = false) BindRequest req) {
         try {
             Map<String, Object> out = service.bind(req);
             // 微信未绑定登录下发的 bindTicket：绑定成功后写 wechat_bindings。
@@ -71,17 +71,18 @@ public class PatientController {
                 }
             }
             return ApiResponse.ok(out);
-        } catch (IllegalArgumentException | SecurityException e) {
+        } catch (SecurityException e) {
+            return ApiResponse.error(401, e.getMessage());
+        } catch (IllegalArgumentException e) {
             return ApiResponse.error(400, e.getMessage());
         }
     }
 
     @GetMapping("/surgeries")
     public ApiResponse<java.util.List<Map<String, Object>>> surgeries(
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(service.mySurgeries(firstNonBlank(token, queryToken)));
+            return ApiResponse.ok(service.mySurgeries(token));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         }
@@ -90,10 +91,9 @@ public class PatientController {
     @GetMapping("/surgeries/progress")
     public ApiResponse<Map<String, Object>> progress(
             @RequestParam("operId") String operId,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(service.progressOf(firstNonBlank(token, queryToken), operId));
+            return ApiResponse.ok(service.progressOf(token, operId));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -104,10 +104,9 @@ public class PatientController {
     @GetMapping("/surgeries/prep")
     public ApiResponse<Map<String, Object>> prep(
             @RequestParam("operId") String operId,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(flow.prep(firstNonBlank(token, queryToken), operId));
+            return ApiResponse.ok(flow.prep(token, operId));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -118,10 +117,9 @@ public class PatientController {
     @GetMapping("/education")
     public ApiResponse<Map<String, Object>> education(
             @RequestParam(value = "stage", required = false) String stage,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(service.education(firstNonBlank(token, queryToken), stage));
+            return ApiResponse.ok(service.education(token, stage));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -131,11 +129,10 @@ public class PatientController {
 
     @PostMapping("/surgeries/prep/ack")
     public ApiResponse<Map<String, Object>> ackPrep(
-            @RequestBody Map<String, Object> body,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(flow.ackPrep(firstNonBlank(token, queryToken), body));
+            return ApiResponse.ok(flow.ackPrep(token, body));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -146,10 +143,9 @@ public class PatientController {
     @PostMapping("/messages/{id}/read")
     public ApiResponse<Map<String, Object>> markMessageRead(
             @PathVariable("id") String id,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(flow.markMessageRead(firstNonBlank(token, queryToken), id));
+            return ApiResponse.ok(flow.markMessageRead(token, id));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -160,10 +156,9 @@ public class PatientController {
     @GetMapping("/surgeries/consult")
     public ApiResponse<Map<String, Object>> consult(
             @RequestParam("operId") String operId,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(extras.consult(firstNonBlank(token, queryToken), operId));
+            return ApiResponse.ok(extras.consult(token, operId));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -174,10 +169,9 @@ public class PatientController {
     @GetMapping("/surgeries/waiting")
     public ApiResponse<Map<String, Object>> waiting(
             @RequestParam("operId") String operId,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(extras.waiting(firstNonBlank(token, queryToken), operId));
+            return ApiResponse.ok(extras.waiting(token, operId));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -187,24 +181,22 @@ public class PatientController {
 
     @PostMapping("/surveys")
     public ApiResponse<Map<String, Object>> submitSurvey(
-            @RequestBody Map<String, Object> body,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(extras.submitSurvey(firstNonBlank(token, queryToken), body));
+            return ApiResponse.ok(extras.submitSurvey(token, body));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
-        } catch (Exception e) {
-            return ApiResponse.error(400, String.valueOf(e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
         }
     }
 
     @GetMapping("/surveys")
     public ApiResponse<Map<String, Object>> surveys(
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(extras.surveys(firstNonBlank(token, queryToken)));
+            return ApiResponse.ok(extras.surveys(token));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         }
@@ -212,10 +204,9 @@ public class PatientController {
 
     @GetMapping("/profile")
     public ApiResponse<Map<String, Object>> profile(
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(extras.profileCard(firstNonBlank(token, queryToken)));
+            return ApiResponse.ok(extras.profileCard(token));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         }
@@ -223,10 +214,9 @@ public class PatientController {
 
     @PostMapping("/unbind")
     public ApiResponse<Map<String, Object>> unbind(
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(extras.unbind(firstNonBlank(token, queryToken)));
+            return ApiResponse.ok(extras.unbind(token));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         }
@@ -234,10 +224,9 @@ public class PatientController {
 
     @GetMapping("/messages")
     public ApiResponse<Map<String, Object>> messages(
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(flow.richMessages(firstNonBlank(token, queryToken)));
+            return ApiResponse.ok(flow.richMessages(token));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         }
@@ -245,11 +234,10 @@ public class PatientController {
 
     @PostMapping("/family-shares")
     public ApiResponse<Map<String, Object>> createFamilyShare(
-            @RequestBody Map<String, Object> body,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(extras.createFamilyShare(firstNonBlank(token, queryToken), body));
+            return ApiResponse.ok(extras.createFamilyShare(token, body));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -259,10 +247,9 @@ public class PatientController {
 
     @GetMapping("/family-shares")
     public ApiResponse<Map<String, Object>> familyShares(
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(extras.familyShares(firstNonBlank(token, queryToken)));
+            return ApiResponse.ok(extras.familyShares(token));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         }
@@ -271,10 +258,9 @@ public class PatientController {
     @PostMapping("/family-shares/{shareToken}/revoke")
     public ApiResponse<Map<String, Object>> revokeFamilyShare(
             @PathVariable("shareToken") String shareToken,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(extras.revokeFamilyShare(firstNonBlank(token, queryToken), shareToken));
+            return ApiResponse.ok(extras.revokeFamilyShare(token, shareToken));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         } catch (PatientExtrasService.ShareAccessException e) {
@@ -286,10 +272,9 @@ public class PatientController {
 
     @GetMapping("/surveys/tasks")
     public ApiResponse<Map<String, Object>> surveyTasks(
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(extras.surveyTasks(firstNonBlank(token, queryToken)));
+            return ApiResponse.ok(extras.surveyTasks(token));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         }
@@ -298,10 +283,9 @@ public class PatientController {
     @GetMapping("/knowledge/search")
     public ApiResponse<Map<String, Object>> knowledgeSearch(
             @RequestParam(value = "q", required = false) String q,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            service.requireBinding(firstNonBlank(token, queryToken));
+            service.requireBinding(token);
             return ApiResponse.ok(knowledge.search(q));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
@@ -311,10 +295,9 @@ public class PatientController {
     @PostMapping("/messages/{id}/ack")
     public ApiResponse<Map<String, Object>> ackMessage(
             @PathVariable("id") String id,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(flow.ackMessage(firstNonBlank(token, queryToken), id));
+            return ApiResponse.ok(flow.ackMessage(token, id));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -325,10 +308,9 @@ public class PatientController {
     @PostMapping("/preop-questionnaire")
     public ApiResponse<Map<String, Object>> submitQuestionnaire(
             @RequestBody(required = false) Map<String, Object> body,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(loop.submitQuestionnaire(firstNonBlank(token, queryToken), body));
+            return ApiResponse.ok(loop.submitQuestionnaire(token, body));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -339,10 +321,9 @@ public class PatientController {
     @GetMapping("/preop-questionnaire")
     public ApiResponse<Map<String, Object>> myQuestionnaire(
             @RequestParam("operId") String operId,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(loop.myQuestionnaire(firstNonBlank(token, queryToken), operId));
+            return ApiResponse.ok(loop.myQuestionnaire(token, operId));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -353,10 +334,9 @@ public class PatientController {
     @PostMapping("/rehab-diary")
     public ApiResponse<Map<String, Object>> addRehabDiary(
             @RequestBody(required = false) Map<String, Object> body,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(loop.addRehabDiary(firstNonBlank(token, queryToken), body));
+            return ApiResponse.ok(loop.addRehabDiary(token, body));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -367,10 +347,9 @@ public class PatientController {
     @GetMapping("/rehab-diary")
     public ApiResponse<Map<String, Object>> rehabDiary(
             @RequestParam("operId") String operId,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
-            return ApiResponse.ok(loop.rehabDiary(firstNonBlank(token, queryToken), operId));
+            return ApiResponse.ok(loop.rehabDiary(token, operId));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -381,11 +360,10 @@ public class PatientController {
     @PostMapping("/consult-messages")
     public ApiResponse<Map<String, Object>> createConsultMessage(
             @RequestBody(required = false) Map<String, Object> body,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
             return ApiResponse.ok(qualityConsult.createConsultMessage(
-                    firstNonBlank(token, queryToken), body));
+                    token, body));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -395,11 +373,10 @@ public class PatientController {
 
     @GetMapping("/consult-messages")
     public ApiResponse<Map<String, Object>> consultMessages(
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
             return ApiResponse.ok(qualityConsult.myConsultMessages(
-                    firstNonBlank(token, queryToken)));
+                    token));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         }
@@ -410,18 +387,13 @@ public class PatientController {
     @GetMapping("/events")
     public ApiResponse<Map<String, Object>> events(
             @RequestParam(value = "since", required = false) Long since,
-            @RequestHeader(value = "X-Token", required = false) String token,
-            @RequestParam(value = "token", required = false) String queryToken) {
+            @RequestHeader(value = "X-Token", required = false) String token) {
         try {
             return ApiResponse.ok(events.patientEvents(
-                    firstNonBlank(token, queryToken), since));
+                    token, since));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
         }
     }
 
-    private String firstNonBlank(String a, String b) {
-        if (a != null && !a.isBlank()) return a;
-        return b;
-    }
 }

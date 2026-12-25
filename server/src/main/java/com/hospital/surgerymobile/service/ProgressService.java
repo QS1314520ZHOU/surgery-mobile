@@ -1,5 +1,7 @@
 package com.hospital.surgerymobile.service;
 
+import org.springframework.beans.factory.annotation.Qualifier;
+
 import org.bson.Document;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -11,6 +13,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,16 +29,13 @@ public class ProgressService {
 
     private final MongoTemplate ordb;
 
-    public ProgressService(MongoTemplate ordbTemplate) {
+    public ProgressService(@Qualifier("ordbTemplate") MongoTemplate ordbTemplate) {
         this.ordb = ordbTemplate;
     }
 
     /** 构建单台手术进度时间轴。 */
     public Map<String, Object> buildTimeline(Document op) {
-        Document status = doc(op.get("status"));
-        Document schedule = doc(op.get("schedule"));
         String operId = idToString(op.get("_id"));
-
         Document flow = new Document();
         if (operId != null && operId.matches("[0-9a-fA-F]{24}")) {
             Document found = ordb.findOne(
@@ -46,6 +46,50 @@ public class ProgressService {
                 flow = found;
             }
         }
+        return buildTimeline(op, flow);
+    }
+
+    /**
+     * 批量构建时间轴：operFlowTimePojo 一次 $in 查询（按 500 分片），
+     * 避免列表场景逐台 findOne 的 N+1。返回与入参同序、同长。
+     */
+    public List<Map<String, Object>> buildTimelines(List<Document> ops) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (ops == null || ops.isEmpty()) return out;
+        List<String> pids = new ArrayList<>();
+        for (Document op : ops) {
+            String operId = idToString(op.get("_id"));
+            if (operId != null && operId.matches("[0-9a-fA-F]{24}")
+                    && !pids.contains(operId)) {
+                pids.add(operId);
+            }
+        }
+        Map<String, Document> flowByPid = new HashMap<>();
+        for (int from = 0; from < pids.size(); from += 500) {
+            List<String> chunk = pids.subList(from, Math.min(from + 500, pids.size()));
+            Query q = new Query(Criteria.where("pid").in(chunk));
+            q.fields().include("pid", "maZuiKaiShiTime", "shouShuKaiShiTime",
+                    "shouShuJieShuTime", "maZuiJieShuTime");
+            List<Document> docs = ordb.find(q, Document.class, "operFlowTimePojo");
+            if (docs != null) {
+                for (Document d : docs) {
+                    if (d.getString("pid") != null) {
+                        flowByPid.putIfAbsent(d.getString("pid"), d);
+                    }
+                }
+            }
+        }
+        for (Document op : ops) {
+            Document flow = flowByPid.get(idToString(op.get("_id")));
+            out.add(buildTimeline(op, flow == null ? new Document() : flow));
+        }
+        return out;
+    }
+
+    private Map<String, Object> buildTimeline(Document op, Document flow) {
+        Document status = doc(op.get("status"));
+        Document schedule = doc(op.get("schedule"));
+        String operId = idToString(op.get("_id"));
 
         String scheduleFlag = str(schedule.get("flag"));
         String statusFlag = str(status.get("flag"));

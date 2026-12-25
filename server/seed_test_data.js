@@ -1,4 +1,16 @@
 // 联调测试数据：仅写入本地演示库，名称带「联调」前缀便于清理
+//
+// ⚠️ 会直写 ORDB（删除并重建「联调」前缀手术），禁止在生产库执行。
+// 默认 dry-run：只打印将写入的数量，不写任何数据。真写需显式开启：
+//   mongosh "mongodb://127.0.0.1:27017/ORDB" --eval "var APPLY = true" --file server/seed_test_data.js
+const APPLY_ON = (typeof APPLY !== 'undefined' && APPLY === true)
+  || (typeof process !== 'undefined' && process.argv
+      && process.argv.indexOf('--apply') >= 0);
+if (!APPLY_ON) {
+  print('DRY-RUN: 未设置 APPLY=true，不写入任何数据。');
+  print('将删除 ORDB 中「联调」前缀旧数据并写入 5 台联调手术 + 应用库记录。');
+  quit(0);
+}
 const ordb = db.getSiblingDB('ORDB');
 const app = db.getSiblingDB('surgery_mobile');
 

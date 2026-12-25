@@ -2,6 +2,18 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
+/** 创建类请求幂等键：前端生成 UUID，后端按 idempotencyKey 去重防重复落库。 */
+export function withIdem<T extends object>(body: T): T & { idempotencyKey: string } {
+  const existing = (body as { idempotencyKey?: string }).idempotencyKey;
+  const uuid = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+        const r = Math.random() * 16 | 0;
+        return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+      });
+  return { ...body, idempotencyKey: existing || uuid };
+}
+
 export interface ApiResponse<T> {
   code: number;
   message: string;
@@ -606,7 +618,7 @@ export class ApiService {
     stage?: string;
     source?: string;
   }): Observable<ApiResponse<KnowledgeEntry>> {
-    return this.http.post<ApiResponse<KnowledgeEntry>>('/api/staff/knowledge/entries', req);
+    return this.http.post<ApiResponse<KnowledgeEntry>>('/api/staff/knowledge/entries', withIdem(req));
   }
 
   reviewKnowledgeEntry(
@@ -702,7 +714,7 @@ export class ApiService {
   ): Observable<ApiResponse<{ ok: boolean } & PrepPublishData>> {
     return this.http.post<ApiResponse<{ ok: boolean } & PrepPublishData>>(
       `/api/staff/patients/${encodeURIComponent(operId)}/prep-publish`,
-      { items }
+      withIdem({ items })
     );
   }
 
@@ -744,7 +756,7 @@ export class ApiService {
   ): Observable<ApiResponse<{ id: string; status?: string; createdAt?: string }>> {
     return this.http.post<ApiResponse<{ id: string; status?: string; createdAt?: string }>>(
       '/api/staff/handovers',
-      req
+      withIdem(req)
     );
   }
 
@@ -772,7 +784,7 @@ export class ApiService {
     detail?: string;
     dueDate?: string;
   }): Observable<ApiResponse<QualityIssue>> {
-    return this.http.post<ApiResponse<QualityIssue>>('/api/staff/quality-issues', req);
+    return this.http.post<ApiResponse<QualityIssue>>('/api/staff/quality-issues', withIdem(req));
   }
 
   rectifyQualityIssue(

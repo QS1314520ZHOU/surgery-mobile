@@ -1,4 +1,4 @@
-﻿# 修复后的流程补测 + 统计对账
+# 修复后的流程补测 + 统计对账
 $ErrorActionPreference = "Continue"
 $base = "http://localhost:8080"
 $report = @()
@@ -34,7 +34,11 @@ function Post-Json($url, $jsonBody, $token) {
   }
 }
 
-$login = Post-Json "$base/api/staff/login" '{"loginName":"黄勇智","password":"123456"}'
+# 登录只认工号/登录名（不再支持姓名登录）：联调前设置 $env:STAFF_LOGIN_NAME / $env:STAFF_PASSWORD
+$staffLogin = if ($env:STAFF_LOGIN_NAME) { $env:STAFF_LOGIN_NAME } else { "黄勇智" }
+$staffPwd = if ($env:STAFF_PASSWORD) { $env:STAFF_PASSWORD } else { "123456" }
+$loginBody = @{ loginName = $staffLogin; password = $staffPwd } | ConvertTo-Json -Compress
+$login = Post-Json "$base/api/staff/login" $loginBody
 $st = $login.data.data.token
 Log "token ok"
 

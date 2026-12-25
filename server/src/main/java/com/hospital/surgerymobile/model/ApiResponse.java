@@ -19,7 +19,10 @@ public class ApiResponse<T> {
     }
 
     public static <T> ApiResponse<T> error(int code, String message) {
-        return new ApiResponse<>(code, message, null);
+        // 异常 message 可能为 null（如 NPE）：信封 message 永不为 null/空，
+        // 前端可直接展示，不出现 "null" 字面量。
+        String safe = message == null || message.isBlank() ? "请求失败" : message;
+        return new ApiResponse<>(code, safe, null);
     }
 
     public int getCode() { return code; }

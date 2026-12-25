@@ -62,7 +62,7 @@ public class LlmService {
         this.baseUrl = trimSlash(legacy ? "http://127.0.0.1:11434" : baseUrl);
         this.model = legacy ? legacyModel : model;
         this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.timeoutSeconds = timeoutSeconds <= 0 ? 30 : timeoutSeconds;
+        this.timeoutSeconds = normalizeTimeout(timeoutSeconds);
         this.allowExternal = allowExternal;
     }
 
@@ -77,7 +77,7 @@ public class LlmService {
         this.baseUrl = trimSlash(baseUrl);
         this.model = model;
         this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.timeoutSeconds = timeoutSeconds <= 0 ? 30 : timeoutSeconds;
+        this.timeoutSeconds = normalizeTimeout(timeoutSeconds);
         this.allowExternal = allowExternal;
     }
 
@@ -148,6 +148,16 @@ public class LlmService {
         JsonNode node = json.readTree(body)
                 .path("choices").path(0).path("message").path("content");
         return node.isMissingNode() || node.isNull() ? null : node.asText();
+    }
+
+    /** 超时钳制 [1,120] 秒：配置误填超大值时不无限占用请求线程。 */
+    static int normalizeTimeout(int timeoutSeconds) {
+        if (timeoutSeconds <= 0) return 30;
+        return Math.min(120, timeoutSeconds);
+    }
+
+    int timeoutSeconds() {
+        return timeoutSeconds;
     }
 
     private static String normalizeProvider(String provider) {

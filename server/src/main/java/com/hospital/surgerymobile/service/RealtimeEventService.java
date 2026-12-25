@@ -1,5 +1,7 @@
 package com.hospital.surgerymobile.service;
 
+import org.springframework.beans.factory.annotation.Qualifier;
+
 import org.bson.Document;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -36,7 +38,7 @@ public class RealtimeEventService {
     private final PatientFlowService flow;
     private final StaffExtrasService extras;
 
-    public RealtimeEventService(MongoTemplate ordbTemplate, MongoTemplate appTemplate,
+    public RealtimeEventService(@Qualifier("ordbTemplate") MongoTemplate ordbTemplate, @Qualifier("appTemplate") MongoTemplate appTemplate,
                                 PatientService patientService, StaffService staffService,
                                 PatientFlowService flow, StaffExtrasService extras) {
         this.ordb = ordbTemplate;
@@ -69,6 +71,7 @@ public class RealtimeEventService {
 
         for (Document d : find("consult_messages", Criteria.where("visitID").is(visitID)
                 .and("status").is("replied").and("repliedAt").gt(sinceIso))) {
+            if (!PatientService.ownsRecord(binding, d)) continue;
             events.add(event("consult_reply", "咨询留言已回复",
                     d.getString("repliedAt"), d.getString("operId"), d.getString("id")));
         }
@@ -76,13 +79,14 @@ public class RealtimeEventService {
         for (Document d : find("consult_messages", Criteria.where("visitID").is(visitID)
                 .and("transferStatus").is("transferred")
                 .and("transferredAt").gt(sinceIso))) {
+            if (!PatientService.ownsRecord(binding, d)) continue;
             if (d.getString("transferredAt") == null) continue;
             events.add(event("consult_transfer", "咨询留言已转人工处理",
                     d.getString("transferredAt"), d.getString("operId"),
                     d.getString("id")));
         }
 
-        List<String> operIds = patientOperIds(visitID);
+        List<String> operIds = patientOperIds(binding);
         if (!operIds.isEmpty()) {
             for (Document d : find("prep_publications",
                     Criteria.where("operId").in(operIds)
@@ -96,6 +100,7 @@ public class RealtimeEventService {
         for (Document d : find("preop_questionnaires",
                 Criteria.where("visitID").is(visitID)
                         .and("reviewedAt").gt(sinceIso))) {
+            if (!PatientService.ownsRecord(binding, d)) continue;
             String status = d.getString("reviewStatus");
             events.add(event("questionnaire_review",
                     "need_more".equals(status)
@@ -170,17 +175,15 @@ public class RealtimeEventService {
                     d.getString("id")));
         }
 
-        Criteria receiver = new Criteria().orOperator(
-                Criteria.where("toStaff").is(me),
-                Criteria.where("toStaffId").is(myId));
+        Criteria receiver = StaffHandoverService.receiverCriteria(me, myId);
         for (Document d : find("staff_handovers", new Criteria().andOperator(
                 receiver, Criteria.where("createdAt").gt(sinceIso)))) {
             events.add(event("handover", "收到新的交接班",
                     d.getString("createdAt"), null, d.getString("id")));
         }
-        for (Document d : find("staff_handovers",
-                Criteria.where("fromStaff").is(me)
-                        .and("confirmedAt").gt(sinceIso))) {
+        for (Document d : find("staff_handovers", new Criteria().andOperator(
+                StaffHandoverService.senderCriteria(me, myId),
+                Criteria.where("confirmedAt").gt(sinceIso)))) {
             events.add(event("handover", "交接班已被确认接收",
                     d.getString("confirmedAt"), null, d.getString("id")));
         }
@@ -271,11 +274,11 @@ public class RealtimeEventService {
         return docs == null ? List.of() : docs;
     }
 
-    private List<String> patientOperIds(String visitID) {
-        List<Document> ops = ordb.find(
-                new Query(Criteria.where("visitID").is(visitID))
+    private List<String> patientOperIds(Document binding) {
+        List<Document> ops = PatientService.filterOwned(binding, ordb.find(
+                new Query(Criteria.where("visitID").is(binding.getString("visitID")))
                         .with(Sort.by(Sort.Direction.DESC, "createTime")).limit(20),
-                Document.class, "operation");
+                Document.class, "operation"));
         List<String> ids = new ArrayList<>();
         if (ops != null) {
             for (Document op : ops) {

@@ -33,9 +33,9 @@ Page({
       wx.showToast({ title: '请填写住院号和姓名', icon: 'none', duration: 2500 });
       return null;
     }
-    if (id4 && !/^[0-9]{3}[0-9Xx]$/.test(id4)) {
-      this.setData({ errIdCard: true, formError: '身份证后四位应为 4 位（末位可为 X）' });
-      wx.showToast({ title: '身份证后四位格式不对', icon: 'none', duration: 2500 });
+    if (!/^[0-9]{3}[0-9Xx]$/.test(id4)) {
+      this.setData({ errIdCard: true, formError: '请输入身份证后四位（末位可为 X）' });
+      wx.showToast({ title: '请输入身份证后四位', icon: 'none', duration: 2500 });
       return null;
     }
     this.setData({ errVisitID: false, errName: false, errIdCard: false, formError: '' });

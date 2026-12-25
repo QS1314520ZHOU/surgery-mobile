@@ -12,8 +12,8 @@
     </view>
     <view class="group-title gt"><text class="ico ico-sm p">♡</text><text>身份验证</text></view>
     <view class="form-block">
-      <view class="field"><label>身份证后四位</label>
-        <input class="input {{errIdCard ? 'err' : ''}}" data-k="idCardLast4" bindinput="input" maxlength="10" type="idcard" placeholder="选填" placeholder-class="ph" confirm-type="next" disabled="{{sending || binding}}" /></view>
+      <view class="field"><label>身份证后四位 <text class="req">*</text></label>
+        <input class="input {{errIdCard ? 'err' : ''}}" data-k="idCardLast4" bindinput="input" maxlength="10" type="idcard" placeholder="请输入身份证后四位" placeholder-class="ph" confirm-type="next" disabled="{{sending || binding}}" /></view>
       <view class="field"><label>短信验证码</label>
         <view class="sms-row">
           <input class="input sms-input {{errSms ? 'err' : ''}}" data-k="smsCode" bindinput="input" maxlength="10" type="number" placeholder="6 位数字验证码" placeholder-class="ph" confirm-type="done" bindconfirm="bind" disabled="{{binding}}" />

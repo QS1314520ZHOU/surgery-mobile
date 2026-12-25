@@ -158,11 +158,15 @@ class QualityConsultServiceTest {
     void createConsultMessageOperOwnership() {
         when(patientService.findOperation("op1")).thenReturn(new Document()
                 .append("_id", "op1").append("visitID", "OTHER"));
-        assertThrows(SecurityException.class, () -> service.createConsultMessage(
-                "token", Map.of("content", "问一下", "operId", "op1")));
+        ApiException forbidden = assertThrows(ApiException.class,
+                () -> service.createConsultMessage(
+                        "token", Map.of("content", "问一下", "operId", "op1")));
+        assertEquals(403, forbidden.getCode());
         when(patientService.findOperation("op2")).thenReturn(null);
-        assertThrows(IllegalArgumentException.class, () -> service.createConsultMessage(
-                "token", Map.of("content", "问一下", "operId", "op2")));
+        ApiException notFound = assertThrows(ApiException.class,
+                () -> service.createConsultMessage(
+                        "token", Map.of("content", "问一下", "operId", "op2")));
+        assertEquals(404, notFound.getCode());
     }
 
     @Test

@@ -1,5 +1,11 @@
 package com.hospital.surgerymobile.service;
 
+import com.hospital.surgerymobile.security.StaffIdentity;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+
+import com.hospital.surgerymobile.model.ApiException;
+
 import com.mongodb.client.model.UpdateOptions;
 import org.bson.Document;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -37,7 +43,7 @@ public class StaffExtrasService {
     private final LlmService llm;
 
     @org.springframework.beans.factory.annotation.Autowired
-    public StaffExtrasService(MongoTemplate ordbTemplate, MongoTemplate appTemplate,
+    public StaffExtrasService(@Qualifier("ordbTemplate") MongoTemplate ordbTemplate, @Qualifier("appTemplate") MongoTemplate appTemplate,
                               ProgressService progress, StaffService staffService,
                               PatientService patientService, LlmService llm) {
         this.ordb = ordbTemplate;
@@ -48,41 +54,119 @@ public class StaffExtrasService {
         this.llm = llm == null ? LlmService.disabled() : llm;
     }
 
-    public StaffExtrasService(MongoTemplate ordbTemplate, MongoTemplate appTemplate,
+    public StaffExtrasService(@Qualifier("ordbTemplate") MongoTemplate ordbTemplate, @Qualifier("appTemplate") MongoTemplate appTemplate,
                               ProgressService progress, StaffService staffService,
                               PatientService patientService) {
         this(ordbTemplate, appTemplate, progress, staffService, patientService,
                 LlmService.disabled());
     }
 
-    /** 急诊看板：近 N 天急诊手术。 */
+    /** 急诊看板：近 N 天急诊手术（安全上限 1000，命中时 truncated=true）。 */
     public Map<String, Object> emergencyBoard(String token) {
         staffService.requireStaff(token);
         Instant from = LocalDate.now(ZONE).minusDays(7).atStartOfDay(ZONE).toInstant();
         List<Document> ops = ordb.find(new Query(Criteria.where("appliedInfo.type").is("urgent")
-                        .and("createTime").gte(java.util.Date.from(from))),
+                        .and("createTime").gte(java.util.Date.from(from)))
+                        .limit(1000),
                 Document.class, "operation");
+        List<Map<String, Object>> timelines = progress.buildTimelines(ops);
         List<Map<String, Object>> list = new ArrayList<>();
-        for (Document op : ops) {
-            list.add(rowOf(op));
+        for (int i = 0; i < ops.size(); i++) {
+            list.add(rowOf(ops.get(i), timelines.get(i).get("phaseLabel")));
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("list", list);
         out.put("total", list.size());
+        out.put("truncated", ops.size() >= 1000);
         return out;
     }
 
-    /** 我的台次：按麻醉医生/手术医生名或 id 匹配（宽松）。 */
+    /**
+     * 我的台次：按麻醉医生/手术医生名或 id 匹配（宽松）。
+     * 原实现拉近 3 天全部手术到内存逐台过滤、未命中再逐台查 mazuiDan（N+1）；
+     * 改为先按人员条件批量查 mazuiDan 命中 operId，再把姓名/工号条件
+     * 下推到 operation 查询，内存只做最终复核（口径不变）。
+     */
     public Map<String, Object> myCases(String token) {
         Document session = staffService.requireStaff(token);
         String name = session.getString("trueName");
         String staffId = session.getString("staffId");
 
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("staffName", name);
+        if ((name == null || name.isBlank())
+                && (staffId == null || staffId.isBlank())) {
+            out.put("list", List.of());
+            out.put("total", 0);
+            out.put("truncated", false);
+            return out;
+        }
+
+        // 1) 麻醉单人员命中（一次查询，仅取 operId）
+        List<Criteria> person = new ArrayList<>();
+        if (staffId != null && !staffId.isBlank()) {
+            person.add(Criteria.where("mazuiDoc1").is(staffId));
+            person.add(Criteria.where("operDoctor1").is(staffId));
+        }
+        if (name != null && !name.isBlank()) {
+            person.add(Criteria.where("mazuiDoc1").is(name));
+            person.add(Criteria.where("operDoctor1").is(name));
+        }
+        Set<String> mazuiHitIds = new HashSet<>();
+        if (!person.isEmpty()) {
+            Query mzQuery = new Query(new Criteria().orOperator(
+                    person.toArray(new Criteria[0]))).limit(1000);
+            mzQuery.fields().include("operId");
+            List<Document> mzDocs = ordb.find(mzQuery, Document.class, "mazuiDan");
+            if (mzDocs != null) {
+                for (Document mz : mzDocs) {
+                    if (mz.getString("operId") != null) {
+                        mazuiHitIds.add(mz.getString("operId"));
+                    }
+                }
+            }
+        }
+
+        // 2) operation 条件 下推：applied/schedule 姓名（正则包含为超集预过滤，
+        //    内存按姓名全等复核）或工号相等，或 _id 命中麻醉单集合。
+        List<Criteria> any = new ArrayList<>();
+        for (String k : new String[]{"applyDoctorName", "operDoctor1", "doctor1Name"}) {
+            if (name != null && !name.isBlank()) {
+                any.add(Criteria.where("appliedInfo." + k)
+                        .regex(java.util.regex.Pattern.quote(name)));
+            }
+            if (staffId != null && !staffId.isBlank()) {
+                any.add(Criteria.where("appliedInfo." + k).is(staffId));
+            }
+        }
+        if (name != null && !name.isBlank()) {
+            for (String k : new String[]{"mazuiDoctor", "mazuiDoc1", "editor"}) {
+                any.add(Criteria.where("schedule." + k)
+                        .regex(java.util.regex.Pattern.quote(name)));
+            }
+        }
+        if (!mazuiHitIds.isEmpty()) {
+            List<org.bson.types.ObjectId> oids = new ArrayList<>();
+            for (String id : mazuiHitIds) {
+                if (id.matches("[0-9a-fA-F]{24}")) {
+                    oids.add(new org.bson.types.ObjectId(id));
+                }
+            }
+            if (!oids.isEmpty()) any.add(Criteria.where("_id").in(oids));
+            any.add(Criteria.where("_id").in(new ArrayList<>(mazuiHitIds)));
+        }
+
         Instant from = LocalDate.now(ZONE).minusDays(3).atStartOfDay(ZONE).toInstant();
-        List<Document> ops = ordb.find(new Query(Criteria.where("createTime")
-                        .gte(java.util.Date.from(from))),
-                Document.class, "operation");
-        List<Map<String, Object>> list = new ArrayList<>();
+        List<Document> ops = any.isEmpty() ? List.of()
+                : ordb.find(new Query(new Criteria().andOperator(
+                                Criteria.where("createTime")
+                                        .gte(java.util.Date.from(from)),
+                                new Criteria().orOperator(
+                                        any.toArray(new Criteria[0]))))
+                                .limit(1000),
+                        Document.class, "operation");
+
+        List<Document> hitOps = new ArrayList<>();
         for (Document op : ops) {
             Document applied = op.get("appliedInfo", Document.class);
             Document schedule = op.get("schedule", Document.class);
@@ -90,34 +174,28 @@ public class StaffExtrasService {
             if (applied != null) {
                 for (String k : new String[]{"applyDoctorName", "operDoctor1", "doctor1Name"}) {
                     Object v = applied.get(k);
-                    if (v != null && name != null && String.valueOf(v).contains(name)) hit = true;
+                    if (v != null && name != null && nameMatchesPersonnel(name, String.valueOf(v))) hit = true;
                     if (v != null && staffId != null && staffId.equals(String.valueOf(v))) hit = true;
                 }
             }
             if (schedule != null) {
                 for (String k : new String[]{"mazuiDoctor", "mazuiDoc1", "editor"}) {
                     Object v = schedule.get(k);
-                    if (v != null && name != null && String.valueOf(v).contains(name)) hit = true;
+                    if (v != null && name != null && nameMatchesPersonnel(name, String.valueOf(v))) hit = true;
                 }
             }
-            // 麻醉单人员
             String id = ProgressService.idToString(op.get("_id"));
-            if (!hit && id != null && id.matches("[0-9a-fA-F]{24}")) {
-                Document mz = ordb.findOne(new Query(Criteria.where("operId").is(id)
-                        .andOperator(new Criteria().orOperator(
-                                Criteria.where("mazuiDoc1").is(staffId),
-                                Criteria.where("mazuiDoc1").is(name),
-                                Criteria.where("operDoctor1").is(staffId),
-                                Criteria.where("operDoctor1").is(name)
-                        ))), Document.class, "mazuiDan");
-                if (mz != null) hit = true;
-            }
-            if (hit) list.add(rowOf(op));
+            if (!hit && id != null && mazuiHitIds.contains(id)) hit = true;
+            if (hit) hitOps.add(op);
         }
-        Map<String, Object> out = new LinkedHashMap<>();
+        List<Map<String, Object>> timelines = progress.buildTimelines(hitOps);
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (int i = 0; i < hitOps.size(); i++) {
+            list.add(rowOf(hitOps.get(i), timelines.get(i).get("phaseLabel")));
+        }
         out.put("list", list);
         out.put("total", list.size());
-        out.put("staffName", name);
+        out.put("truncated", ops.size() >= 1000);
         return out;
     }
 
@@ -131,36 +209,31 @@ public class StaffExtrasService {
         if (item == null || !CHECK_ITEMS.contains(item)) {
             throw new IllegalArgumentException("核查项不在白名单内");
         }
-        if (patientService.findOperation(operId) == null) {
-            throw new IllegalArgumentException("手术记录不存在");
+        Document op = patientService.findOperation(operId);
+        if (op == null) {
+            throw new ApiException(404, "手术记录不存在");
         }
+        // 规范化 operId：同一台手术不同 id 形态（ObjectId/字符串/operId 字段）
+        // 不再各写一份核查记录（患者端 staffVerifiedAt 按规范 id 查询）。
+        String canonicalOperId = ProgressService.idToString(op.get("_id"));
         boolean checked = Boolean.TRUE.equals(body.get("checked"));
         String now = Instant.now().toString();
         String role = session.getString("role");
 
-        Query q = new Query(Criteria.where("operId").is(operId).and("item").is(item)
-                .and("staffId").is(session.getString("staffId")));
-        Document existing = app.findOne(q, Document.class, "preop_checks");
-        if (existing != null) {
-            existing.put("checked", checked);
-            existing.put("staffName", session.getString("trueName"));
-            existing.put("stage", "术前");
-            existing.put("role", role);
-            existing.put("updatedAt", now);
-            app.getCollection("preop_checks").replaceOne(q.getQueryObject(), existing);
-        } else {
-            Document doc = new Document()
-                    .append("_id", UUID.randomUUID().toString())
-                    .append("operId", operId)
-                    .append("item", item)
-                    .append("checked", checked)
-                    .append("staffId", session.getString("staffId"))
-                    .append("staffName", session.getString("trueName"))
-                    .append("stage", "术前")
-                    .append("role", role)
-                    .append("updatedAt", now);
-            app.getCollection("preop_checks").insertOne(doc);
-        }
+        // 原子 upsert 代替查后插/整文档替换：并发勾选同一项不重复、不丢字段，
+        // 唯一索引 (operId,item,staffId) 下输家 duplicate key 重试收敛。
+        Document filter = new Document("operId", canonicalOperId)
+                .append("item", item)
+                .append("staffId", session.getString("staffId"));
+        MongoWrites.upsert(app.getCollection("preop_checks"), filter,
+                new Document("$set", new Document()
+                        .append("checked", checked)
+                        .append("staffName", session.getString("trueName"))
+                        .append("stage", "术前")
+                        .append("role", role)
+                        .append("updatedAt", now))
+                        .append("$setOnInsert", new Document(filter)
+                                .append("_id", UUID.randomUUID().toString())));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
         out.put("item", item);
@@ -174,7 +247,11 @@ public class StaffExtrasService {
 
     public Map<String, Object> listChecks(String token, String operId) {
         staffService.requireStaff(token);
-        List<Document> docs = app.find(new Query(Criteria.where("operId").is(operId)),
+        Document op = operId == null ? null : patientService.findOperation(operId);
+        String canonicalOperId = op == null ? operId
+                : ProgressService.idToString(op.get("_id"));
+        List<Document> docs = app.find(
+                new Query(Criteria.where("operId").is(canonicalOperId)),
                 Document.class, "preop_checks");
         List<Map<String, Object>> list = new ArrayList<>();
         for (Document d : docs) {
@@ -222,12 +299,20 @@ public class StaffExtrasService {
                     "查看今日排班推进", "mid", dayStart,
                     "今日排班", null, session.getString("trueName")));
         }
-        // 术前核查待办：逐台核对 preop_checks，未齐才提醒
+        // 术前核查待办：preop_checks 一次 $in 批量取（原逐台查询），未齐才提醒；
+        // 同一份结果复用给下方 incompleteToday，避免重复查同一集合。
+        List<String> todayOperIds = new ArrayList<>();
+        for (Map<String, Object> r : rows) {
+            if (r.get("operId") != null) {
+                todayOperIds.add(String.valueOf(r.get("operId")));
+            }
+        }
+        Map<String, Set<String>> checksByOper = checkedItemsByOper(todayOperIds);
         for (Map<String, Object> r : rows) {
             if ("已完成".equals(String.valueOf(r.get("phaseLabel")))) continue;
             String operId = r.get("operId") == null ? null : String.valueOf(r.get("operId"));
             if (operId == null) continue;
-            Set<String> done = checkedItems(operId);
+            Set<String> done = checksByOper.getOrDefault(operId, Set.of());
             if (done.size() < CHECK_ITEMS.size()) {
                 String time = dayStart;
                 Object planTime = r.get("planTime");
@@ -277,10 +362,8 @@ public class StaffExtrasService {
         String me = session.getString("trueName");
         String myStaffId = session.getString("staffId");
         if (me != null && !me.isBlank()) {
-            Criteria receiver = myStaffId == null || myStaffId.isBlank()
-                    ? Criteria.where("toStaff").is(me)
-                    : new Criteria().orOperator(Criteria.where("toStaff").is(me),
-                            Criteria.where("toStaffId").is(myStaffId));
+            Criteria receiver =
+                    StaffHandoverService.receiverCriteria(me, myStaffId);
             List<Document> pendingHandovers = app.find(new Query(
                             new Criteria().andOperator(receiver,
                                     Criteria.where("status").is("pending")))
@@ -329,7 +412,7 @@ public class StaffExtrasService {
         }
 
         // 术前资料完整性缺项汇总（今日待接手术，只一条）
-        List<Map<String, Object>> incomplete = incompleteToday(rows);
+        List<Map<String, Object>> incomplete = incompleteToday(rows, checksByOper);
         if (!incomplete.isEmpty()) {
             Map<String, Object> first = incomplete.get(0);
             int missingTotal = 0;
@@ -498,23 +581,66 @@ public class StaffExtrasService {
         int assigned = 0;
         List<String> skipped = new ArrayList<>();
         Set<String> seen = new HashSet<>();
+        List<String> wanted = new ArrayList<>();
+        for (Object raw : rawIds) {
+            String operId = raw == null ? null : String.valueOf(raw).trim();
+            if (operId != null && !operId.isEmpty() && !wanted.contains(operId)) {
+                wanted.add(operId);
+            }
+        }
+        // 手术存在性一次批量查（原逐台 findOperation，每台至多 3 次查询）
+        Map<String, Document> found = patientService.findOperations(wanted);
+        List<com.mongodb.client.model.WriteModel<Document>> writes =
+                new ArrayList<>();
+        // 同一台手术以不同 id 形态重复出现也只分配一次（按规范 id 去重）。
+        Set<String> seenCanonical = new HashSet<>();
         for (Object raw : rawIds) {
             String operId = raw == null ? null : String.valueOf(raw).trim();
             if (operId == null || operId.isEmpty() || !seen.add(operId)) {
                 skipped.add(String.valueOf(raw));
                 continue;
             }
-            Document op = patientService.findOperation(operId);
+            Document op = found.get(operId);
             if (op == null) {
                 skipped.add(operId);
                 continue;
             }
             String canonicalOperId = ProgressService.idToString(op.get("_id"));
-            upsertVisitRecord(canonicalOperId, new Document()
-                    .append("assignee", assignee)
-                    .append("status", "pending")
-                    .append("updatedAt", now));
+            if (!seenCanonical.add(canonicalOperId)) {
+                skipped.add(operId);
+                continue;
+            }
+            writes.add(new com.mongodb.client.model.UpdateOneModel<>(
+                    new Document("operId", canonicalOperId),
+                    new Document("$set", new Document()
+                            .append("assignee", assignee)
+                            .append("status", "pending")
+                            .append("updatedAt", now))
+                            .append("$setOnInsert", new Document(
+                                    "_id", UUID.randomUUID().toString())
+                                    .append("operId", canonicalOperId)
+                                    .append("createdAt", now)),
+                    new UpdateOptions().upsert(true)));
             assigned++;
+        }
+        if (!writes.isEmpty()) {
+            try {
+                // 无序批量：单台冲突不拖垮整批其余台次。
+                app.getCollection("staff_visit_records").bulkWrite(writes,
+                        new com.mongodb.client.model.BulkWriteOptions()
+                                .ordered(false));
+            } catch (RuntimeException e) {
+                if (!MongoWrites.isDuplicateKey(e)) throw e;
+                // 并发分配同一台时 upsert 输家 duplicate key：逐台重试收敛，
+                // 已成功的重复 upsert 幂等无副作用。
+                for (com.mongodb.client.model.WriteModel<Document> write : writes) {
+                    com.mongodb.client.model.UpdateOneModel<Document> update =
+                            (com.mongodb.client.model.UpdateOneModel<Document>) write;
+                    MongoWrites.upsert(app.getCollection("staff_visit_records"),
+                            (Document) update.getFilter(),
+                            (Document) update.getUpdate());
+                }
+            }
         }
         auditVisit("staff_visit_batch_assign", null, session,
                 "assigned=" + assigned + ",skipped=" + skipped.size());
@@ -559,18 +685,17 @@ public class StaffExtrasService {
     private Document requireOperation(String operId) {
         if (operId == null || operId.isBlank()) throw new IllegalArgumentException("缺少 operId");
         Document op = patientService.findOperation(operId.trim());
-        if (op == null) throw new IllegalArgumentException("手术记录不存在");
+        if (op == null) throw new ApiException(404, "手术记录不存在");
         return op;
     }
 
     private void upsertVisitRecord(String operId, Document fields) {
-        app.getCollection("staff_visit_records").updateOne(
+        MongoWrites.upsert(app.getCollection("staff_visit_records"),
                 new Document("operId", operId),
                 new Document("$set", fields)
                         .append("$setOnInsert", new Document("_id", UUID.randomUUID().toString())
                                 .append("operId", operId)
-                                .append("createdAt", Instant.now().toString())),
-                new UpdateOptions().upsert(true));
+                                .append("createdAt", Instant.now().toString())));
     }
 
     private void auditVisit(String action, String operId, Document session, String status) {
@@ -605,15 +730,21 @@ public class StaffExtrasService {
             byId.putIfAbsent(ProgressService.idToString(op.get("_id")), op);
         }
 
-        List<Document> postop = new ArrayList<>();
-        Map<String, Map<String, Object>> timelineById = new HashMap<>();
+        List<Document> candidates = new ArrayList<>();
         for (Document op : byId.values()) {
             Instant plan = null;
             Document schedule = op.get("schedule", Document.class);
             if (schedule != null) plan = ProgressService.toInstantValue(schedule.get("planTime"));
             Instant basis = plan != null ? plan : ProgressService.toInstantValue(op.get("createTime"));
             if (basis == null || basis.isBefore(from)) continue;
-            Map<String, Object> t = progress.buildTimeline(op);
+            candidates.add(op);
+        }
+        List<Map<String, Object>> timelines = progress.buildTimelines(candidates);
+        List<Document> postop = new ArrayList<>();
+        Map<String, Map<String, Object>> timelineById = new HashMap<>();
+        for (int i = 0; i < candidates.size(); i++) {
+            Document op = candidates.get(i);
+            Map<String, Object> t = timelines.get(i);
             if (!ProgressService.isPostopPhase(String.valueOf(t.get("phase")))) continue;
             postop.add(op);
             timelineById.put(ProgressService.idToString(op.get("_id")), t);
@@ -691,15 +822,28 @@ public class StaffExtrasService {
     }
 
     private Set<String> checkedItems(String operId) {
-        Set<String> done = new HashSet<>();
-        for (Document d : app.find(new Query(Criteria.where("operId").is(operId)),
-                Document.class, "preop_checks")) {
-            if (Boolean.TRUE.equals(d.getBoolean("checked"))
-                    && CHECK_ITEMS.contains(d.getString("item"))) {
-                done.add(d.getString("item"));
+        return checkedItemsByOper(List.of(operId))
+                .getOrDefault(operId, Set.of());
+    }
+
+    /** 批量已勾选核查项：一次 $in 查询 + 投影，按 operId 分组。 */
+    private Map<String, Set<String>> checkedItemsByOper(List<String> operIds) {
+        Map<String, Set<String>> byOper = new HashMap<>();
+        if (operIds == null || operIds.isEmpty()) return byOper;
+        Query q = new Query(Criteria.where("operId").in(operIds));
+        q.fields().include("operId", "item", "checked");
+        List<Document> docs = app.find(q, Document.class, "preop_checks");
+        if (docs != null) {
+            for (Document d : docs) {
+                if (Boolean.TRUE.equals(d.getBoolean("checked"))
+                        && CHECK_ITEMS.contains(d.getString("item"))
+                        && d.getString("operId") != null) {
+                    byOper.computeIfAbsent(d.getString("operId"),
+                            k -> new HashSet<>()).add(d.getString("item"));
+                }
             }
         }
-        return done;
+        return byOper;
     }
 
     /**
@@ -824,22 +968,38 @@ public class StaffExtrasService {
             throw new IllegalArgumentException("草稿内容不能超过 4000 字");
         }
         String now = Instant.now().toString();
-        app.getCollection("staff_summary_drafts").updateOne(
-                new Document("operId", id),
-                new Document("$set", new Document()
-                        .append("content", content)
-                        .append("savedBy", session.getString("trueName"))
-                        .append("staffId", session.getString("staffId"))
-                        .append("savedAt", now)
-                        .append("status", "draft")
-                        .append("reviewStatus", null)
-                        .append("reviewedBy", null)
-                        .append("reviewedAt", null)
-                        .append("reviewComment", null))
-                        .append("$setOnInsert", new Document("_id", UUID.randomUUID().toString())
-                                .append("operId", id)
-                                .append("createdAt", now)),
-                new UpdateOptions().upsert(true));
+        Document set = new Document()
+                .append("content", content)
+                .append("savedBy", session.getString("trueName"))
+                .append("staffId", session.getString("staffId"))
+                .append("savedAt", now)
+                .append("status", "draft")
+                .append("reviewStatus", null)
+                .append("reviewedBy", null)
+                .append("reviewedAt", null)
+                .append("reviewComment", null);
+        // 乐观锁（可选）：客户端带 baseSavedAt 时，仅当草稿未被他人改动才保存，
+        // 避免并发编辑后写覆盖先写且审核状态被静默清空。
+        Object baseSavedAt = body.get("baseSavedAt");
+        if (baseSavedAt != null && !String.valueOf(baseSavedAt).isBlank()) {
+            long modified = MongoWrites.modified(
+                    app.getCollection("staff_summary_drafts").updateOne(
+                            new Document("operId", id).append("savedAt",
+                                    String.valueOf(baseSavedAt).trim()),
+                            new Document("$set", set)));
+            if (modified == 0) {
+                throw new IllegalArgumentException(
+                        "摘要草稿已被他人修改，请刷新后重试");
+            }
+        } else {
+            MongoWrites.upsert(app.getCollection("staff_summary_drafts"),
+                    new Document("operId", id),
+                    new Document("$set", set)
+                            .append("$setOnInsert",
+                                    new Document("_id", UUID.randomUUID().toString())
+                                            .append("operId", id)
+                                            .append("createdAt", now)));
+        }
         app.getCollection("audit_logs").insertOne(new Document()
                 .append("_id", UUID.randomUUID().toString())
                 .append("action", "staff_summary_draft_save")
@@ -904,14 +1064,43 @@ public class StaffExtrasService {
                 || d.getString("content").isBlank()) {
             throw new IllegalArgumentException("摘要草稿尚未保存，不能审核");
         }
+        // 四眼原则：保存人不得审核自己的摘要草稿。
+        if (StaffIdentity.samePerson(session.getString("staffId"),
+                session.getString("trueName"),
+                d.getString("staffId"), d.getString("savedBy"))) {
+            throw new com.hospital.surgerymobile.model.ApiException(
+                    403, "保存人不能审核自己的摘要草稿");
+        }
+        // 同一审核结果重复提交幂等返回，不覆盖审核时间、不重复审计。
+        if (result.equals(d.getString("reviewStatus"))
+                && java.util.Objects.equals(comment, d.getString("reviewComment"))
+                && java.util.Objects.equals(session.getString("trueName"),
+                        d.getString("reviewedBy"))) {
+            Map<String, Object> dup = new LinkedHashMap<>();
+            dup.put("ok", true);
+            dup.put("operId", id);
+            dup.put("reviewStatus", result);
+            dup.put("reviewedBy", d.getString("reviewedBy"));
+            dup.put("reviewedAt", d.getString("reviewedAt"));
+            dup.put("duplicated", true);
+            dup.put("disclaimer", "草稿需医护审核后使用，不构成医疗结论");
+            return dup;
+        }
         String now = Instant.now().toString();
-        app.getCollection("staff_summary_drafts").updateOne(
-                new Document("operId", id),
-                new Document("$set", new Document()
-                        .append("reviewStatus", result)
-                        .append("reviewedBy", session.getString("trueName"))
-                        .append("reviewedAt", now)
-                        .append("reviewComment", comment)));
+        // CAS：以读到的 savedAt 为版本，审核期间草稿被重新保存则拒绝，
+        // 避免把审核结论落到未看过的新内容上。
+        long modified = MongoWrites.modified(
+                app.getCollection("staff_summary_drafts").updateOne(
+                        new Document("operId", id)
+                                .append("savedAt", d.getString("savedAt")),
+                        new Document("$set", new Document()
+                                .append("reviewStatus", result)
+                                .append("reviewedBy", session.getString("trueName"))
+                                .append("reviewedAt", now)
+                                .append("reviewComment", comment))));
+        if (modified == 0) {
+            throw new IllegalArgumentException("摘要草稿已更新，请刷新后重新审核");
+        }
         app.getCollection("audit_logs").insertOne(new Document()
                 .append("_id", UUID.randomUUID().toString())
                 .append("action", "staff_summary_draft_review")
@@ -989,13 +1178,23 @@ public class StaffExtrasService {
         return String.join("，", parts);
     }
 
-    /** 认领待办：状态 processing，责任人=当前医护；已处理不回退。 */
+    /**
+     * 认领待办：状态 processing，责任人=当前医护；已处理不回退。
+     * 已被他人认领时拒绝（不再静默抢单），本人重复认领幂等返回首次认领。
+     */
     public Map<String, Object> claimNotification(String token, String taskId) {
         Document session = staffService.requireStaff(token);
         String id = requireTaskId(taskId);
         Document existing = taskState(id);
         if (existing != null && isProcessed(existing)) {
             return taskOut(id, "processed", existing);
+        }
+        if (existing != null && "processing".equals(existing.getString("status"))
+                && existing.getString("claimedBy") != null) {
+            if (isClaimedByMe(existing, session)) {
+                return taskOut(id, "processing", existing);
+            }
+            throw new IllegalArgumentException("待办已被他人认领");
         }
         String now = Instant.now().toString();
         Document set = new Document()
@@ -1005,13 +1204,20 @@ public class StaffExtrasService {
                 .append("assignee", session.getString("trueName"))
                 .append("staffId", session.getString("staffId"))
                 .append("updatedAt", now);
-        app.getCollection("staff_task_processes").updateOne(
-                new Document("taskId", id),
-                new Document("$set", set)
-                        .append("$setOnInsert", new Document("_id", UUID.randomUUID().toString())
-                                .append("taskId", id)
-                                .append("createdAt", now)),
-                new UpdateOptions().upsert(true));
+        // CAS upsert：仅当状态不是 processed/processing 时生效。并发认领/
+        // 处理输家 duplicate key 后重试无匹配，回读赢家状态决定返回。
+        boolean applied = taskCasUpsert(id,
+                new Document("$nin", List.of("processed", "processing")), set, now);
+        if (!applied) {
+            Document again = taskState(id);
+            if (again != null && isProcessed(again)) {
+                return taskOut(id, "processed", again);
+            }
+            if (again != null && isClaimedByMe(again, session)) {
+                return taskOut(id, "processing", again);
+            }
+            throw new IllegalArgumentException("待办已被他人认领");
+        }
         auditTask("staff_task_claim", id, session, "processing");
         Map<String, Object> out = taskOut(id, "processing", set);
         out.put("claimedBy", session.getString("trueName"));
@@ -1037,6 +1243,16 @@ public class StaffExtrasService {
         if (existing != null && isProcessed(existing)) {
             throw new IllegalArgumentException("待办已处理，不能转交");
         }
+        requireNotClaimedByOther(existing, session);
+        // 同一转交重复提交幂等返回，不重复审计。
+        if (existing != null && "pending".equals(existing.getString("status"))
+                && toStaff.equals(existing.getString("assignee"))
+                && java.util.Objects.equals(session.getString("trueName"),
+                        existing.getString("transferredFrom"))) {
+            Map<String, Object> dup = taskOut(id, "pending", existing);
+            dup.put("duplicated", true);
+            return dup;
+        }
         String now = Instant.now().toString();
         Document set = new Document()
                 .append("status", "pending")
@@ -1047,13 +1263,16 @@ public class StaffExtrasService {
                 .append("claimedAt", null)
                 .append("staffId", session.getString("staffId"))
                 .append("updatedAt", now);
-        app.getCollection("staff_task_processes").updateOne(
-                new Document("taskId", id),
-                new Document("$set", set)
-                        .append("$setOnInsert", new Document("_id", UUID.randomUUID().toString())
-                                .append("taskId", id)
-                                .append("createdAt", now)),
-                new UpdateOptions().upsert(true));
+        // CAS upsert：已处理待办不能被并发转交打回 pending。
+        boolean applied = taskCasUpsert(id,
+                new Document("$ne", "processed"), set, now);
+        if (!applied) {
+            Document again = taskState(id);
+            if (again != null && isProcessed(again)) {
+                throw new IllegalArgumentException("待办已处理，不能转交");
+            }
+            throw new IllegalArgumentException("待办状态已变化，请刷新后重试");
+        }
         auditTask("staff_task_transfer", id, session, "pending");
         Map<String, Object> out = taskOut(id, "pending", set);
         out.put("assignee", toStaff);
@@ -1070,6 +1289,7 @@ public class StaffExtrasService {
         if (existing != null && isProcessed(existing)) {
             return taskOut(id, "processed", existing);
         }
+        requireNotClaimedByOther(existing, session);
         String noteText = body == null || body.get("note") == null
                 ? null : String.valueOf(body.get("note")).trim();
         if (noteText != null && noteText.length() > 500) {
@@ -1083,13 +1303,16 @@ public class StaffExtrasService {
                 .append("processedAt", now)
                 .append("updatedAt", now);
         if (noteText != null && !noteText.isEmpty()) set.append("note", noteText);
-        app.getCollection("staff_task_processes").updateOne(
-                new Document("taskId", id),
-                new Document("$set", set)
-                        .append("$setOnInsert", new Document("_id", UUID.randomUUID().toString())
-                                .append("taskId", id)
-                                .append("createdAt", now)),
-                new UpdateOptions().upsert(true));
+        // CAS upsert：并发处理只有一方生效并写审计，输家回读首次处理结果。
+        boolean applied = taskCasUpsert(id,
+                new Document("$ne", "processed"), set, now);
+        if (!applied) {
+            Document again = taskState(id);
+            if (again != null && isProcessed(again)) {
+                return taskOut(id, "processed", again);
+            }
+            throw new IllegalArgumentException("待办状态已变化，请刷新后重试");
+        }
         auditTask("staff_task_process", id, session, "processed");
         Map<String, Object> out = taskOut(id, "processed", set);
         out.put("processedBy", session.getString("trueName"));
@@ -1097,11 +1320,83 @@ public class StaffExtrasService {
         return out;
     }
 
+    /**
+     * 待办状态 CAS upsert：filter 带状态条件，唯一索引 taskId 下并发输家
+     * duplicate key 后由 MongoWrites 重试普通 update；无匹配返回 false，
+     * 调用方回读当前状态决定幂等返回或冲突报错。
+     */
+    private boolean taskCasUpsert(String id, Document statusCondition,
+                                  Document set, String now) {
+        com.mongodb.client.result.UpdateResult result = MongoWrites.upsert(
+                app.getCollection("staff_task_processes"),
+                new Document("taskId", id).append("status", statusCondition),
+                new Document("$set", set)
+                        .append("$setOnInsert", new Document("_id", UUID.randomUUID().toString())
+                                .append("taskId", id)
+                                .append("createdAt", now)));
+        return MongoWrites.matched(result) > 0 || MongoWrites.upserted(result);
+    }
+
+    /**
+     * 人员字段姓名匹配：精确相等，或姓名+职称后缀（张三医生/张三主任）。
+     * 不做任意子串匹配，避免短名命中他人全名（张三 命中 张三丰）。
+     */
+    static boolean nameMatchesPersonnel(String name, String value) {
+        if (name == null || value == null) return false;
+        String v = value.trim();
+        if (v.equals(name)) return true;
+        if (!v.startsWith(name)) return false;
+        String suffix = v.substring(name.length()).trim();
+        return List.of("医生", "主任", "副主任", "护士长", "护士",
+                "教授", "副教授", "主治医师", "住院医师", "医师").contains(suffix);
+    }
+
+    private boolean isClaimedByMe(Document state, Document session) {
+        return StaffIdentity.samePerson(session.getString("staffId"),
+                session.getString("trueName"),
+                state.getString("staffId"), state.getString("claimedBy"));
+    }
+
+    /** 已被他人认领（processing 且认领人不是我）时禁止处理/转交。 */
+    private void requireNotClaimedByOther(Document existing, Document session) {
+        if (existing != null
+                && "processing".equals(existing.getString("status"))
+                && existing.getString("claimedBy") != null
+                && !isClaimedByMe(existing, session)) {
+            throw new ApiException(403, "待办已被他人认领，不能处理或转交");
+        }
+    }
+
+    /**
+     * 待办 id 白名单：只接受 notifications() 确定性生成的 id 形态，
+     * 防止任意 id 预处理/预认领未来待办（如提前把明日核查待办标已处理
+     * 使其不再提醒）。日期型 id 不得为未来日期。
+     */
+    static boolean isKnownTaskId(String id, java.time.LocalDate today) {
+        if (id == null) return false;
+        java.util.regex.Matcher dated = java.util.regex.Pattern.compile(
+                "^staff-(urgent|pending|visit-pending|completeness)"
+                        + "-(\\d{4}-\\d{2}-\\d{2})$").matcher(id);
+        if (dated.matches()) {
+            try {
+                return !java.time.LocalDate.parse(dated.group(2)).isAfter(today);
+            } catch (Exception e) {
+                return false;
+            }
+        }
+        return id.matches("^staff-check-[A-Za-z0-9_-]{1,64}$")
+                || id.matches("^staff-(handover|consult)-pending-[A-Za-z0-9_-]{1,64}$");
+    }
+
     private String requireTaskId(String taskId) {
         if (taskId == null || taskId.isBlank()) {
             throw new IllegalArgumentException("缺少待办 id");
         }
-        return taskId.trim();
+        String id = taskId.trim();
+        if (!isKnownTaskId(id, java.time.LocalDate.now(ZONE))) {
+            throw new IllegalArgumentException("待办 id 不合法");
+        }
+        return id;
     }
 
     private Document taskState(String taskId) {
@@ -1169,7 +1464,9 @@ public class StaffExtrasService {
     }
 
     /** 今日待接（未完成/未取消）手术中资料不完整的台次（批量查询）。 */
-    private List<Map<String, Object>> incompleteToday(List<Map<String, Object>> rows) {
+    private List<Map<String, Object>> incompleteToday(
+            List<Map<String, Object>> rows,
+            Map<String, Set<String>> preloadedChecks) {
         List<Map<String, Object>> pendingRows = new ArrayList<>();
         List<String> operIds = new ArrayList<>();
         for (Map<String, Object> r : rows) {
@@ -1192,18 +1489,8 @@ public class StaffExtrasService {
                         k -> new LinkedHashMap<>()).put(coll, d);
             }
         }
-        Map<String, Set<String>> checksByOper = new HashMap<>();
-        List<Document> checks = app.find(new Query(Criteria.where("operId").in(operIds)),
-                Document.class, "preop_checks");
-        if (checks != null) {
-            for (Document d : checks) {
-                if (Boolean.TRUE.equals(d.getBoolean("checked"))
-                        && CHECK_ITEMS.contains(d.getString("item"))) {
-                    checksByOper.computeIfAbsent(d.getString("operId"),
-                            k -> new HashSet<>()).add(d.getString("item"));
-                }
-            }
-        }
+        Map<String, Set<String>> checksByOper = preloadedChecks == null
+                ? checkedItemsByOper(operIds) : preloadedChecks;
         Set<String> acked = operIdsInApp("prep_acknowledgements", operIds);
         Map<String, String> questionnaireByOper = new HashMap<>();
         List<Document> questionnaires = app.find(
@@ -1462,7 +1749,7 @@ public class StaffExtrasService {
         }
     }
 
-    private Map<String, Object> rowOf(Document op) {
+    private Map<String, Object> rowOf(Document op, Object phaseLabel) {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("operId", ProgressService.idToString(op.get("_id")));
         Document patient = op.get("patient", Document.class);
@@ -1486,7 +1773,7 @@ public class StaffExtrasService {
             row.put("operRoom", schedule.getString("operRoom"));
             row.put("mazuiMethod", schedule.getString("mazuiMethod"));
         }
-        row.put("phaseLabel", progress.buildTimeline(op).get("phaseLabel"));
+        row.put("phaseLabel", phaseLabel);
         return row;
     }
 }

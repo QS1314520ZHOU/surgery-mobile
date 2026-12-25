@@ -11,6 +11,9 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * 可选大模型层测试：mock HTTP，不连真实模型。
@@ -104,9 +107,9 @@ class LlmServiceTest {
     @Test
     void medicalQuestionNeverCallsModel() {
         MockHttp http = new MockHttp(b -> "{\"response\":\"不应出现\"}");
-        AppHelpController controller = new AppHelpController(
+        AppHelpController controller = appHelp(
                 new KnowledgeService(), ollama(http, true));
-        var resp = controller.help(Map.of("question", "我该吃什么药"));
+        var resp = controller.help(Map.of("question", "我该吃什么药"), "token");
         assertEquals("guide", resp.getData().get("mode"));
         assertEquals(0, http.calls.get());
     }
@@ -115,9 +118,9 @@ class LlmServiceTest {
     void appHelpFallsBackToRetrievalWhenModelUnavailable() {
         // 种子条目为 pending（未审核），不参与模型生成，回退检索拼接
         MockHttp http = new MockHttp(b -> "{\"response\":\"不应出现\"}");
-        AppHelpController controller = new AppHelpController(
+        AppHelpController controller = appHelp(
                 new KnowledgeService(), ollama(http, true));
-        var resp = controller.help(Map.of("question", "禁食禁饮要注意什么"));
+        var resp = controller.help(Map.of("question", "禁食禁饮要注意什么"), "token");
         assertEquals("retrieval", resp.getData().get("mode"));
         assertFalse(((List<?>) resp.getData().get("sources")).isEmpty());
         assertEquals(0, http.calls.get());
@@ -233,9 +236,9 @@ class LlmServiceTest {
                         org.mockito.ArgumentMatchers.eq("knowledge_entries")))
                 .thenReturn(List.of(doc));
         MockHttp http = new MockHttp(b -> "{\"response\":\"按已审核资料，每日两次。\"}");
-        AppHelpController controller = new AppHelpController(
+        AppHelpController controller = appHelp(
                 new KnowledgeService(app), ollama(http, true));
-        var resp = controller.help(Map.of("question", "康复操怎么做"));
+        var resp = controller.help(Map.of("question", "康复操怎么做"), "token");
         assertEquals("llm", resp.getData().get("mode"));
         assertEquals("qwen2.5:7b", resp.getData().get("model"));
         assertTrue(String.valueOf(resp.getData().get("answer")).contains("不替代医嘱"));
@@ -243,4 +246,13 @@ class LlmServiceTest {
         // prompt 含资料正文且限定不得编造
         assertTrue(http.lastBody.contains("每日两次"));
     }
+    /** 带患者鉴权 mock 的 AppHelpController（token 任意有效）。 */
+    private AppHelpController appHelp(KnowledgeService knowledge, LlmService llm) {
+        PatientService patient = mock(PatientService.class);
+        when(patient.requireBinding(anyString()))
+                .thenReturn(new org.bson.Document("visitID", "V1"));
+        return new AppHelpController(knowledge, llm, patient,
+                mock(StaffService.class));
+    }
+
 }

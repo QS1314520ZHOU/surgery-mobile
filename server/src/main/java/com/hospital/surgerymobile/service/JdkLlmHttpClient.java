@@ -31,7 +31,7 @@ public class JdkLlmHttpClient implements LlmHttpClient {
         }
         try {
             HttpResponse<String> resp = client.send(builder.build(),
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                    new BoundedBodyHandler(2 * 1024 * 1024));
             if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
                 throw new LlmHttpException("模型接口 HTTP " + resp.statusCode());
             }

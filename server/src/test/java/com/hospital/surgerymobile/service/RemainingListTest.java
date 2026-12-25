@@ -185,11 +185,9 @@ class RemainingListTest {
 
     @Test
     void batchAssignSkipsUnknownAndDuplicates() {
-        when(patientService.findOperation("op1")).thenReturn(
-                new Document().append("_id", "op1"));
-        when(patientService.findOperation("op2")).thenReturn(
-                new Document().append("_id", "op2"));
-        when(patientService.findOperation("nope")).thenReturn(null);
+        when(patientService.findOperations(anyCollection())).thenReturn(Map.of(
+                "op1", new Document().append("_id", "op1"),
+                "op2", new Document().append("_id", "op2")));
         Map<String, Object> out = extras.batchAssignVisits("token",
                 Map.of("operIds", List.of("op1", "op2", "nope", "op1"),
                         "assignee", "赵六"));

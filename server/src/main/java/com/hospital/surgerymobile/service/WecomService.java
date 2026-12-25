@@ -1,5 +1,7 @@
 package com.hospital.surgerymobile.service;
 
+import org.springframework.beans.factory.annotation.Qualifier;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,7 +34,7 @@ public class WecomService extends AbstractStaffPlatformService {
             "https://qyapi.weixin.qq.com/cgi-bin/message/send";
 
     @Autowired
-    public WecomService(MongoTemplate appTemplate, WechatHttpClient http,
+    public WecomService(@Qualifier("appTemplate") MongoTemplate appTemplate, WechatHttpClient http,
                         StaffService staffService,
                         @Value("${platform.wecom.enabled:false}") boolean enabled,
                         @Value("${platform.wecom.corp-id:}") String corpId,
@@ -44,7 +46,7 @@ public class WecomService extends AbstractStaffPlatformService {
     }
 
     /** 单测构造：注入假 HTTP、配置与时钟。 */
-    WecomService(MongoTemplate appTemplate, WechatHttpClient http,
+    WecomService(@Qualifier("appTemplate") MongoTemplate appTemplate, WechatHttpClient http,
                  StaffService staffService, Config config, LongSupplier clock) {
         super(appTemplate, http, staffService, config, clock);
     }

@@ -1,5 +1,9 @@
 package com.hospital.surgerymobile.service;
 
+import org.springframework.beans.factory.annotation.Qualifier;
+
+import com.hospital.surgerymobile.model.ApiException;
+
 import org.bson.Document;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -31,7 +35,7 @@ public class PatientExtrasService {
     private final WechatService wechat;
 
     @Autowired
-    public PatientExtrasService(MongoTemplate ordbTemplate, MongoTemplate appTemplate,
+    public PatientExtrasService(@Qualifier("ordbTemplate") MongoTemplate ordbTemplate, @Qualifier("appTemplate") MongoTemplate appTemplate,
                                 PatientService patientService, ProgressService progress,
                                 PatientFlowService flow, WechatService wechat) {
         this.ordb = ordbTemplate;
@@ -43,7 +47,7 @@ public class PatientExtrasService {
     }
 
     /** 单测/旧构造兼容。 */
-    public PatientExtrasService(MongoTemplate ordbTemplate, MongoTemplate appTemplate,
+    public PatientExtrasService(@Qualifier("ordbTemplate") MongoTemplate ordbTemplate, @Qualifier("appTemplate") MongoTemplate appTemplate,
                                 PatientService patientService, ProgressService progress,
                                 PatientFlowService flow) {
         this(ordbTemplate, appTemplate, patientService, progress, flow, null);
@@ -53,9 +57,9 @@ public class PatientExtrasService {
     public Map<String, Object> consult(String token, String operId) {
         Document b = patientService.requireBinding(token);
         Document op = patientService.findOperation(operId);
-        if (op == null) throw new IllegalArgumentException("手术记录不存在");
-        if (!b.getString("visitID").equals(op.getString("visitID"))) {
-            throw new SecurityException("无权查看");
+        if (op == null) throw new ApiException(404, "手术记录不存在");
+        if (!PatientService.ownsOperation(b, op)) {
+            throw new ApiException(403, "无权查看");
         }
         String id = ProgressService.idToString(op.get("_id"));
         Map<String, Object> out = new LinkedHashMap<>();
@@ -109,9 +113,9 @@ public class PatientExtrasService {
     public Map<String, Object> waiting(String token, String operId) {
         Document b = patientService.requireBinding(token);
         Document op = patientService.findOperation(operId);
-        if (op == null) throw new IllegalArgumentException("手术记录不存在");
-        if (!b.getString("visitID").equals(op.getString("visitID"))) {
-            throw new SecurityException("无权查看");
+        if (op == null) throw new ApiException(404, "手术记录不存在");
+        if (!PatientService.ownsOperation(b, op)) {
+            throw new ApiException(403, "无权查看");
         }
         Map<String, Object> t = progress.buildTimeline(op);
         Document patient = op.get("patient", Document.class);
@@ -174,14 +178,13 @@ public class PatientExtrasService {
             throw new IllegalArgumentException("请选择手术后提交随访");
         }
         Document op = patientService.findOperation(operId);
-        if (op == null) throw new IllegalArgumentException("手术记录不存在");
-        if (!b.getString("visitID").equals(op.getString("visitID"))) {
-            throw new SecurityException("无权为该手术提交随访");
+        if (op == null) throw new ApiException(404, "手术记录不存在");
+        if (!PatientService.ownsOperation(b, op)) {
+            throw new ApiException(403, "无权为该手术提交随访");
         }
         String canonicalOperId = ProgressService.idToString(op.get("_id"));
-        String idempotencyKey = body.get("idempotencyKey") == null
-                ? null : String.valueOf(body.get("idempotencyKey")).trim();
-        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+        String idempotencyKey = MongoWrites.idempotencyKey(body);
+        if (idempotencyKey != null) {
             Document existing = app.findOne(new Query(Criteria.where("visitID").is(b.getString("visitID"))
                             .and("idempotencyKey").is(idempotencyKey)),
                     Document.class, "patient_surveys");
@@ -197,6 +200,7 @@ public class PatientExtrasService {
         String now = Instant.now().toString();
         Document doc = new Document()
                 .append("visitID", b.getString("visitID"))
+                .append("patientID", b.getString("patientID"))
                 .append("name", b.getString("name"))
                 .append("operId", canonicalOperId)
                 .append("painScore", firstNonNull(body.get("painScore"), body.get("pain")))
@@ -209,11 +213,29 @@ public class PatientExtrasService {
                 .append("note", firstNonNull(body.get("note"), body.get("comment")))
                 .append("submittedAt", now)
                 .append("createdAt", now)
-                .append("_id", UUID.randomUUID().toString());
-        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+                // 带幂等键时确定性 _id + 唯一索引 (visitID,idempotencyKey)：
+                // 上面的预查挡顺序重复，这里挡并发重复（输家回读已有记录）。
+                .append("_id", idempotencyKey == null
+                        ? UUID.randomUUID().toString()
+                        : MongoWrites.deterministicId("patient_survey",
+                                b.getString("visitID"), idempotencyKey));
+        if (idempotencyKey != null) {
             doc.append("idempotencyKey", idempotencyKey);
         }
-        app.getCollection("patient_surveys").insertOne(doc);
+        if (!MongoWrites.insertIdempotent(
+                app.getCollection("patient_surveys"), doc)) {
+            Document existing = app.findOne(new Query(Criteria.where("visitID")
+                            .is(b.getString("visitID"))
+                            .and("idempotencyKey").is(idempotencyKey)),
+                    Document.class, "patient_surveys");
+            Map<String, Object> dup = new LinkedHashMap<>();
+            dup.put("ok", true);
+            dup.put("id", existing == null ? doc.getString("_id")
+                    : existing.getString("_id"));
+            dup.put("duplicated", true);
+            dup.put("thanks", "已收到，祝早日康复");
+            return dup;
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
         out.put("id", doc.getString("_id"));
@@ -228,12 +250,13 @@ public class PatientExtrasService {
 
     public Map<String, Object> surveys(String token) {
         Document b = patientService.requireBinding(token);
-        List<Document> list = app.find(
+        List<Document> list = PatientService.filterOwnedRecords(b, app.find(
                 new Query(Criteria.where("visitID").is(b.getString("visitID")))
                         .with(org.springframework.data.domain.Sort.by(
-                                org.springframework.data.domain.Sort.Direction.DESC, "submittedAt")),
+                                org.springframework.data.domain.Sort.Direction.DESC, "submittedAt"))
+                        .limit(100),
                 Document.class,
-                "patient_surveys");
+                "patient_surveys"));
         List<Map<String, Object>> out = new ArrayList<>();
         for (Document d : list) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -280,9 +303,9 @@ public class PatientExtrasService {
         String operId = body.get("operId") == null ? null : String.valueOf(body.get("operId")).trim();
         if (operId == null || operId.isBlank()) throw new IllegalArgumentException("请选择要授权的手术");
         Document op = patientService.findOperation(operId);
-        if (op == null) throw new IllegalArgumentException("手术记录不存在");
-        if (!b.getString("visitID").equals(op.getString("visitID"))) {
-            throw new SecurityException("无权为该手术创建家属授权");
+        if (op == null) throw new ApiException(404, "手术记录不存在");
+        if (!PatientService.ownsOperation(b, op)) {
+            throw new ApiException(403, "无权为该手术创建家属授权");
         }
         String scope = body.get("scope") == null ? "progress_waiting"
                 : String.valueOf(body.get("scope")).trim();
@@ -309,15 +332,39 @@ public class PatientExtrasService {
         String canonicalOperId = ProgressService.idToString(op.get("_id"));
         Instant now = Instant.now();
         String expiresAt = now.plusSeconds(hours * 3600).toString();
-        app.getCollection("family_shares").insertOne(new Document()
-                .append("_id", UUID.randomUUID().toString())
+        // idempotencyKey：重复创建返回同一授权，不再多发有效分享链接。
+        String idemKey = MongoWrites.idempotencyKey(body);
+        String docId = idemKey == null ? UUID.randomUUID().toString()
+                : MongoWrites.deterministicId("family_share",
+                        b.getString("visitID") + "/" + canonicalOperId, idemKey);
+        Document doc = new Document()
+                .append("_id", docId)
                 .append("shareToken", shareToken)
                 .append("visitID", b.getString("visitID"))
+                .append("patientID", b.getString("patientID"))
                 .append("operId", canonicalOperId)
                 .append("scope", scope)
                 .append("expiresAt", expiresAt)
                 .append("revokedAt", null)
-                .append("createdAt", now.toString()));
+                .append("createdAt", now.toString());
+        if (idemKey != null) doc.append("idempotencyKey", idemKey);
+        if (!MongoWrites.insertIdempotent(
+                app.getCollection("family_shares"), doc)) {
+            Document existing = app.findOne(
+                    new Query(Criteria.where("_id").is(docId)),
+                    Document.class, "family_shares");
+            if (existing == null) {
+                throw new IllegalArgumentException("家属授权创建冲突，请重试");
+            }
+            Map<String, Object> dup = new LinkedHashMap<>();
+            dup.put("shareToken", existing.getString("shareToken"));
+            dup.put("operId", existing.getString("operId"));
+            dup.put("scope", existing.getString("scope"));
+            dup.put("expiresAt", existing.getString("expiresAt"));
+            dup.put("status", shareStatus(existing));
+            dup.put("duplicated", true);
+            return dup;
+        }
         audit("family_share_create", b.getString("visitID"), canonicalOperId, scope, expiresAt);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("shareToken", shareToken);
@@ -325,17 +372,19 @@ public class PatientExtrasService {
         out.put("scope", scope);
         out.put("expiresAt", expiresAt);
         out.put("status", "active");
+        out.put("duplicated", false);
         return out;
     }
 
     /** 我的家属授权列表（仅当前患者）。 */
     public Map<String, Object> familyShares(String token) {
         Document b = patientService.requireBinding(token);
-        List<Document> docs = app.find(
+        List<Document> docs = PatientService.filterOwnedRecords(b, app.find(
                 new Query(Criteria.where("visitID").is(b.getString("visitID")))
                         .with(org.springframework.data.domain.Sort.by(
-                                org.springframework.data.domain.Sort.Direction.DESC, "createdAt")),
-                Document.class, "family_shares");
+                                org.springframework.data.domain.Sort.Direction.DESC, "createdAt"))
+                        .limit(100),
+                Document.class, "family_shares"));
         List<Map<String, Object>> list = new ArrayList<>();
         for (Document d : docs) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -361,14 +410,24 @@ public class PatientExtrasService {
         Document share = app.findOne(new Query(Criteria.where("shareToken").is(shareToken.trim())
                         .and("visitID").is(b.getString("visitID"))),
                 Document.class, "family_shares");
-        if (share == null) throw new ShareAccessException(404, "授权不存在或无权撤销");
+        if (share == null || !PatientService.ownsRecord(b, share)) {
+            throw new ShareAccessException(404, "授权不存在或无权撤销");
+        }
         if (share.getString("revokedAt") == null) {
             String now = Instant.now().toString();
-            app.getCollection("family_shares").updateOne(
-                    new Document("shareToken", shareToken.trim()),
-                    new Document("$set", new Document("revokedAt", now)));
-            audit("family_share_revoke", b.getString("visitID"),
-                    share.getString("operId"), share.getString("scope"), share.getString("expiresAt"));
+            // CAS：仍未撤销且属于本人时才撤销；并发撤销只有一方写审计，
+            // revokedAt 保留首次撤销时间。
+            long modified = MongoWrites.modified(
+                    app.getCollection("family_shares").updateOne(
+                            new Document("shareToken", shareToken.trim())
+                                    .append("visitID", b.getString("visitID"))
+                                    .append("revokedAt", null),
+                            new Document("$set", new Document("revokedAt", now))));
+            if (modified > 0) {
+                audit("family_share_revoke", b.getString("visitID"),
+                        share.getString("operId"), share.getString("scope"),
+                        share.getString("expiresAt"));
+            }
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
@@ -415,7 +474,7 @@ public class PatientExtrasService {
             throw new ShareAccessException(410, "该授权已过期");
         }
         Document op = patientService.findOperation(share.getString("operId"));
-        if (op == null || !share.getString("visitID").equals(op.getString("visitID"))) {
+        if (op == null || !PatientService.ownsOperation(share, op)) {
             throw new ShareAccessException(404, "手术记录不存在");
         }
         Map<String, Object> t = progress.buildTimeline(op);
@@ -469,14 +528,17 @@ public class PatientExtrasService {
      */
     public Map<String, Object> surveyTasks(String token) {
         Document b = patientService.requireBinding(token);
-        List<Document> ops = ordb.find(
+        List<Document> ops = PatientService.filterOwned(b, ordb.find(
                 new Query(Criteria.where("visitID").is(b.getString("visitID")))
                         .with(org.springframework.data.domain.Sort.by(
                                 org.springframework.data.domain.Sort.Direction.DESC, "createTime"))
                         .limit(20),
-                Document.class, "operation");
+                Document.class, "operation"));
         Map<String, String> submittedByOper = new HashMap<>();
-        for (Document d : app.find(new Query(Criteria.where("visitID").is(b.getString("visitID"))),
+        Query surveyQuery = new Query(
+                Criteria.where("visitID").is(b.getString("visitID"))).limit(200);
+        surveyQuery.fields().include("operId", "submittedAt", "createdAt");
+        for (Document d : app.find(surveyQuery,
                 Document.class, "patient_surveys")) {
             String operId = d.getString("operId");
             String at = d.getString("submittedAt") != null
@@ -486,9 +548,11 @@ public class PatientExtrasService {
                         (a, c) -> a.compareTo(c) >= 0 ? a : c);
             }
         }
+        List<Map<String, Object>> timelines = progress.buildTimelines(ops);
         List<Map<String, Object>> list = new ArrayList<>();
-        for (Document op : ops) {
-            Map<String, Object> t = progress.buildTimeline(op);
+        for (int i = 0; i < ops.size(); i++) {
+            Document op = ops.get(i);
+            Map<String, Object> t = timelines.get(i);
             if (!ProgressService.isPostopPhase(String.valueOf(t.get("phase")))) continue;
             String operId = ProgressService.idToString(op.get("_id"));
             Document applied = op.get("appliedInfo", Document.class);
@@ -516,12 +580,21 @@ public class PatientExtrasService {
     /** 解绑：先校验 token 有效，写审计（不记录 token 明文），再删本地会话。 */
     public Map<String, Object> unbind(String token) {
         Document b = patientService.requireBinding(token);
+        // 先删会话再审计：并发解绑只有真正删掉会话的一方写审计/失效微信绑定。
+        long deleted = MongoWrites.deleted(
+                app.getCollection("bindings").deleteMany(
+                        new Document("token", token)));
+        if (deleted == 0) {
+            Map<String, Object> dup = new LinkedHashMap<>();
+            dup.put("ok", true);
+            dup.put("duplicated", true);
+            return dup;
+        }
         app.getCollection("audit_logs").insertOne(new Document()
                 .append("_id", UUID.randomUUID().toString())
                 .append("action", "patient_unbind")
                 .append("visitID", b.getString("visitID"))
                 .append("createdAt", Instant.now().toString()));
-        app.getCollection("bindings").deleteMany(new Document("token", token));
         // 解绑同步失效微信绑定，避免解绑后仍可微信免密登录。
         if (wechat != null) wechat.unbindPatient(b.getString("visitID"));
         Map<String, Object> out = new LinkedHashMap<>();
@@ -537,10 +610,10 @@ public class PatientExtrasService {
         out.put("patientID", b.getString("patientID"));
         out.put("boundAt", b.getString("createdAt"));
         out.put("bindingStatus", "bound");
-        List<Document> ops = ordb.find(
+        // 只计数不拉文档（原全量加载 operation 仅为 size）
+        out.put("surgeryCount", ordb.count(
                 new Query(Criteria.where("visitID").is(b.getString("visitID"))),
-                Document.class, "operation");
-        out.put("surgeryCount", ops.size());
+                "operation"));
         out.put("surveyCount", app.count(
                 new Query(Criteria.where("visitID").is(b.getString("visitID"))),
                 "patient_surveys"));

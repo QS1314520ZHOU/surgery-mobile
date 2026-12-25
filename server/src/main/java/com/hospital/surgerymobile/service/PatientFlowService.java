@@ -1,6 +1,9 @@
 package com.hospital.surgerymobile.service;
 
-import com.mongodb.client.model.UpdateOptions;
+import org.springframework.beans.factory.annotation.Qualifier;
+
+import com.hospital.surgerymobile.model.ApiException;
+
 import org.bson.Document;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -41,7 +44,7 @@ public class PatientFlowService {
     private final ProgressService progress;
     private final PatientService patientService;
 
-    public PatientFlowService(MongoTemplate ordbTemplate, MongoTemplate appTemplate,
+    public PatientFlowService(@Qualifier("ordbTemplate") MongoTemplate ordbTemplate, @Qualifier("appTemplate") MongoTemplate appTemplate,
                               ProgressService progress,
                               PatientService patientService) {
         this.ordb = ordbTemplate;
@@ -54,9 +57,9 @@ public class PatientFlowService {
     public Map<String, Object> prep(String token, String operId) {
         Document binding = patientService.requireBinding(token);
         Document op = patientService.findOperation(operId);
-        if (op == null) throw new IllegalArgumentException("手术记录不存在");
-        if (!binding.getString("visitID").equals(op.getString("visitID"))) {
-            throw new SecurityException("无权查看该手术");
+        if (op == null) throw new ApiException(404, "手术记录不存在");
+        if (!PatientService.ownsOperation(binding, op)) {
+            throw new ApiException(403, "无权查看该手术");
         }
 
         Map<String, Object> timeline = progress.buildTimeline(op);
@@ -129,7 +132,8 @@ public class PatientFlowService {
     private Document latestPrepPublication(String operId) {
         List<Document> docs = app.find(new Query(Criteria.where("operId").is(operId))
                         .with(org.springframework.data.domain.Sort.by(
-                                org.springframework.data.domain.Sort.Direction.DESC, "publishedAt"))
+                                org.springframework.data.domain.Sort.Direction.DESC,
+                                "version", "publishedAt"))
                         .limit(1),
                 Document.class, "prep_publications");
         return docs == null || docs.isEmpty() ? null : docs.get(0);
@@ -149,9 +153,9 @@ public class PatientFlowService {
             throw new IllegalArgumentException("准备事项版本已更新，请刷新后重新确认");
         }
         Document op = patientService.findOperation(operId);
-        if (op == null) throw new IllegalArgumentException("手术记录不存在");
-        if (!binding.getString("visitID").equals(op.getString("visitID"))) {
-            throw new SecurityException("无权确认该手术的准备事项");
+        if (op == null) throw new ApiException(404, "手术记录不存在");
+        if (!PatientService.ownsOperation(binding, op)) {
+            throw new ApiException(403, "无权确认该手术的准备事项");
         }
         String canonicalOperId = ProgressService.idToString(op.get("_id"));
         // S06 按发布版本记录确认：前端可传 publishedVersion/publicationVersion；
@@ -178,10 +182,10 @@ public class PatientFlowService {
         if (publicationVersion != null) {
             filter.append("publicationVersion", publicationVersion);
         }
-        app.getCollection("prep_acknowledgements").updateOne(filter,
+        // 唯一索引下并发确认输家 duplicate key，重试收敛到首次确认记录。
+        MongoWrites.upsert(app.getCollection("prep_acknowledgements"), filter,
                 new Document("$setOnInsert", new Document(filter)
-                        .append("ackedAt", Instant.now().toString())),
-                new UpdateOptions().upsert(true));
+                        .append("ackedAt", Instant.now().toString())));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
         out.put("publishedVersion", publicationVersion);
@@ -355,17 +359,19 @@ public class PatientFlowService {
     public Map<String, Object> richMessages(String token) {
         Document binding = patientService.requireBinding(token);
         String visitID = binding.getString("visitID");
-        List<Document> ops = ordb.find(
+        List<Document> ops = PatientService.filterOwned(binding, ordb.find(
                 new Query(Criteria.where("visitID").is(visitID))
                         .with(org.springframework.data.domain.Sort.by(
                                 org.springframework.data.domain.Sort.Direction.DESC, "createTime"))
                         .limit(5),
                 Document.class,
-                "operation");
+                "operation"));
 
+        List<Map<String, Object>> timelines = progress.buildTimelines(ops);
         List<Map<String, Object>> list = new ArrayList<>();
-        for (Document op : ops) {
-            Map<String, Object> timeline = progress.buildTimeline(op);
+        for (int i = 0; i < ops.size(); i++) {
+            Document op = ops.get(i);
+            Map<String, Object> timeline = timelines.get(i);
             Document schedule = op.get("schedule", Document.class);
             Document applied = op.get("appliedInfo", Document.class);
             String operId = (String) timeline.get("operId");
@@ -420,17 +426,28 @@ public class PatientFlowService {
         }
         list.sort((a, b) -> String.valueOf(b.get("time")).compareTo(String.valueOf(a.get("time"))));
 
+        // 已读/回执只查本批消息 id，不拉该患者全部历史记录
+        List<String> messageIds = new ArrayList<>();
+        for (Map<String, Object> m : list) messageIds.add(String.valueOf(m.get("id")));
         Set<String> readIds = new HashSet<>();
-        List<Document> reads = app.find(new Query(Criteria.where("visitID").is(visitID)),
-                Document.class, "patient_message_reads");
+        Query readsQuery = new Query(new Criteria().andOperator(
+                Criteria.where("visitID").is(visitID),
+                Criteria.where("messageId").in(messageIds)));
+        readsQuery.fields().include("messageId");
+        List<Document> reads = messageIds.isEmpty() ? List.of()
+                : app.find(readsQuery, Document.class, "patient_message_reads");
         if (reads != null) {
             for (Document r : reads) {
                 if (r.getString("messageId") != null) readIds.add(r.getString("messageId"));
             }
         }
         Map<String, String> ackedAtById = new LinkedHashMap<>();
-        List<Document> acks = app.find(new Query(Criteria.where("visitID").is(visitID)),
-                Document.class, "patient_message_acks");
+        Query acksQuery = new Query(new Criteria().andOperator(
+                Criteria.where("visitID").is(visitID),
+                Criteria.where("messageId").in(messageIds)));
+        acksQuery.fields().include("messageId", "ackedAt");
+        List<Document> acks = messageIds.isEmpty() ? List.of()
+                : app.find(acksQuery, Document.class, "patient_message_acks");
         if (acks != null) {
             for (Document a : acks) {
                 if (a.getString("messageId") != null) {
@@ -460,10 +477,9 @@ public class PatientFlowService {
         }
         Document filter = new Document("visitID", binding.getString("visitID"))
                 .append("messageId", messageId.trim());
-        app.getCollection("patient_message_reads").updateOne(filter,
+        MongoWrites.upsert(app.getCollection("patient_message_reads"), filter,
                 new Document("$setOnInsert", new Document(filter)
-                        .append("readAt", Instant.now().toString())),
-                new UpdateOptions().upsert(true));
+                        .append("readAt", Instant.now().toString())));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
         return out;
@@ -489,27 +505,29 @@ public class PatientFlowService {
             ackedAt = existing.getString("ackedAt");
         } else {
             ackedAt = Instant.now().toString();
-            app.getCollection("patient_message_acks").updateOne(filter,
+            // 并发确认：只有真正插入回执的一方写审计，输家回读首次 ackedAt。
+            boolean inserted = MongoWrites.upserted(MongoWrites.upsert(
+                    app.getCollection("patient_message_acks"), filter,
                     new Document("$setOnInsert", new Document(filter)
-                            .append("ackedAt", ackedAt)),
-                    new UpdateOptions().upsert(true));
+                            .append("ackedAt", ackedAt))));
             Document stored = app.findOne(new Query(Criteria.where("visitID").is(visitID)
                             .and("messageId").is(id)),
                     Document.class, "patient_message_acks");
             if (stored != null && stored.getString("ackedAt") != null) {
                 ackedAt = stored.getString("ackedAt");
             }
-            app.getCollection("audit_logs").insertOne(new Document()
-                    .append("_id", java.util.UUID.randomUUID().toString())
-                    .append("action", "patient_message_ack")
-                    .append("visitID", visitID)
-                    .append("messageId", id)
-                    .append("createdAt", ackedAt));
+            if (inserted) {
+                app.getCollection("audit_logs").insertOne(new Document()
+                        .append("_id", java.util.UUID.randomUUID().toString())
+                        .append("action", "patient_message_ack")
+                        .append("visitID", visitID)
+                        .append("messageId", id)
+                        .append("createdAt", ackedAt));
+            }
         }
-        app.getCollection("patient_message_reads").updateOne(filter,
+        MongoWrites.upsert(app.getCollection("patient_message_reads"), filter,
                 new Document("$setOnInsert", new Document(filter)
-                        .append("readAt", ackedAt)),
-                new UpdateOptions().upsert(true));
+                        .append("readAt", ackedAt)));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
         out.put("ackedAt", ackedAt);

@@ -1,8 +1,11 @@
 package com.hospital.surgerymobile.service;
 
+import org.springframework.beans.factory.annotation.Qualifier;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hospital.surgerymobile.model.ApiException;
+import com.hospital.surgerymobile.security.LogSanitizer;
 import org.bson.Document;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -125,7 +128,7 @@ public class WechatService {
 
     @Autowired
     public WechatService(
-            MongoTemplate appTemplate,
+            @Qualifier("appTemplate") MongoTemplate appTemplate,
             WechatHttpClient http,
             PatientService patientService,
             StaffService staffService,
@@ -154,7 +157,7 @@ public class WechatService {
     }
 
     /** 单测构造：注入假 HTTP、配置与时钟。 */
-    WechatService(MongoTemplate appTemplate, WechatHttpClient http,
+    WechatService(@Qualifier("appTemplate") MongoTemplate appTemplate, WechatHttpClient http,
                   PatientService patientService, StaffService staffService,
                   Map<String, AppConfig> configs, LongSupplier clock) {
         this.app = appTemplate;
@@ -321,25 +324,43 @@ public class WechatService {
         }
         String openid = doc.getString("openid");
         String now = Instant.ofEpochMilli(clock.getAsLong()).toString();
+        // 先原子核销票据再写绑定：并发使用同一票据只有一方能绑定，
+        // 中途失败票据也不再可重放（原先写绑定后才标记 used，可并发双绑）。
+        long claimed = MongoWrites.modified(
+                app.getCollection("wechat_bind_tickets").updateOne(
+                        new Document("_id", doc.getString("_id"))
+                                .append("used", false)
+                                .append("expiresAtMillis",
+                                        new Document("$gte", clock.getAsLong())),
+                        new Document("$set", new Document("used", true)
+                                .append("usedAt", now))));
+        if (claimed == 0) {
+            throw new IllegalArgumentException("绑定票据已使用，请重新微信登录");
+        }
         // 同一 openid / 同一主体旧绑定失效，避免串号。
+        String subjectField = APP_PATIENT.equals(name) ? "visitID" : "staffId";
         app.getCollection("wechat_bindings").deleteMany(new Document("app", name)
                 .append("openid", openid));
         app.getCollection("wechat_bindings").deleteMany(new Document("app", name)
-                .append(APP_PATIENT.equals(name) ? "visitID" : "staffId",
-                        subjectId.trim()));
+                .append(subjectField, subjectId.trim()));
         Document binding = new Document()
                 .append("_id", UUID.randomUUID().toString())
                 .append("app", name)
                 .append("openid", openid)
                 .append("status", "active")
                 .append("boundAt", now);
-        binding.append(APP_PATIENT.equals(name) ? "visitID" : "staffId",
-                subjectId.trim());
-        app.getCollection("wechat_bindings").insertOne(binding);
-        app.getCollection("wechat_bind_tickets").updateOne(
-                new Document("_id", doc.getString("_id")),
-                new Document("$set", new Document("used", true)
-                        .append("usedAt", now)));
+        binding.append(subjectField, subjectId.trim());
+        if (!MongoWrites.insertIdempotent(
+                app.getCollection("wechat_bindings"), binding)) {
+            // 并发绑定同一 openid/主体撞唯一索引：清掉冲突绑定后重试一次。
+            app.getCollection("wechat_bindings").deleteMany(
+                    new Document("app", name).append("openid", openid));
+            app.getCollection("wechat_bindings").deleteMany(
+                    new Document("app", name)
+                            .append(subjectField, subjectId.trim()));
+            binding.append("_id", UUID.randomUUID().toString());
+            app.getCollection("wechat_bindings").insertOne(binding);
+        }
         audit("wechat_bind", name, subjectId.trim());
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
@@ -351,17 +372,19 @@ public class WechatService {
     /** 患者解绑时同步失效微信绑定。 */
     public void unbindPatient(String visitID) {
         if (visitID == null || visitID.isBlank()) return;
-        app.getCollection("wechat_bindings").deleteMany(new Document("app", APP_PATIENT)
-                .append("visitID", visitID.trim()));
-        audit("wechat_unbind", APP_PATIENT, visitID.trim());
+        long deleted = MongoWrites.deleted(app.getCollection("wechat_bindings")
+                .deleteMany(new Document("app", APP_PATIENT)
+                        .append("visitID", visitID.trim())));
+        if (deleted > 0) audit("wechat_unbind", APP_PATIENT, visitID.trim());
     }
 
     /** 医护解绑微信（统一认证接入前预留）。 */
     public void unbindStaff(String staffId) {
         if (staffId == null || staffId.isBlank()) return;
-        app.getCollection("wechat_bindings").deleteMany(new Document("app", APP_STAFF)
-                .append("staffId", staffId.trim()));
-        audit("wechat_unbind", APP_STAFF, staffId.trim());
+        long deleted = MongoWrites.deleted(app.getCollection("wechat_bindings")
+                .deleteMany(new Document("app", APP_STAFF)
+                        .append("staffId", staffId.trim())));
+        if (deleted > 0) audit("wechat_unbind", APP_STAFF, staffId.trim());
     }
 
     private String subjectOf(Document binding) {
@@ -461,7 +484,7 @@ public class WechatService {
             }
             out.put("sent", errcode == 0);
             out.put("errcode", errcode);
-            out.put("errmsg", text(node, "errmsg"));
+            out.put("errmsg", LogSanitizer.sanitize(text(node, "errmsg")));
             if (errcode != 0) {
                 out.put("reason", "微信返回 errcode=" + errcode);
             }
@@ -487,14 +510,14 @@ public class WechatService {
                     .append("app", name)
                     .append("openidMasked", mask(openid))
                     .append("templateId", templateId)
-                    .append("page", page)
+                    .append("page", LogSanitizer.sanitize(page))
                     .append("dataKeys", data == null
                             ? List.of() : new ArrayList<>(data.keySet()))
                     .append("status", Boolean.TRUE.equals(result.get("sent"))
                             ? "success" : "failed")
                     .append("errcode", result.get("errcode"))
-                    .append("errmsg", result.get("errmsg"))
-                    .append("reason", result.get("reason"))
+                    .append("errmsg", LogSanitizer.sanitizeValue(result.get("errmsg")))
+                    .append("reason", LogSanitizer.sanitizeValue(result.get("reason")))
                     .append("createdAt",
                             Instant.ofEpochMilli(clock.getAsLong()).toString());
             app.getCollection("wechat_send_logs").insertOne(doc);
@@ -581,7 +604,7 @@ public class WechatService {
         int errcode = node.hasNonNull("errcode")
                 ? node.get("errcode").asInt(0) : 0;
         if (errcode != 0) {
-            String errmsg = text(node, "errmsg");
+            String errmsg = LogSanitizer.sanitize(text(node, "errmsg"));
             throw new ApiException(502, "微信" + what + "失败 errcode=" + errcode
                     + (errmsg == null ? "" : "：" + errmsg));
         }

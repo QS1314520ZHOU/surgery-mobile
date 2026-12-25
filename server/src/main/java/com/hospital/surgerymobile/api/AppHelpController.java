@@ -3,6 +3,8 @@ package com.hospital.surgerymobile.api;
 import com.hospital.surgerymobile.model.ApiResponse;
 import com.hospital.surgerymobile.service.KnowledgeService;
 import com.hospital.surgerymobile.service.LlmService;
+import com.hospital.surgerymobile.service.PatientService;
+import com.hospital.surgerymobile.service.StaffService;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.LinkedHashMap;
@@ -13,22 +15,56 @@ import java.util.Map;
  * A01 知识问答：医疗问题先拦截；检索到已审核资料且大模型可用时，
  * 仅基于资料生成回答（mode=llm，附 sources）；否则回退检索拼接
  * （mode=retrieval）或功能指南（mode=guide）。不发送任何真实病历。
+ *
+ * 鉴权：必须携带患者绑定或医护会话 token（X-Token 头）；角色由 token
+ * 类型决定，不接受请求体自报 role。未鉴权不得调用知识检索与大模型，
+ * 防止匿名滥用模型算力与套取院内知识。
  */
 @RestController
 @RequestMapping("/api/app-help")
 public class AppHelpController {
     private final KnowledgeService knowledge;
     private final LlmService llm;
+    private final PatientService patientService;
+    private final StaffService staffService;
 
-    public AppHelpController(KnowledgeService knowledge, LlmService llm) {
+    public AppHelpController(KnowledgeService knowledge, LlmService llm,
+                             PatientService patientService,
+                             StaffService staffService) {
         this.knowledge = knowledge;
         this.llm = llm == null ? LlmService.disabled() : llm;
+        this.patientService = patientService;
+        this.staffService = staffService;
+    }
+
+    /** token 属于患者绑定返回 patient、属于医护会话返回 staff，均无效返回 null。 */
+    private String roleOf(String token) {
+        if (token == null || token.isBlank()) return null;
+        try {
+            patientService.requireBinding(token);
+            return "patient";
+        } catch (SecurityException ignored) {
+            // 继续尝试医护会话
+        }
+        try {
+            staffService.requireStaff(token);
+            return "staff";
+        } catch (SecurityException ignored) {
+            return null;
+        }
     }
 
     @PostMapping
-    public ApiResponse<Map<String, Object>> help(@RequestBody Map<String, String> request) {
-        String question = request.getOrDefault("question", "").trim();
-        String role = "staff".equals(request.get("role")) ? "staff" : "patient";
+    public ApiResponse<Map<String, Object>> help(
+            @RequestBody(required = false) Map<String, String> request,
+            @RequestHeader(value = "X-Token", required = false) String token) {
+        String role = roleOf(token);
+        if (role == null) {
+            return ApiResponse.error(401, "未登录");
+        }
+        // 空 body / {"question":null} 不再 NPE，统一走下面的 400。
+        String rawQuestion = request == null ? null : request.get("question");
+        String question = rawQuestion == null ? "" : rawQuestion.trim();
         if (question.isEmpty() || question.length() > 300) {
             return ApiResponse.error(400, "请输入 1 至 300 字的功能问题");
         }

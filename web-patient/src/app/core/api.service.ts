@@ -3,8 +3,20 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import { UnreadService } from './unread.service';
 
+/** 创建类请求幂等键：前端生成 UUID，后端按 idempotencyKey 去重防重复落库。 */
+export function withIdem<T extends object>(body: T): T & { idempotencyKey: string } {
+  const existing = (body as { idempotencyKey?: string }).idempotencyKey;
+  const uuid = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+        const r = Math.random() * 16 | 0;
+        return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+      });
+  return { ...body, idempotencyKey: existing || uuid };
+}
+
 export interface ApiResponse<T> { code:number; message:string; data:T; }
-export interface BindReq { visitID:string; name:string; idCardLast4?:string; smsCode?:string; }
+export interface BindReq { visitID:string; name:string; idCardLast4:string; smsCode?:string; }
 export interface SurgerySummary {
   operId:string; name?:string; operName?:string; srcDeptName?:string; planTime?:string;
   operRoom?:string; operIndex?:string; scheduleFlag?:string; urgent?:boolean;
@@ -145,7 +157,7 @@ export class ApiService {
   private http=inject(HttpClient);
   private unread=inject(UnreadService);
 
-  sendSms(req:BindReq){ return this.http.post<ApiResponse<{demoCode:string;maskedPhone:string}>>('/api/patient/sms/send',req); }
+  sendSms(req:Pick<BindReq,'visitID'|'name'>){ return this.http.post<ApiResponse<{demoCode:string;maskedPhone:string}>>('/api/patient/sms/send',req); }
   bind(req:BindReq){ return this.http.post<ApiResponse<{token:string;profile:Record<string,unknown>}>>('/api/patient/bind',req); }
   surgeries(){ return this.http.get<ApiResponse<SurgerySummary[]>>('/api/patient/surgeries'); }
   progress(operId:string){ return this.http.get<ApiResponse<Progress>>('/api/patient/surgeries/progress',{params:{operId}}); }
@@ -178,13 +190,13 @@ export class ApiService {
   }
   submitPreopQuestionnaire(operId:string, answers:PreopAnswers){
     return this.http.post<ApiResponse<PreopQuestionnaire>>(
-      '/api/patient/preop-questionnaire',{operId,answers});
+      '/api/patient/preop-questionnaire',withIdem({operId,answers}));
   }
   rehabDiary(){
     return this.http.get<ApiResponse<{list:RehabDiaryEntry[]}|RehabDiaryEntry[]>>('/api/patient/rehab-diary');
   }
   submitRehabDiary(entry:{operId:string;pain:number;activity:string;note?:string}){
-    return this.http.post<ApiResponse<RehabDiaryEntry>>('/api/patient/rehab-diary',entry);
+    return this.http.post<ApiResponse<RehabDiaryEntry>>('/api/patient/rehab-diary',withIdem(entry));
   }
   profile(){
     return this.http.get<ApiResponse<Profile>>('/api/patient/profile').pipe(
@@ -194,7 +206,7 @@ export class ApiService {
   unbind(){ return this.http.post<ApiResponse<{ok:boolean}>>('/api/patient/unbind',{}); }
   surveys(){ return this.http.get<ApiResponse<{list:SurveyHistory[]}>>('/api/patient/surveys'); }
   submitSurvey(payload:SurveyPayload){
-    return this.http.post<ApiResponse<{ok:boolean;thanks?:string}>>('/api/patient/surveys',payload);
+    return this.http.post<ApiResponse<{ok:boolean;thanks?:string}>>('/api/patient/surveys',withIdem(payload));
   }
   waiting(operId:string){
     return this.http.get<ApiResponse<WaitingInfo>>('/api/patient/surgeries/waiting',{params:{operId}});
@@ -208,13 +220,13 @@ export class ApiService {
   }
   submitConsultMessage(content:string, operId?:string){
     return this.http.post<ApiResponse<ConsultMessage>>('/api/patient/consult-messages',
-      operId ? {operId,content} : {content});
+      withIdem(operId ? {operId,content} : {content}));
   }
   familyShares(){
     return this.http.get<ApiResponse<{list:FamilyShare[]}>>('/api/patient/family-shares');
   }
   createFamilyShare(req:CreateFamilyShareReq){
-    return this.http.post<ApiResponse<FamilyShare>>('/api/patient/family-shares',req);
+    return this.http.post<ApiResponse<FamilyShare>>('/api/patient/family-shares',withIdem(req));
   }
   revokeFamilyShare(shareToken:string){
     return this.http.post<ApiResponse<{ok:boolean;status?:string}>>(

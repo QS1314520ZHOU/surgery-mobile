@@ -196,7 +196,8 @@ class KnowledgeAdminEventsTest {
                         .append("status", "replied").append("repliedAt", recent)
                         .append("operId", "op1")));
         when(ordb.find(any(Query.class), eq(Document.class), eq("operation")))
-                .thenReturn(List.of(new Document().append("_id", "op1")));
+                .thenReturn(List.of(new Document().append("_id", "op1")
+                        .append("visitID", "V1")));
         when(app.find(any(Query.class), eq(Document.class), eq("prep_publications")))
                 .thenReturn(List.of(new Document().append("_id", "p1")
                         .append("operId", "op1").append("publishedAt", recent)));

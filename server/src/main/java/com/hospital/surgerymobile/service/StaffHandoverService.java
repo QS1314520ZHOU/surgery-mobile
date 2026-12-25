@@ -1,5 +1,7 @@
 package com.hospital.surgerymobile.service;
 
+import org.springframework.beans.factory.annotation.Qualifier;
+
 import com.hospital.surgerymobile.model.ApiException;
 import org.bson.Document;
 import org.springframework.data.domain.Sort;
@@ -39,7 +41,7 @@ public class StaffHandoverService {
     private final PlatformNotifyService platforms;
 
     @Autowired
-    public StaffHandoverService(MongoTemplate appTemplate, StaffService staffService,
+    public StaffHandoverService(@Qualifier("appTemplate") MongoTemplate appTemplate, StaffService staffService,
                                 PlatformNotifyService platforms) {
         this.app = appTemplate;
         this.staffService = staffService;
@@ -47,7 +49,7 @@ public class StaffHandoverService {
     }
 
     /** 单测构造：不接平台推送。 */
-    StaffHandoverService(MongoTemplate appTemplate, StaffService staffService) {
+    StaffHandoverService(@Qualifier("appTemplate") MongoTemplate appTemplate, StaffService staffService) {
         this(appTemplate, staffService, null);
     }
 
@@ -149,9 +151,13 @@ public class StaffHandoverService {
         }
 
         String fromStaff = staffName(session);
-        String id = UUID.randomUUID().toString();
+        // idempotencyKey：重复创建只落一条，不重复审计/推送接收人。
+        String idemKey = MongoWrites.idempotencyKey(body);
+        String id = idemKey == null ? UUID.randomUUID().toString()
+                : MongoWrites.deterministicId("staff_handover",
+                        session.getString("staffId"), idemKey);
         String now = Instant.now().toString();
-        app.getCollection("staff_handovers").insertOne(new Document()
+        Document doc = new Document()
                 .append("_id", id)
                 .append("id", id)
                 .append("fromStaff", fromStaff)
@@ -164,13 +170,29 @@ public class StaffHandoverService {
                 .append("status", "pending")
                 .append("createdAt", now)
                 .append("confirmedBy", null)
-                .append("confirmedAt", null));
+                .append("confirmedAt", null);
+        if (idemKey != null) doc.append("idempotencyKey", idemKey);
+        if (!MongoWrites.insertIdempotent(
+                app.getCollection("staff_handovers"), doc)) {
+            Document existing = app.findOne(
+                    new Query(Criteria.where("_id").is(id)),
+                    Document.class, "staff_handovers");
+            Map<String, Object> dup = new LinkedHashMap<>();
+            dup.put("id", id);
+            dup.put("status", existing == null ? "pending"
+                    : existing.getString("status"));
+            dup.put("createdAt", existing == null ? now
+                    : existing.getString("createdAt"));
+            dup.put("duplicated", true);
+            return dup;
+        }
         audit("staff_handover_create", id, session, "pending");
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", id);
         out.put("status", "pending");
         out.put("createdAt", now);
+        out.put("duplicated", false);
         // 企业微信/钉钉推送接收人：已绑定任一平台才发，未配置/未绑定 skipped，
         // 失败只记 platform_send_logs，不影响交接创建。推送不含事项正文与患者信息。
         if (platforms != null && toStaffId != null) {
@@ -200,11 +222,11 @@ public class StaffHandoverService {
         if ("in".equals(wanted)) {
             criteria = receiverCriteria(me, myId);
         } else if ("out".equals(wanted)) {
-            criteria = Criteria.where("fromStaff").is(me);
+            criteria = senderCriteria(me, myId);
         } else {
             criteria = new Criteria().orOperator(
                     receiverCriteria(me, myId),
-                    Criteria.where("fromStaff").is(me));
+                    senderCriteria(me, myId));
         }
         List<Document> docs = app.find(new Query(criteria)
                         .with(Sort.by(Sort.Direction.DESC, "createdAt"))
@@ -238,21 +260,20 @@ public class StaffHandoverService {
             return confirmResult(doc.getString("confirmedAt"));
         }
         String now = Instant.now().toString();
-        // 整单确认视为全部逐项确认：未确认事项补确认人/时间
-        List<Document> items = itemDocs(doc);
-        for (Document item : items) {
-            if (item.getString("confirmedAt") == null) {
-                item.append("confirmedBy", me).append("confirmedAt", now);
-            }
-        }
-        long modified = app.getCollection("staff_handovers").updateOne(
-                new Document("id", id.trim()).append("status", "pending"),
-                new Document("$set", new Document()
-                        .append("status", "confirmed")
-                        .append("confirmedBy", me)
-                        .append("confirmedAt", now)
-                        .append("items", items)))
-                .getModifiedCount();
+        // 整单确认视为全部逐项确认：arrayFilters 只补未确认事项，
+        // 不用读到的 items 快照整组覆盖（并发逐项确认的时间不被改写）。
+        long modified = MongoWrites.modified(
+                app.getCollection("staff_handovers").updateOne(
+                        new Document("id", id.trim()).append("status", "pending"),
+                        new Document("$set", new Document()
+                                .append("status", "confirmed")
+                                .append("confirmedBy", me)
+                                .append("confirmedAt", now)
+                                .append("items.$[u].confirmedBy", me)
+                                .append("items.$[u].confirmedAt", now)),
+                        new com.mongodb.client.model.UpdateOptions()
+                                .arrayFilters(List.of(
+                                        new Document("u.confirmedAt", null)))));
         if (modified == 0) {
             // 并发下已被确认：重读后幂等返回
             Document again = app.findOne(new Query(Criteria.where("id").is(id.trim())),
@@ -286,26 +307,63 @@ public class StaffHandoverService {
         boolean already = itemConfirmedAt != null;
         String now = Instant.now().toString();
         if (!already) {
-            item.append("confirmedBy", me).append("confirmedAt", now);
-            itemConfirmedAt = now;
+            // 定位更新单项（CAS：该项仍未确认才生效），不再整组 items
+            // 读-改-写——并发确认不同事项互不覆盖，同一事项只有一方审计。
+            long modified = MongoWrites.modified(
+                    app.getCollection("staff_handovers").updateOne(
+                            new Document("id", id.trim())
+                                    .append("items." + index + ".confirmedAt", null),
+                            new Document("$set", new Document()
+                                    .append("items." + index + ".confirmedBy", me)
+                                    .append("items." + index + ".confirmedAt", now))));
+            if (modified == 0) {
+                // 并发下该项已被确认：回读后按幂等返回，不重复审计。
+                Document again = app.findOne(
+                        new Query(Criteria.where("id").is(id.trim())),
+                        Document.class, "staff_handovers");
+                if (again != null) {
+                    doc = again;
+                    items = itemDocs(doc);
+                    if (index < items.size()) {
+                        item = items.get(index);
+                        itemConfirmedAt = item.getString("confirmedAt");
+                    }
+                }
+                already = true;
+            } else {
+                item.append("confirmedBy", me).append("confirmedAt", now);
+                itemConfirmedAt = now;
+            }
         }
         long confirmedCount = items.stream()
                 .filter(i -> i.getString("confirmedAt") != null).count();
         boolean allConfirmed = confirmedCount == items.size();
-        Document set = new Document().append("items", items);
         String status = doc.getString("status");
         String confirmedAt = doc.getString("confirmedAt");
         if (allConfirmed && !"confirmed".equals(status)) {
-            status = "confirmed";
-            confirmedAt = now;
-            set.append("status", "confirmed")
-                    .append("confirmedBy", me)
-                    .append("confirmedAt", now);
+            // 全部确认后整单 CAS 置 confirmed（与整单确认并发时只有一方生效）。
+            long modified = MongoWrites.modified(
+                    app.getCollection("staff_handovers").updateOne(
+                            new Document("id", id.trim())
+                                    .append("status", "pending"),
+                            new Document("$set", new Document()
+                                    .append("status", "confirmed")
+                                    .append("confirmedBy", me)
+                                    .append("confirmedAt", now))));
+            if (modified > 0) {
+                status = "confirmed";
+                confirmedAt = now;
+            } else {
+                Document again = app.findOne(
+                        new Query(Criteria.where("id").is(id.trim())),
+                        Document.class, "staff_handovers");
+                if (again != null) {
+                    status = again.getString("status");
+                    confirmedAt = again.getString("confirmedAt");
+                }
+            }
         }
         if (!already) {
-            app.getCollection("staff_handovers").updateOne(
-                    new Document("id", id.trim()),
-                    new Document("$set", set));
             audit("staff_handover_item_confirm", id.trim(), session,
                     allConfirmed ? "confirmed" : "pending");
         }
@@ -322,20 +380,39 @@ public class StaffHandoverService {
         return out;
     }
 
-    /** 接收人匹配：姓名或工号任一命中（旧数据无 toStaffId 时按姓名）。 */
+    /**
+     * 接收人匹配：记录带 toStaffId 时只认工号（同名他人不得确认）；
+     * 无 toStaffId 的旧记录才退回姓名匹配。
+     */
     static boolean isReceiver(Document doc, String me, String myId) {
-        if (me != null && me.equals(doc.getString("toStaff"))) return true;
-        return myId != null && !myId.isBlank()
-                && myId.equals(doc.getString("toStaffId"));
+        String toStaffId = doc.getString("toStaffId");
+        if (toStaffId != null && !toStaffId.isBlank()) {
+            return myId != null && myId.equals(toStaffId);
+        }
+        return me != null && me.equals(doc.getString("toStaff"));
     }
 
-    private Criteria receiverCriteria(String me, String myId) {
-        if (myId == null || myId.isBlank()) {
-            return Criteria.where("toStaff").is(me);
-        }
+    /** 接收人查询条件（与 isReceiver 同口径，供列表/待办/事件共用）。 */
+    static Criteria receiverCriteria(String me, String myId) {
+        return partyCriteria("toStaff", "toStaffId", me, myId);
+    }
+
+    /** 发出人查询条件：带 fromStaffId 只认工号，旧记录退回姓名。 */
+    static Criteria senderCriteria(String me, String myId) {
+        return partyCriteria("fromStaff", "fromStaffId", me, myId);
+    }
+
+    private static Criteria partyCriteria(String nameField, String idField,
+                                          String me, String myId) {
+        Criteria byNameLegacy = new Criteria().andOperator(
+                Criteria.where(nameField).is(me),
+                new Criteria().orOperator(
+                        Criteria.where(idField).exists(false),
+                        Criteria.where(idField).is(null),
+                        Criteria.where(idField).is("")));
+        if (myId == null || myId.isBlank()) return byNameLegacy;
         return new Criteria().orOperator(
-                Criteria.where("toStaff").is(me),
-                Criteria.where("toStaffId").is(myId));
+                Criteria.where(idField).is(myId), byNameLegacy);
     }
 
     /** 事项 Document 列表（兼容旧数据缺 confirmedBy/confirmedAt，Map 形态转 Document）。 */

@@ -1,6 +1,9 @@
 package com.hospital.surgerymobile.service;
 
+import org.springframework.beans.factory.annotation.Qualifier;
+
 import com.hospital.surgerymobile.model.ApiException;
+import com.hospital.surgerymobile.security.StaffIdentity;
 import org.bson.Document;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
@@ -38,9 +41,15 @@ private static final List<String> MEDICAL_PHRASES = List.of(
 
 private final List<Map<String, Object>> entries = buildEntries();
 private final MongoTemplate app;
+// 自定义条目缓存：原每次检索/宣教都全量拉 knowledge_entries（上限 500 条），
+// 问答路径一次请求拉两次。30 秒 TTL + 本机新建/审核时主动失效；
+// 多实例部署时其他实例最迟 30 秒后可见新条目（审核生效可接受延迟）。
+static final long CUSTOM_CACHE_TTL_MILLIS = 30_000L;
+private volatile List<Map<String, Object>> customCache;
+private volatile long customCacheAtMillis;
 
 @Autowired
-public KnowledgeService(MongoTemplate appTemplate) {
+public KnowledgeService(@Qualifier("appTemplate") MongoTemplate appTemplate) {
 this.app = appTemplate;
 }
 
@@ -109,6 +118,7 @@ return search(q, true);
 
 public Map<String, Object> search(String q, boolean includeUnreviewed) {
 String query = q == null? "": q.trim();
+if (query.length() > 100) throw new IllegalArgumentException("搜索关键词过长");
 List<Map<String, Object>> hits = new ArrayList<>();
 if (!query.isEmpty()) {
 for (Map<String, Object> e: searchableEntries(includeUnreviewed)) {
@@ -334,7 +344,10 @@ String stage = validateStage(body.get("stage"));
 String source = optionalText(body.get("source"), "来源", 100);
 if (source == null) source = "院内知识库（医护维护）";
 List<String> keywords = parseKeywords(body.get("keywords"));
-String id = UUID.randomUUID().toString();
+// idempotencyKey：重复新建只落一条，不重复审计。
+String idemKey = MongoWrites.idempotencyKey(body);
+String id = idemKey == null ? UUID.randomUUID().toString()
+: MongoWrites.deterministicId("knowledge_entry", staffId, idemKey);
 String now = Instant.now().toString();
 Document doc = new Document()
 .append("_id", id).append("id", id)
@@ -342,13 +355,24 @@ Document doc = new Document()
 .append("source", source).append("version", "custom-v1")
 .append("keywords", keywords)
 .append("reviewStatus", "pending")
-.append("createdBy", createdBy).append("createdAt", now)
+.append("createdBy", createdBy).append("createdByStaffId", staffId)
+.append("createdAt", now)
 .append("reviewedBy", null).append("reviewedAt", null)
 .append("reviewComment", null).append("updatedAt", now);
-app.getCollection("knowledge_entries").insertOne(doc);
+if (idemKey != null) doc.append("idempotencyKey", idemKey);
+if (!MongoWrites.insertIdempotent(app.getCollection("knowledge_entries"), doc)) {
+Document existing = app.findOne(new Query(Criteria.where("_id").is(id)),
+Document.class, "knowledge_entries");
+Map<String, Object> dup = entryView(docToEntry(existing == null ? doc : existing));
+dup.put("ok", true);
+dup.put("duplicated", true);
+return dup;
+}
+invalidateCustomCache();
 audit("knowledge_entry_create", id, staffId, createdBy, "pending");
 Map<String, Object> out = entryView(docToEntry(doc));
 out.put("ok", true);
+out.put("duplicated", false);
 return out;
 }
 
@@ -372,15 +396,36 @@ String comment = optionalText(body == null ? null : body.get("comment"), "审核
 Document doc = app.findOne(new Query(Criteria.where("id").is(entryId)),
 Document.class, "knowledge_entries");
 if (doc == null) throw new ApiException(404, "知识条目不存在");
+// 四眼原则：创建人不得审核自己的条目（审核通过即对患者可见）。
+if (StaffIdentity.samePerson(staffId, reviewedBy,
+        doc.getString("createdByStaffId"), doc.getString("createdBy"))) {
+throw new ApiException(403, "创建人不能审核自己创建的知识条目");
+}
+// 同一审核结果重复提交幂等返回，不覆盖审核时间、不重复审计。
+if (result.equals(doc.getString("reviewStatus"))
+&& java.util.Objects.equals(comment, doc.getString("reviewComment"))
+&& java.util.Objects.equals(reviewedBy, doc.getString("reviewedBy"))) {
+Map<String, Object> dup = entryView(docToEntry(doc));
+dup.put("ok", true);
+dup.put("duplicated", true);
+return dup;
+}
 String now = Instant.now().toString();
-app.getCollection("knowledge_entries").updateOne(
-new Document("id", entryId),
+// CAS：以读到的 reviewStatus/updatedAt 为版本，并发审核只有一方生效。
+long modified = MongoWrites.modified(app.getCollection("knowledge_entries").updateOne(
+new Document("id", entryId)
+.append("reviewStatus", doc.getString("reviewStatus"))
+.append("updatedAt", doc.getString("updatedAt")),
 new Document("$set", new Document()
 .append("reviewStatus", result)
 .append("reviewedBy", reviewedBy)
 .append("reviewedAt", now)
 .append("reviewComment", comment)
-.append("updatedAt", now)));
+.append("updatedAt", now))));
+if (modified == 0) {
+throw new IllegalArgumentException("知识条目审核状态已变化，请刷新后重试");
+}
+invalidateCustomCache();
 audit("knowledge_entry_review", entryId, staffId, reviewedBy, result);
 doc.append("reviewStatus", result).append("reviewedBy", reviewedBy)
 .append("reviewedAt", now).append("reviewComment", comment)
@@ -443,13 +488,32 @@ return pool;
 }
 
 private List<Map<String, Object>> customEntries() {
+if (app == null) return new ArrayList<>();
+long now = System.currentTimeMillis();
+List<Map<String, Object>> cached = customCache;
+if (cached != null && now - customCacheAtMillis < CUSTOM_CACHE_TTL_MILLIS) {
+return new ArrayList<>(cached);
+}
+synchronized (this) {
+cached = customCache;
+now = System.currentTimeMillis();
+if (cached != null && now - customCacheAtMillis < CUSTOM_CACHE_TTL_MILLIS) {
+return new ArrayList<>(cached);
+}
 List<Map<String, Object>> out = new ArrayList<>();
-if (app == null) return out;
 List<Document> docs = app.find(new Query()
 .with(Sort.by(Sort.Direction.DESC, "updatedAt")).limit(500),
 Document.class, "knowledge_entries");
 if (docs != null) for (Document d : docs) out.add(docToEntry(d));
-return out;
+customCache = out;
+customCacheAtMillis = System.currentTimeMillis();
+return new ArrayList<>(out);
+}
+}
+
+private void invalidateCustomCache() {
+customCache = null;
+customCacheAtMillis = 0L;
 }
 
 static Map<String, Object> docToEntry(Document d) {

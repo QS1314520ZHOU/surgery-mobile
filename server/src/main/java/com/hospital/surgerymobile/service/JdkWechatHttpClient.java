@@ -42,7 +42,7 @@ public class JdkWechatHttpClient implements WechatHttpClient {
     private String send(HttpRequest req) {
         try {
             HttpResponse<String> resp = client.send(req,
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                    new BoundedBodyHandler(1024 * 1024));
             if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
                 // 不回显 URL（可能含 AppSecret/access_token），只报状态码。
                 throw new WechatHttpException("微信接口 HTTP " + resp.statusCode());

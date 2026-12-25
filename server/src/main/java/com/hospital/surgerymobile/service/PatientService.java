@@ -1,6 +1,11 @@
 package com.hospital.surgerymobile.service;
 
+import org.springframework.beans.factory.annotation.Qualifier;
+
+import com.hospital.surgerymobile.model.ApiException;
 import com.hospital.surgerymobile.model.BindRequest;
+import com.hospital.surgerymobile.security.LoginThrottle;
+import com.hospital.surgerymobile.security.SessionExpiry;
 import org.bson.Document;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -10,6 +15,8 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,40 +31,105 @@ public class PatientService {
     private final ProgressService progress;
     private final KnowledgeService knowledge;
     private final String mockCode;
+    private final boolean demoSmsEnabled;
+    private final LoginThrottle throttle = new LoginThrottle();
 
-    public PatientService(MongoTemplate ordbTemplate, MongoTemplate appTemplate,
+    /** 患者绑定 token 有效期（小时），默认 30 天，院方确认后调整。 */
+    @Value("${surgery.session.patient-ttl-hours:720}")
+    private long patientTtlHours = 720;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public PatientService(@Qualifier("ordbTemplate") MongoTemplate ordbTemplate, @Qualifier("appTemplate") MongoTemplate appTemplate,
                           ProgressService progress, KnowledgeService knowledge,
-                          @Value("${surgery.mock-sms-code}") String mockCode) {
+                          @Value("${surgery.mock-sms-code:}") String mockCode,
+                          @Value("${surgery.demo-sms-enabled:false}")
+                          boolean demoSmsEnabled) {
         this.ordb = ordbTemplate;
         this.app = appTemplate;
         this.progress = progress;
         this.knowledge = knowledge;
-        this.mockCode = mockCode;
+        this.mockCode = mockCode == null ? "" : mockCode.trim();
+        this.demoSmsEnabled = demoSmsEnabled;
     }
 
-    /** 本地演示：直接返回固定验证码（无短信通道）。 */
+    /** 兼容旧构造（测试/手工装配）：演示验证码默认关闭。 */
+    public PatientService(@Qualifier("ordbTemplate") MongoTemplate ordbTemplate, @Qualifier("appTemplate") MongoTemplate appTemplate,
+                          ProgressService progress, KnowledgeService knowledge,
+                          String mockCode) {
+        this(ordbTemplate, appTemplate, progress, knowledge, mockCode, false);
+    }
+
+    /** 演示验证码是否可用：开关开启且配置了演示码才返回 demoCode。 */
+    boolean demoSmsActive() {
+        return demoSmsEnabled && !mockCode.isEmpty();
+    }
+
+    /**
+     * 发送短信验证码。无真实短信通道：仅当显式开启演示开关
+     * （surgery.demo-sms-enabled=true 且配置 surgery.mock-sms-code，
+     * 仅限本地联调）才返回 demoCode；默认关闭时如实报 501，
+     * 不伪造已发送、不回任何验证码。
+     */
     public Map<String, Object> sendSms(BindRequest req) {
+        validateBindIdentity(req);
+        if (!demoSmsActive()) {
+            throw new ApiException(501, "短信通道未配置，暂不能发送验证码");
+        }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("maskedPhone", "1**********（演示环境不发送真实短信）");
         m.put("demoCode", mockCode);
         return m;
     }
 
-    public Map<String, Object> bind(BindRequest req) {
+    /** 绑定身份字段校验：sendSms 与 bind 共用，空/超长直接 400。 */
+    private static void validateBindIdentity(BindRequest req) {
+        if (req == null) {
+            throw new IllegalArgumentException("缺少绑定信息");
+        }
         if (req.getVisitID() == null || req.getVisitID().trim().isEmpty()) {
             throw new IllegalArgumentException("请输入住院号");
+        }
+        if (req.getVisitID().trim().length() > 64) {
+            throw new IllegalArgumentException("住院号不合法");
         }
         if (req.getName() == null || req.getName().trim().isEmpty()) {
             throw new IllegalArgumentException("请输入姓名");
         }
-        if (req.getSmsCode() != null && !req.getSmsCode().trim().isEmpty()
-                && !req.getSmsCode().trim().equals(mockCode)) {
-            throw new IllegalArgumentException("验证码错误（演示验证码见发送接口）");
+        if (req.getName().trim().length() > 50) {
+            throw new IllegalArgumentException("姓名不合法");
+        }
+        String last4 = req.getIdCardLast4() == null ? "" : req.getIdCardLast4().trim();
+        if (!last4.isEmpty() && !last4.matches("[0-9]{3}[0-9Xx]")) {
+            throw new IllegalArgumentException("身份证后四位不合法");
+        }
+    }
+
+    public Map<String, Object> bind(BindRequest req) {
+        validateBindIdentity(req);
+        String smsCode = req.getSmsCode() == null ? "" : req.getSmsCode().trim();
+        if (smsCode.length() > 12) {
+            throw new IllegalArgumentException("验证码不合法");
+        }
+        if (!smsCode.isEmpty()) {
+            if (!demoSmsActive()) {
+                // 无短信通道时不能校验验证码：如实 501，不接受任意验证码。
+                // 未传验证码时以身份证后四位为身份证明（见下方 idOk）；
+                // 生产接入短信通道后验证码应改为必填并校验，见审计报告。
+                throw new ApiException(501, "短信通道未配置，暂不能校验验证码");
+            }
+            if (!smsCode.equals(mockCode)) {
+                throw new SecurityException("验证码错误");
+            }
         }
 
         String visitID = req.getVisitID().trim();
+        throttle.check(visitID);
         List<Document> ops = ordb.find(
-                new Query(Criteria.where("visitID").is(visitID)),
+                new Query(Criteria.where("visitID").is(visitID))
+                        .with(org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.DESC,
+                                "createTime"))
+                        .limit(100),
                 Document.class,
                 "operation");
         Document match = null;
@@ -68,16 +140,24 @@ public class PatientService {
             String name = patient.getString("name");
             String socialId = patient.getString("socialId");
             boolean nameOk = req.getName().trim().equals(name);
-            boolean idOk = last4.isEmpty()
-                    || (socialId != null && socialId.endsWith(last4));
+            // 身份证明：ORDB 有身份证号时必须提供后四位且匹配，仅住院号+姓名
+            // 不足以绑定（姓名/住院号可见于腕带与等候大屏）；无身份证号的
+            // 存量记录才允许以已校验的短信验证码兜底（演示码不算证明，
+            // 接入真实短信后该兜底才成立，见上线阻断清单）。
+            boolean idOk = socialId != null && !socialId.isBlank()
+                    ? !last4.isEmpty()
+                            && socialId.toUpperCase().endsWith(last4.toUpperCase())
+                    : demoSmsActive() && !smsCode.isEmpty();
             if (nameOk && idOk) {
                 match = op;
                 break;
             }
         }
         if (match == null) {
-            throw new IllegalArgumentException("未找到匹配的住院手术记录，请核对住院号/姓名/身份证后四位");
+            throttle.recordFailure(visitID);
+            throw new SecurityException("未找到匹配的住院手术记录，请核对住院号/姓名/身份证后四位");
         }
+        throttle.recordSuccess(visitID);
 
         Document patient = match.get("patient", Document.class);
         String token = UUID.randomUUID().toString().replace("-", "");
@@ -87,9 +167,10 @@ public class PatientService {
                 .append("patientID", match.getString("patientID"))
                 .append("name", patient.getString("name"))
                 .append("createdAt", Instant.now().toString())
+                .append("expiresAt", SessionExpiry.expiresAt(
+                        Instant.now(), patientTtlHours))
                 .append("lastAccessAt", Instant.now().toString());
-        app.getCollection("bindings").deleteMany(new Document("visitID", visitID));
-        app.getCollection("bindings").insertOne(binding);
+        replaceBinding(visitID, token, binding);
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("token", token);
@@ -120,14 +201,28 @@ public class PatientService {
                 .append("patientID", match.getString("patientID"))
                 .append("name", patient == null ? null : patient.getString("name"))
                 .append("createdAt", Instant.now().toString())
+                .append("expiresAt", SessionExpiry.expiresAt(
+                        Instant.now(), patientTtlHours))
                 .append("lastAccessAt", Instant.now().toString())
                 .append("via", "wechat");
-        app.getCollection("bindings").deleteMany(new Document("visitID", vid));
-        app.getCollection("bindings").insertOne(binding);
+        replaceBinding(vid, token, binding);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("token", token);
         out.put("profile", profile(match));
         return out;
+    }
+
+    /**
+     * 会话单例原子替换：先清同住院号的其它会话（含历史重复），再 replaceOne
+     * upsert。原 deleteMany+insertOne 在并发绑定下会留下两个有效 token，
+     * 且两步之间无会话；唯一索引 bindings.visitID + duplicate key 重试收敛后
+     * 并发绑定只有一个 token 生效（后到者胜，与单会话语义一致）。
+     */
+    private void replaceBinding(String visitID, String token, Document binding) {
+        app.getCollection("bindings").deleteMany(new Document("visitID", visitID)
+                .append("token", new Document("$ne", token)));
+        MongoWrites.replaceUpsert(app.getCollection("bindings"),
+                new Document("visitID", visitID), binding);
     }
 
     public Document requireBinding(String token) {
@@ -141,10 +236,29 @@ public class PatientService {
         if (b == null) {
             throw new SecurityException("登录已失效，请重新绑定");
         }
-        app.getCollection("bindings").updateOne(
-                new Document("token", token),
-                new Document("$set", new Document("lastAccessAt", Instant.now().toString())));
+        if (SessionExpiry.isExpired(b, patientTtlHours, Instant.now())) {
+            throw new SecurityException("登录已过期，请重新绑定");
+        }
+        // 轮询接口高频调用：lastAccessAt 最多 5 分钟落一次，避免每次鉴权都写库。
+        Instant now = Instant.now();
+        if (shouldTouchLastAccess(b.getString("lastAccessAt"), now)) {
+            app.getCollection("bindings").updateOne(
+                    new Document("token", token),
+                    new Document("$set", new Document("lastAccessAt", now.toString())));
+            b.put("lastAccessAt", now.toString());
+        }
         return b;
+    }
+
+    /** lastAccessAt 缺失/不可解析/距今 >=5 分钟才需要刷新。 */
+    static boolean shouldTouchLastAccess(String lastAccessAt, Instant now) {
+        if (lastAccessAt == null || lastAccessAt.isBlank()) return true;
+        try {
+            return !Instant.parse(lastAccessAt.trim())
+                    .isAfter(now.minusSeconds(5 * 60));
+        } catch (Exception e) {
+            return true;
+        }
     }
 
     public List<Map<String, Object>> mySurgeries(String token) {
@@ -153,11 +267,14 @@ public class PatientService {
                 .with(org.springframework.data.domain.Sort.by(
                         org.springframework.data.domain.Sort.Direction.DESC, "createTime"))
                 .limit(20);
-        List<Document> ops = ordb.find(q, Document.class, "operation");
+        List<Document> ops = filterOwned(b,
+                ordb.find(q, Document.class, "operation"));
+        List<Map<String, Object>> timelines = progress.buildTimelines(ops);
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Document op : ops) {
+        for (int i = 0; i < ops.size(); i++) {
+            Document op = ops.get(i);
             Map<String, Object> row = summary(op);
-            Map<String, Object> timeline = progress.buildTimeline(op);
+            Map<String, Object> timeline = timelines.get(i);
             row.put("phase", timeline.get("phase"));
             row.put("phaseLabel", timeline.get("phaseLabel"));
             out.add(row);
@@ -165,15 +282,80 @@ public class PatientService {
         return out;
     }
 
-    public Map<String, Object> progressOf(String token, String operId) {
-        Document b = requireBinding(token);
+    /**
+     * 患者归属判定：visitID 必须一致；binding 与手术记录都有 patientID 时
+     * 还必须一致（住院号被他人复用/同住院号多患者时防串号）。
+     * 任一侧 patientID 缺失时退回 visitID 判定（存量数据兼容）。
+     */
+    public static boolean ownsOperation(Document binding, Document op) {
+        if (binding == null || op == null) return false;
+        String visitID = binding.getString("visitID");
+        if (visitID == null || !visitID.equals(op.getString("visitID"))) {
+            return false;
+        }
+        String boundPatient = binding.getString("patientID");
+        String opPatient = op.getString("patientID");
+        return boundPatient == null || boundPatient.isBlank()
+                || opPatient == null || opPatient.isBlank()
+                || boundPatient.equals(opPatient);
+    }
+
+    /**
+     * 自有库患者记录归属判定：查询已按 visitID 圈定，此处再防住院号复用——
+     * 记录带 patientID 且与 binding 不一致则不属于当前患者；
+     * 旧记录无 patientID 时兼容放行（上线前应清理/回填，见阻断清单）。
+     */
+    public static boolean ownsRecord(Document binding, Document record) {
+        if (binding == null || record == null) return false;
+        String recordVisit = record.getString("visitID");
+        if (recordVisit != null && !recordVisit.equals(binding.getString("visitID"))) {
+            return false;
+        }
+        String boundPatient = binding.getString("patientID");
+        String recordPatient = record.getString("patientID");
+        return boundPatient == null || boundPatient.isBlank()
+                || recordPatient == null || recordPatient.isBlank()
+                || boundPatient.equals(recordPatient);
+    }
+
+    /** 自有库记录列表过滤（ownsRecord 口径）。 */
+    public static List<Document> filterOwnedRecords(Document binding,
+                                                    List<Document> records) {
+        List<Document> out = new ArrayList<>();
+        if (records != null) {
+            for (Document r : records) {
+                if (ownsRecord(binding, r)) out.add(r);
+            }
+        }
+        return out;
+    }
+
+    /** 列表查询后过滤掉 patientID 不一致的手术（住院号复用防串号）。 */
+    public static List<Document> filterOwned(Document binding, List<Document> ops) {
+        List<Document> out = new ArrayList<>();
+        if (ops != null) {
+            for (Document op : ops) {
+                if (ownsOperation(binding, op)) out.add(op);
+            }
+        }
+        return out;
+    }
+
+    /** 按 operId 取手术并校验归属：不存在 404、无权 403。患者端统一入口。 */
+    public Document requireOwnedOperation(Document binding, String operId) {
         Document op = findOperation(operId);
         if (op == null) {
-            throw new IllegalArgumentException("手术记录不存在");
+            throw new ApiException(404, "手术记录不存在");
         }
-        if (!b.getString("visitID").equals(op.getString("visitID"))) {
-            throw new SecurityException("无权查看该手术");
+        if (!ownsOperation(binding, op)) {
+            throw new ApiException(403, "无权查看该手术");
         }
+        return op;
+    }
+
+    public Map<String, Object> progressOf(String token, String operId) {
+        Document b = requireBinding(token);
+        Document op = requireOwnedOperation(b, operId);
         Map<String, Object> out = progress.buildTimeline(op);
         out.put("patient", profile(op));
         return out;
@@ -200,6 +382,75 @@ public class PatientService {
                 "operation");
     }
 
+    /**
+     * 批量版 findOperation：至多 3 次 $in 查询（ObjectId _id / 字符串 _id /
+     * operId 字段，逐级只查未命中者），优先级与单查一致。
+     * 返回 map 以入参 id（trim 后）为键，未找到的不放入。
+     */
+    public Map<String, Document> findOperations(Collection<String> operIds) {
+        Map<String, Document> out = new HashMap<>();
+        if (operIds == null || operIds.isEmpty()) return out;
+        List<String> wanted = new ArrayList<>();
+        for (String raw : operIds) {
+            if (raw == null || raw.trim().isEmpty()) continue;
+            String id = raw.trim();
+            if (!wanted.contains(id)) wanted.add(id);
+        }
+        if (wanted.isEmpty()) return out;
+
+        List<org.bson.types.ObjectId> oids = new ArrayList<>();
+        Map<String, String> oidToId = new HashMap<>();
+        for (String id : wanted) {
+            if (id.matches("[0-9a-fA-F]{24}")) {
+                org.bson.types.ObjectId oid = new org.bson.types.ObjectId(id);
+                oids.add(oid);
+                oidToId.put(oid.toHexString(), id);
+            }
+        }
+        if (!oids.isEmpty()) {
+            List<Document> docs = ordb.find(
+                    new Query(Criteria.where("_id").in(oids)),
+                    Document.class, "operation");
+            if (docs != null) {
+                for (Document d : docs) {
+                    String key = oidToId.get(
+                            ProgressService.idToString(d.get("_id")));
+                    if (key != null) out.putIfAbsent(key, d);
+                }
+            }
+        }
+        List<String> missing = new ArrayList<>();
+        for (String id : wanted) if (!out.containsKey(id)) missing.add(id);
+        if (!missing.isEmpty()) {
+            List<Document> docs = ordb.find(
+                    new Query(Criteria.where("_id").in(missing)),
+                    Document.class, "operation");
+            if (docs != null) {
+                for (Document d : docs) {
+                    String key = ProgressService.idToString(d.get("_id"));
+                    if (key != null && missing.contains(key)) {
+                        out.putIfAbsent(key, d);
+                    }
+                }
+            }
+        }
+        missing.removeIf(out::containsKey);
+        if (!missing.isEmpty()) {
+            List<Document> docs = ordb.find(
+                    new Query(Criteria.where("operId").in(missing)),
+                    Document.class, "operation");
+            if (docs != null) {
+                for (Document d : docs) {
+                    String key = d.getString("operId");
+                    if (key != null && missing.contains(key)) {
+                        out.putIfAbsent(key, d);
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
     /** 分阶段宣教（与知识检索同源）。内容待院方审核，不替代医嘱。 */
     public Map<String, Object> education(String token, String stage) {
         requireBinding(token);
@@ -221,9 +472,14 @@ public class PatientService {
         Document b = requireBinding(token);
         List<Map<String, Object>> list = new ArrayList<>();
         List<Document> ops = ordb.find(
-                new Query(Criteria.where("visitID").is(b.getString("visitID"))),
+                new Query(Criteria.where("visitID").is(b.getString("visitID")))
+                        .with(org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.DESC,
+                                "createTime"))
+                        .limit(5),
                 Document.class,
                 "operation");
+        ops = filterOwned(b, ops);
         if (!ops.isEmpty()) {
             Map<String, Object> t = progress.buildTimeline(ops.get(0));
             Map<String, Object> m = new LinkedHashMap<>();

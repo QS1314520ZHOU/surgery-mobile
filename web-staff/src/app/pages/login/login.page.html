@@ -7,7 +7,7 @@
     <form class="form-panel" (ngSubmit)="submit()">
       <div class="login-brand"><span class="ico-block tone-blue"><ui-icon name="pulse" /></span><span><strong>手麻账号登录</strong><small>医护工作台 · 排班 / 患者 / 待办</small></span></div>
       <div class="field">
-        <label for="login-name">工号 / 登录名 / 姓名 <span class="required-mark" aria-hidden="true">*</span></label>
+        <label for="login-name">工号 / 登录名 <span class="required-mark" aria-hidden="true">*</span></label>
         <input id="login-name" name="loginName" [(ngModel)]="loginName" placeholder="手麻系统登录名"
           autocomplete="username" autocapitalize="none" aria-required="true"
           [attr.aria-invalid]="error && !loginName.trim() ? true : null" [disabled]="loading" />

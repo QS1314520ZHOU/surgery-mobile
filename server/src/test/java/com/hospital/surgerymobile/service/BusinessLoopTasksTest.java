@@ -61,7 +61,7 @@ class BusinessLoopTasksTest {
     void claimSetsProcessingAndAssignee() {
         when(app.findOne(any(Query.class), eq(Document.class), eq("staff_task_processes")))
                 .thenReturn(null);
-        Map<String, Object> out = staffExtras.claimNotification("token", "task-1");
+        Map<String, Object> out = staffExtras.claimNotification("token", "staff-check-op1");
         assertEquals("processing", out.get("status"));
         assertEquals("张三", out.get("claimedBy"));
         assertEquals("张三", out.get("assignee"));
@@ -72,11 +72,11 @@ class BusinessLoopTasksTest {
     void claimDoesNotReopenProcessed() {
         when(app.findOne(any(Query.class), eq(Document.class), eq("staff_task_processes")))
                 .thenReturn(new Document()
-                        .append("taskId", "task-1")
+                        .append("taskId", "staff-check-op1")
                         .append("status", "processed")
                         .append("processedBy", "李四")
                         .append("processedAt", "2026-12-24T00:00:00Z"));
-        Map<String, Object> out = staffExtras.claimNotification("token", "task-1");
+        Map<String, Object> out = staffExtras.claimNotification("token", "staff-check-op1");
         assertEquals("processed", out.get("status"));
         assertEquals("李四", out.get("processedBy"));
         verify(collection, never()).updateOne(any(Document.class), any(Document.class), any());
@@ -87,31 +87,31 @@ class BusinessLoopTasksTest {
         when(app.findOne(any(Query.class), eq(Document.class), eq("staff_task_processes")))
                 .thenReturn(null);
         assertThrows(IllegalArgumentException.class,
-                () -> staffExtras.transferNotification("token", "task-1", Map.of()));
+                () -> staffExtras.transferNotification("token", "staff-check-op1", Map.of()));
         Map<String, Object> out = staffExtras.transferNotification(
-                "token", "task-1", Map.of("toStaff", "李四"));
+                "token", "staff-check-op1", Map.of("toStaff", "李四"));
         assertEquals("pending", out.get("status"));
         assertEquals("李四", out.get("assignee"));
         assertEquals("张三", out.get("transferredFrom"));
 
         when(app.findOne(any(Query.class), eq(Document.class), eq("staff_task_processes")))
                 .thenReturn(new Document()
-                        .append("taskId", "task-1")
+                        .append("taskId", "staff-check-op1")
                         .append("status", "processed")
                         .append("processedAt", "2026-12-24T00:00:00Z"));
         assertThrows(IllegalArgumentException.class, () -> staffExtras.transferNotification(
-                "token", "task-1", Map.of("toStaff", "王五")));
+                "token", "staff-check-op1", Map.of("toStaff", "王五")));
     }
 
     @Test
     void processAfterClaimKeepsIdempotent() {
         when(app.findOne(any(Query.class), eq(Document.class), eq("staff_task_processes")))
                 .thenReturn(new Document()
-                        .append("taskId", "task-1")
+                        .append("taskId", "staff-check-op1")
                         .append("status", "processing")
                         .append("claimedBy", "张三")
                         .append("claimedAt", "2026-12-24T00:00:00Z"));
-        Map<String, Object> out = staffExtras.processNotification("token", "task-1", null);
+        Map<String, Object> out = staffExtras.processNotification("token", "staff-check-op1", null);
         assertEquals("processed", out.get("status"));
         verify(collection).updateOne(any(Document.class), any(Document.class), any());
     }
@@ -193,7 +193,7 @@ class BusinessLoopTasksTest {
         timeline.put("phaseLabel", "已排班");
         timeline.put("planTime", "2026-12-25T01:30:00Z");
         timeline.put("nodes", List.of());
-        when(progress.buildTimeline(any(Document.class))).thenReturn(timeline);
+        when(progress.buildTimelines(anyList())).thenReturn(List.of(timeline));
         when(app.find(any(Query.class), eq(Document.class), eq("patient_message_reads")))
                 .thenReturn(List.of());
         when(app.find(any(Query.class), eq(Document.class), eq("patient_message_acks")))
