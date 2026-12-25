@@ -1,3 +1,4 @@
 {
-  "navigationBarTitleText": "医护登录"
+  "navigationBarTitleText": "医护登录",
+  "enablePullDownRefresh": false
 }

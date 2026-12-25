@@ -1,9 +1,11 @@
 
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const prefs = require('../../utils/prefs');
 Page({
-  data: { question: '', sending: false, messages: [
+  data: { question: '', sending: false, fontClass: '', messages: [
     { role: 'assistant', text: '涉及诊断、用药和麻醉方案的问题，请直接咨询医护。' }] },
+  onShow() { this.setData({ fontClass: prefs.fontClass() }); },
   input(e) { this.setData({ question: e.detail.value }); },
   async send() {
     const q = (this.data.question || '').trim();

@@ -1,7 +1,16 @@
 const api = require('../../utils/api');
 Page({
-  data: { user: null },
-  onShow() { if (api.ensureLogin()) this.setData({ user: api.getUser() }); },
+  data: { user: null, loading: true, error: '' },
+  onShow() { this.load(); },
+  onPullDownRefresh() { this.load(); wx.stopPullDownRefresh(); },
+  load() {
+    this.setData({ loading: true, error: '' });
+    if (!api.ensureLogin()) { this.setData({ loading: false, error: '登录状态已失效，请重新登录。' }); return; }
+    const user = api.getUser();
+    if (!user) { this.setData({ loading: false, user: null, error: '未读取到登录信息，请重新登录。' }); return; }
+    this.setData({ loading: false, user });
+  },
+  relogin() { api.clearSession(); wx.reLaunch({ url: '/pages/login/index' }); },
   go(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); },
   logout() {
     wx.showModal({

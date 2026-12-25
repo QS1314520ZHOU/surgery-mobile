@@ -1,3 +1,4 @@
 {
-  "navigationBarTitleText": "智能问答"
+  "navigationBarTitleText": "智能问答",
+  "enablePullDownRefresh": false
 }

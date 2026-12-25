@@ -1,4 +1,16 @@
 <view class="page">
+  <view wx:if="{{loading}}" class="state">
+    <view class="s-ico">◎</view>
+    <view class="s-title">加载中…</view>
+    <view class="s-desc">正在读取登录信息，请稍候。</view>
+  </view>
+  <view wx:elif="{{error}}" class="state err">
+    <view class="s-ico">!</view>
+    <view class="s-title">无法显示个人信息</view>
+    <view class="s-desc">{{error}}</view>
+    <button class="btn ghost" bindtap="relogin">重新登录</button>
+  </view>
+  <block wx:else>
   <view class="hero">
     <view class="row">
       <view class="phase">医护端</view>
@@ -46,4 +58,5 @@
       <view class="e-main"><view class="e-title">数据安全</view><view class="e-desc">患者数据仅限院内工作使用，请勿外传。</view></view></view>
   </view>
   <button class="btn danger-ghost btn-block" bindtap="logout">退出登录</button>
+  </block>
 </view>

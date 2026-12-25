@@ -1,9 +1,10 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const prefs = require('../../utils/prefs');
 Page({
-  data: { loading: true, error: '', invalid: '', view: null, token: '' },
+  data: { loading: true, error: '', invalid: '', view: null, token: '', fontClass: '' },
   onLoad(q) { this.setData({ token: (q && q.token) || '' }); },
-  onShow() { this.load(); },
+  onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
     if (!this.data.token) { this.setData({ loading: false, invalid: '链接缺少授权信息' }); return; }

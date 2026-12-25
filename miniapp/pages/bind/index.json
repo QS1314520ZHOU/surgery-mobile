@@ -1,3 +1,4 @@
 {
-  "navigationBarTitleText": "绑定"
+  "navigationBarTitleText": "绑定",
+  "enablePullDownRefresh": false
 }

@@ -1,12 +1,13 @@
 
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const prefs = require('../../utils/prefs');
 Page({
   data: { loading: true, error: '', surgeries: [], surgeryIndex: 0, shares: [],
-    scope: 'progress_waiting', hours: 72, creating: false, sharePath: '',
+    scope: 'progress_waiting', hours: 72, creating: false, sharePath: '', fontClass: '',
     scopeOpts: [{ v: 'progress_waiting', label: '进度+等候提示' }, { v: 'progress', label: '仅进度' }],
     hourOpts: [{ v: 24, label: '24小时' }, { v: 72, label: '72小时' }, { v: 168, label: '7天' }] },
-  onShow() { this.load(); },
+  onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
     this.setData({ loading: true, error: '' });

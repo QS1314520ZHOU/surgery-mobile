@@ -1,6 +1,8 @@
 const api = require('../../utils/api');
+const prefs = require('../../utils/prefs');
 Page({
-  data: { visitID: '', name: '', idCardLast4: '', smsCode: '', sending: false, binding: false, hint: '' },
+  data: { visitID: '', name: '', idCardLast4: '', smsCode: '', sending: false, binding: false, hint: '', fontClass: '' },
+  onShow() { this.setData({ fontClass: prefs.fontClass() }); },
   input(e) { this.setData({ [e.currentTarget.dataset.k]: e.detail.value }); },
   async sendSms() {
     if (!this.data.visitID || !this.data.name) { wx.showToast({ title: '请先填住院号和姓名', icon: 'none' }); return; }

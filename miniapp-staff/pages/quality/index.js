@@ -40,7 +40,7 @@ Page({
     cancelReasons: [], deptVolume: [], roomUtilization: [], metaText: '',
     byPerson: [], byPersonNote: '', workloadNote: '',
     statsQuestion: '', statsQuerying: false, statsAnswer: null, statsQueryError: '',
-    issues: [], issuesError: '', openCount: 0, notes: {},
+    issues: [], issuesLoading: true, issuesError: '', openCount: 0, notes: {},
     showForm: false, form: { title: '', assignee: '', metricKey: '', detail: '', dueDate: '' }, creating: false },
   onShow() { if (api.ensureLogin()) this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
@@ -69,16 +69,17 @@ Page({
     } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
   async loadIssues() {
+    this.setData({ issuesLoading: true });
     try {
       const data = await api.qualityIssues();
       const issues = ((data && data.list) || []).map(i => Object.assign({}, i, {
         statusLabel: fmt.qualityStatusLabel(i.status),
         tagClass: i.status === 'closed' ? 'mint' : i.status === 'rectified' ? 'amber' : 'danger'
       }));
-      this.setData({ issues, issuesError: '',
+      this.setData({ issues, issuesLoading: false, issuesError: '',
         openCount: data && data.openCount != null ? data.openCount
           : issues.filter(i => i.status !== 'closed').length });
-    } catch (e) { this.setData({ issuesError: e.message || '整改列表加载失败' }); }
+    } catch (e) { this.setData({ issuesLoading: false, issuesError: e.message || '整改列表加载失败' }); }
   },
   onStatsQuestion(e) { this.setData({ statsQuestion: e.detail.value }); },
   askStatsExample(e) {

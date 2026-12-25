@@ -5,7 +5,7 @@
   </view>
   <view wx:if="{{loading}}" class="state loading">加载中…</view>
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
-  <view wx:elif="{{!list.length}}"><view class="empty"><view class="ico lg a">✉</view><view class="et">该分类暂无消息</view><view class="ed">排班、进度与术后提醒会显示在这里。</view></view></view>
+  <view wx:elif="{{!list.length}}"><view class="empty"><view class="ico lg a">✉</view><view class="et">该分类暂无消息</view><view class="ed">排班、进度与术后提醒会显示在这里。</view><button class="btn ghost" bindtap="load">刷新</button></view></view>
   <block wx:else>
     <view wx:for="{{list}}" wx:key="id" class="card msg {{item.read ? 'read' : 'unread'}}"
         data-index="{{index}}" bindtap="tapMessage">

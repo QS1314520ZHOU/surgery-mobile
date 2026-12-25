@@ -1,5 +1,5 @@
 
-<view class="page">
+<view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state loading">加载中…</view>
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button class="btn ghost" bindtap="load">重试</button></view>
   <block wx:else>
