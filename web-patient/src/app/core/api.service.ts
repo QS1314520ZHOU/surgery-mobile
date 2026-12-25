@@ -192,8 +192,10 @@ export class ApiService {
     return this.http.post<ApiResponse<PreopQuestionnaire>>(
       '/api/patient/preop-questionnaire',withIdem({operId,answers}));
   }
-  rehabDiary(){
-    return this.http.get<ApiResponse<{list:RehabDiaryEntry[]}|RehabDiaryEntry[]>>('/api/patient/rehab-diary');
+  /** 后端 operId 必填（无参 400），调用方须先定 operId 再调。 */
+  rehabDiary(operId:string){
+    return this.http.get<ApiResponse<{list:RehabDiaryEntry[]}|RehabDiaryEntry[]>>(
+      '/api/patient/rehab-diary',{params:{operId}});
   }
   submitRehabDiary(entry:{operId:string;pain:number;activity:string;note?:string}){
     return this.http.post<ApiResponse<RehabDiaryEntry>>('/api/patient/rehab-diary',withIdem(entry));

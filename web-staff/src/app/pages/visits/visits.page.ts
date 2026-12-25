@@ -12,7 +12,7 @@ import { IconComponent } from '../../core/icon.component';
 import { TokenService } from '../../core/token.service';
 import { DetailDatePipe, InitialLabelPipe, ListDatePipe, PainLabelPipe, RoomLabelPipe, lengthError } from '../../core/format';
 import { cacheGet, cacheSet } from '../../core/page-cache';
-import { peekPendingVisitDraft, takePendingVisitDraft } from '../../core/ai-draft';
+import { copyAiText, peekPendingVisitDraft, setPendingVisitDraft, takePendingVisitDraft } from '../../core/ai-draft';
 
 /**
  * 术后访视（S08）：待访视列表、问卷回收查看、访视记录与分配。
@@ -58,6 +58,15 @@ export class VisitsPage implements OnInit {
   noteInvalidId = '';
   batchInvalid = false;
 
+  /**
+   * 患者详情「访视记录整理」带入但尚未填入的结果（目标不在当前列表/
+   * 加载失败/合并超限时展示，可编辑复制或放弃，不静默丢失、不自动保存）。
+   */
+  aiPendingOperId = '';
+  aiPendingDraft = '';
+  aiPendingReason = '';
+  aiPendingFeedback = '';
+
   private seq = 0;
 
   get myName(): string {
@@ -71,6 +80,12 @@ export class VisitsPage implements OnInit {
     }
     const cached = cacheGet<{ list: VisitItem[]; pendingCount: number | null; surveyPendingCount: number | null }>(`visits:${this.filter}`);
     if (cached) { this.list = cached.list; this.pendingCount = cached.pendingCount; this.surveyPendingCount = cached.surveyPendingCount; }
+    const pending = peekPendingVisitDraft();
+    if (pending) {
+      this.aiPendingOperId = pending.operId;
+      this.aiPendingDraft = pending.text;
+      this.aiPendingReason = '正在加载访视列表，整理结果将填入对应患者的访视记录（未保存）。';
+    }
     this.load();
   }
 
@@ -100,24 +115,93 @@ export class VisitsPage implements OnInit {
               this.drafts[v.operId] = v.visitNote || '';
             }
           }
-          // 患者详情「访视记录整理」填入：仅填表单待人工确认，不自动保存；消费后即清
-          const pending = peekPendingVisitDraft();
-          if (pending && this.list.some((v) => v.operId === pending.operId)) {
-            this.drafts[pending.operId] = takePendingVisitDraft(pending.operId);
-            this.expandedId = pending.operId;
-            this.actionDone = '整理结果已填入访视记录，未保存，请人工核对后手动记录。';
-          }
+          this.applyPendingVisitDraft();
           cacheSet(`visits:${this.filter}`, { list: this.list, pendingCount: this.pendingCount, surveyPendingCount: this.surveyPendingCount });
         } else {
           this.error = res.message || '加载失败';
+          this.keepPendingVisitDraft('访视列表加载失败，整理结果尚未填入，保留在下方，可复制后手动填写或重试加载。');
         }
       },
       error: (err) => {
         if (seq !== this.seq) return;
         this.loading = false;
         this.error = err?.error?.message || '加载失败，请检查网络后重试';
+        this.keepPendingVisitDraft('访视列表加载失败，整理结果尚未填入，保留在下方，可复制后手动填写或重试加载。');
       },
     });
+  }
+
+  /**
+   * 患者详情「访视记录整理」填入：仅填表单待人工确认，不自动保存。
+   * 已有访视记录保留、整理结果追加其后；目标不在当前列表或合并超
+   * 1000 字时不填入，保留展示供复制/删减，避免静默丢失或覆盖。
+   */
+  private applyPendingVisitDraft(): void {
+    const pending = peekPendingVisitDraft();
+    if (!pending) {
+      this.aiPendingOperId = '';
+      this.aiPendingDraft = '';
+      this.aiPendingReason = '';
+      return;
+    }
+    if (!this.list.some((v) => v.operId === pending.operId)) {
+      this.keepPendingVisitDraft(
+        '该患者不在当前访视列表中（访视列表为近 7 天已完成/术后手术，或当前筛选下无此患者），整理结果尚未填入，保留在下方，可复制后手动填写，或切换筛选后自动填入。'
+      );
+      return;
+    }
+    const text = pending.text.trim();
+    if (!text) {
+      this.keepPendingVisitDraft('整理结果为空，尚未填入，可放弃此结果后重新整理。');
+      return;
+    }
+    const cur = (this.drafts[pending.operId] || '').trim();
+    const next = !cur || cur === text ? text : cur.includes(text) ? cur : `${cur}\n${text}`;
+    if (next.length > 1000) {
+      this.keepPendingVisitDraft(
+        '整理结果与已有访视记录合并后超过 1000 字，尚未填入，保留在下方，请删减后复制手动填写。'
+      );
+      return;
+    }
+    takePendingVisitDraft(pending.operId);
+    this.drafts[pending.operId] = next;
+    this.expandedId = pending.operId;
+    this.aiPendingOperId = '';
+    this.aiPendingDraft = '';
+    this.aiPendingReason = '';
+    this.aiPendingFeedback = '';
+    this.actionDone = cur && cur !== text && !cur.includes(text)
+      ? '整理结果已追加到已有访视记录之后，未保存，请人工核对后手动记录。'
+      : '整理结果已填入访视记录，未保存，请人工核对后手动记录。';
+  }
+
+  private keepPendingVisitDraft(reason: string): void {
+    const pending = peekPendingVisitDraft();
+    if (!pending) return;
+    this.aiPendingOperId = pending.operId;
+    this.aiPendingDraft = pending.text;
+    this.aiPendingReason = reason;
+  }
+
+  /** 未填入整理结果编辑同步回内存暂存，切换筛选后填入的是编辑后文本。 */
+  onAiPendingDraftChange(text: string): void {
+    if (this.aiPendingOperId) setPendingVisitDraft(this.aiPendingOperId, text);
+  }
+
+  async copyAiPendingDraft(): Promise<void> {
+    const ok = await copyAiText(this.aiPendingDraft);
+    this.aiPendingFeedback = ok
+      ? '整理结果已复制，未保存，请粘贴到访视记录后人工核对。'
+      : '复制失败，请长按或选中文本手动复制。';
+  }
+
+  discardAiPendingDraft(): void {
+    if (this.aiPendingOperId) takePendingVisitDraft(this.aiPendingOperId);
+    this.aiPendingOperId = '';
+    this.aiPendingDraft = '';
+    this.aiPendingReason = '';
+    this.aiPendingFeedback = '';
+    this.actionDone = '已放弃未填入的整理结果。';
   }
 
   setFilter(value: VisitFilter): void {

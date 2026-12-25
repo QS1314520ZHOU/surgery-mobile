@@ -18,6 +18,8 @@ export class PatientsPage implements OnInit, OnDestroy {
   private router = inject(Router);
 
   q = '';
+  /** 助手页 AI 总览带入的目标区块（checklist/visit），选患者后透传详情页定位。 */
+  aiTarget = '';
   list: PatientRow[] = [];
   total = 0;
   loading = true;
@@ -27,6 +29,8 @@ export class PatientsPage implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.q = this.route.snapshot.queryParamMap.get('q') || '';
+    const ai = this.route.snapshot.queryParamMap.get('ai');
+    this.aiTarget = ai === 'checklist' || ai === 'visit' ? ai : '';
     const cached = cacheGet<{ list: PatientRow[]; total: number }>(`patients:${this.q.trim()}`);
     if (cached) { this.list = cached.list; this.total = cached.total; }
     this.load();

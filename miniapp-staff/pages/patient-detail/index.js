@@ -29,7 +29,11 @@ Page({
     aiCheck: null, aiCheckBusy: false, aiCheckError: '',
     aiVisitInput: '', aiVisit: null, aiVisitBusy: false, aiVisitError: '', aiVisitInvalid: false
   },
-  onLoad(options) { this.setData({ operId: options.operId || '' }); },
+  onLoad(options) {
+    const operId = (options && options.operId) || '';
+    // 缺患者标识时明确报错，不停在无限加载（AI 入口也在详情内容区内）
+    this.setData(operId ? { operId } : { operId: '', loading: false, error: '缺少患者标识，请从患者列表进入' });
+  },
   onShow() { if (api.ensureLogin() && this.data.operId) this.loadAll(); },
   onPullDownRefresh() { this.loadAll().then(() => wx.stopPullDownRefresh()); },
   async loadAll() {
@@ -356,9 +360,12 @@ Page({
   fillVisitDraft() {
     const text = ((this.data.aiVisit && this.data.aiVisit.draft) || '').trim();
     if (!text) { wx.showToast({ title: '暂无整理结果可填入', icon: 'none', duration: 2500 }); return; }
-    const lenErr = fmt.lenError(text, 500, '访视记录');
+    // 与后端访视记录 note 上限（1000 字）对齐
+    const lenErr = fmt.lenError(text, 1000, '访视记录');
     if (lenErr) { wx.showToast({ title: lenErr + '，请删减后再填入', icon: 'none', duration: 3000 }); return; }
     ai.setPendingVisitDraft(this.data.operId, text);
-    wx.navigateTo({ url: '/pages/visits/index' });
+    wx.navigateTo({ url: '/pages/visits/index',
+      fail: () => { ai.clearPendingVisitDraft();
+        wx.showToast({ title: '打开访视页失败，整理结果仍保留在本页', icon: 'none', duration: 3000 }); } });
   }
 });

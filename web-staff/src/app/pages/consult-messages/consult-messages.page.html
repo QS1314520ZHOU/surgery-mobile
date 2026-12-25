@@ -75,7 +75,7 @@
             <textarea class="visit-note" [id]="'consult-reply-' + m.id" rows="3" maxlength="1000"
               [(ngModel)]="drafts[m.id]" [name]="'reply' + m.id"
               placeholder="回复患者咨询…紧急情况请引导走正式医患沟通渠道"
-              [disabled]="submittingId === m.id" aria-required="true"
+              [disabled]="submittingId === m.id || aiBusyId === m.id" aria-required="true"
               [attr.aria-invalid]="replyInvalidId === m.id ? true : null"
               (ngModelChange)="replyInvalidId = ''"></textarea>
             <p class="char-count">{{ (drafts[m.id] || '').length }}/1000</p>
@@ -87,7 +87,7 @@
                   }
                   @if (meta.questionSummary) { <p>问题摘要：{{ meta.questionSummary }}</p> }
                   @if (meta.note) { <p>{{ meta.note }}</p> }
-                  <p>草稿已填入回复框，请人工核对编辑后手动发送。</p>
+                  <p>草稿在回复框中（已有手写内容保留在其前），请人工核对编辑后手动发送。</p>
                 </div>
               }
               @if (meta.error) { <p class="error ai-error" role="alert">{{ meta.error }}</p> }
@@ -108,17 +108,17 @@
             <input class="visit-note" [id]="'consult-transfer-' + m.id" maxlength="500"
               [(ngModel)]="transferNotes[m.id]" [name]="'transferNote' + m.id"
               [placeholder]="m.transferStatus === 'transferred' ? '办结说明…' : '超出咨询范围的原因…'"
-              [disabled]="submittingId === m.id"
+              [disabled]="submittingId === m.id || aiBusyId === m.id"
               [attr.aria-invalid]="transferInvalidId === m.id ? true : null"
               (ngModelChange)="transferInvalidId = ''" />
             <p class="char-count">{{ (transferNotes[m.id] || '').length }}/500</p>
             <div class="note-actions">
               @if (m.transferStatus === 'transferred') {
                 <button type="button" class="note-link" (click)="transferAct(m, 'resolve')"
-                  [disabled]="!!submittingId">{{ submittingId === m.id ? '办结中…' : '转人工办结' }}</button>
+                  [disabled]="!!submittingId || !!aiBusyId">{{ submittingId === m.id ? '办结中…' : '转人工办结' }}</button>
               } @else {
                 <button type="button" class="note-link" (click)="transferAct(m, 'transfer')"
-                  [disabled]="!!submittingId">{{ submittingId === m.id ? '转交中…' : '超出范围 · 转人工' }}</button>
+                  [disabled]="!!submittingId || !!aiBusyId">{{ submittingId === m.id ? '转交中…' : '超出范围 · 转人工' }}</button>
               }
             </div>
           }

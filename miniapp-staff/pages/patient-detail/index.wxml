@@ -64,7 +64,7 @@
       <view class="sec-head"><view class="ico p">✦</view>
         <view class="sec-main"><view class="h2">术前核查要点</view><view class="sec-sub">生成后逐项人工确认，勾选仅在本页记录</view></view>
         <text wx:if="{{aiCheck}}" class="tag {{aiCheck.modeClass}}">{{aiCheck.modeLabel}}{{aiCheck.model ? ' · ' + aiCheck.model : ''}}</text></view>
-      <view wx:if="{{aiCheckError}}" class="notice danger">{{aiCheckError}}（已有内容已保留）</view>
+      <view wx:if="{{aiCheckError}}" class="notice danger">{{aiCheckError}}（已有内容已保留）<button class="btn sm ghost" loading="{{aiCheckBusy}}" disabled="{{aiCheckBusy}}" bindtap="genAiChecklist" hover-class="is-hover" hover-stay-time="80">重试</button></view>
       <block wx:if="{{aiCheck}}">
         <view wx:if="{{aiCheck.title}}" class="sub-h">{{aiCheck.title}}</view>
         <view wx:if="{{aiCheck.note}}" class="note-block">{{aiCheck.note}}</view>
@@ -78,17 +78,16 @@
           </view>
         </view>
         <view wx:if="{{!aiCheck.items.length && !aiCheck.draft}}" class="empty-inline"><text class="e-ico">○</text><text>未生成核查要点，资料可能不足，请人工核对后重试。</text></view>
-        <block wx:if="{{aiCheck.draft}}">
-          <view class="group-label">要点草稿（可编辑）</view>
-          <textarea placeholder-class="ph" class="textarea ai-draft" placeholder="核查要点草稿" value="{{aiCheck.draft}}"
-            maxlength="10000" bindinput="onAiCheckDraft" />
-          <view class="len-hint">{{aiCheck.draft.length}}/10000</view>
-        </block>
+        <!-- 草稿清空后编辑框保留，可继续输入 -->
+        <view class="group-label">要点草稿（可编辑）</view>
+        <textarea placeholder-class="ph" class="textarea ai-draft" placeholder="核查要点草稿" value="{{aiCheck.draft}}"
+          maxlength="10000" disabled="{{aiCheckBusy}}" bindinput="onAiCheckDraft" />
+        <view class="len-hint">{{aiCheck.draft.length}}/10000</view>
       </block>
       <view wx:else class="empty-inline"><text class="e-ico">○</text><text>尚未生成，点下方按钮按该患者资料生成核查要点。</text></view>
       <view class="btn-row">
         <button class="btn sm mint" loading="{{aiCheckBusy}}" disabled="{{aiCheckBusy}}" bindtap="genAiChecklist" hover-class="is-hover" hover-stay-time="80">{{aiCheckBusy ? '生成中…' : aiCheck ? '重新生成要点' : '生成核查要点'}}</button>
-        <button wx:if="{{aiCheck && aiCheck.draft}}" class="btn sm ghost" disabled="{{aiCheckBusy}}" bindtap="copyAiCheckDraft" hover-class="is-hover" hover-stay-time="80">复制要点</button>
+        <button wx:if="{{aiCheck}}" class="btn sm ghost" disabled="{{aiCheckBusy}}" bindtap="copyAiCheckDraft" hover-class="is-hover" hover-stay-time="80">复制要点</button>
       </view>
     </view>
 
@@ -221,27 +220,25 @@
       <view class="field">
         <label>访视记录文本 <text class="req">*</text></label>
         <textarea placeholder-class="ph" class="textarea ai-input {{aiVisitInvalid ? 'invalid' : ''}}" placeholder="粘贴或输入访视记录，如疼痛、恶心、活动、睡眠等情况"
-          value="{{aiVisitInput}}" maxlength="4000" bindinput="onAiVisitInput" />
+          value="{{aiVisitInput}}" maxlength="4000" disabled="{{aiVisitBusy}}" bindinput="onAiVisitInput" />
         <view class="len-hint">{{aiVisitInput.length}}/4000</view>
       </view>
-      <view wx:if="{{aiVisitError}}" class="notice danger">{{aiVisitError}}（输入与已有结果已保留）</view>
+      <view wx:if="{{aiVisitError}}" class="notice danger">{{aiVisitError}}（输入与已有结果已保留）<button class="btn sm ghost" loading="{{aiVisitBusy}}" disabled="{{aiVisitBusy}}" bindtap="genAiVisit" hover-class="is-hover" hover-stay-time="80">重试</button></view>
       <block wx:if="{{aiVisit}}">
         <view wx:if="{{aiVisit.note}}" class="note-block">{{aiVisit.note}}</view>
         <view wx:if="{{aiVisit.entries.length}}" class="sub-h">结构化条目</view>
         <view wx:for="{{aiVisit.entries}}" wx:key="label" class="kv">
           <text class="k">{{item.label}}</text><text class="v">{{item.value}}</text></view>
         <view wx:if="{{!aiVisit.entries.length && !aiVisit.draft}}" class="empty-inline"><text class="e-ico">○</text><text>未整理出条目，请补充访视文本后重试。</text></view>
-        <block wx:if="{{aiVisit.draft}}">
-          <view class="group-label">整理结果（可编辑，不自动保存）</view>
-          <textarea placeholder-class="ph" class="textarea ai-draft" placeholder="整理结果" value="{{aiVisit.draft}}"
-            maxlength="10000" bindinput="onAiVisitDraft" />
-          <view class="len-hint">{{aiVisit.draft.length}}/10000</view>
-        </block>
+        <view class="group-label">整理结果（可编辑，不自动保存）</view>
+        <textarea placeholder-class="ph" class="textarea ai-draft" placeholder="整理结果" value="{{aiVisit.draft}}"
+          maxlength="10000" disabled="{{aiVisitBusy}}" bindinput="onAiVisitDraft" />
+        <view class="len-hint">{{aiVisit.draft.length}}/10000</view>
       </block>
       <view class="btn-row">
         <button class="btn sm mint" loading="{{aiVisitBusy}}" disabled="{{aiVisitBusy}}" bindtap="genAiVisit" hover-class="is-hover" hover-stay-time="80">{{aiVisitBusy ? '整理中…' : '整理访视记录'}}</button>
-        <button wx:if="{{aiVisit && aiVisit.draft}}" class="btn sm ghost" disabled="{{aiVisitBusy}}" bindtap="copyAiVisitDraft" hover-class="is-hover" hover-stay-time="80">复制结果</button>
-        <button wx:if="{{aiVisit && aiVisit.draft}}" class="btn sm ghost" disabled="{{aiVisitBusy}}" bindtap="fillVisitDraft" hover-class="is-hover" hover-stay-time="80">填入访视记录</button>
+        <button wx:if="{{aiVisit}}" class="btn sm ghost" disabled="{{aiVisitBusy}}" bindtap="copyAiVisitDraft" hover-class="is-hover" hover-stay-time="80">复制结果</button>
+        <button wx:if="{{aiVisit}}" class="btn sm ghost" disabled="{{aiVisitBusy}}" bindtap="fillVisitDraft" hover-class="is-hover" hover-stay-time="80">填入访视记录</button>
       </view>
       <view class="note-block" style="margin:14rpx 0 0">填入后跳转术后访视页，仍需人工核对并手动记录，不自动保存。</view>
     </view>

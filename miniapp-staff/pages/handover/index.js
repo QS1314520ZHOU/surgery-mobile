@@ -83,6 +83,7 @@ Page({
       await api.createHandover({ toStaff: f.toStaff.trim(), toStaffId: f.toStaffId.trim() || undefined,
         shiftDate: f.shiftDate, note: f.note.trim() || undefined, items });
       wx.showToast({ title: '交接已发出' });
+      this._aiFilledNote = '';
       this.setData({ showForm: false, items: [{ title: '', detail: '', priority: 'normal' }],
         form: { toStaff: '', toStaffId: '', shiftDate: fmt.todayStr(), shiftDateText: fmt.fmtDate(fmt.todayStr()), note: '' }, box: 'out' });
       this.load();
@@ -130,13 +131,21 @@ Page({
   fillAiHandover(silent) {
     const draft = ((this.data.aiDraft && this.data.aiDraft.draft) || '').trim();
     if (!draft) { if (!silent) wx.showToast({ title: '暂无草稿可填入', icon: 'none', duration: 2500 }); return; }
-    const lenErr = fmt.lenError(draft, 1000, '整单备注');
+    const cur = this.data.form.note.trim();
+    // 重新生成时替换上次自动填入的草稿段，不重复追加；人工另写的内容保留
+    const prev = this._aiFilledNote || '';
+    let note;
+    if (!cur || cur === draft) note = draft;
+    else if (cur.includes(draft)) note = cur;
+    else if (prev && cur.includes(prev)) note = cur.replace(prev, draft);
+    else note = cur + '\n' + draft;
+    // 按合并后整单备注校验（后端上限 1000 字），不只校验草稿本身
+    const lenErr = fmt.lenError(note, 1000, '整单备注');
     if (lenErr) {
       wx.showToast({ title: lenErr + '，请在草稿区删减后再填入', icon: 'none', duration: 3000 });
       return;
     }
-    const cur = this.data.form.note.trim();
-    const note = !cur || cur === draft || cur.includes(draft) ? (cur || draft) : cur + '\n' + draft;
+    this._aiFilledNote = draft;
     this.setData({ showForm: true, 'form.note': note });
     wx.showToast({ title: '草稿已填入整单备注，未发出', icon: 'none', duration: 2500 });
   }

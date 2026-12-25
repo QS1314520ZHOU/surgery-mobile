@@ -18,10 +18,13 @@ export class RehabDiaryPage implements OnInit {
   submitting=false; error=''; submitted=false;
   private pageCache=inject(PageCacheService);
   private loadSeq=0; private historySeq=0;
+  private historyOperId=''; // 已请求历史的 operId，避免 surgeries 返回后对同一台重复请求
+  private entriesOperId=''; // 当前 entries 所属 operId，换台时清掉避免串台显示
 
   ngOnInit(){
     const cached=this.pageCache.get<{surgeries:SurgerySummary[];operId:string;entries:RehabDiaryEntry[]}>('rehab-diary');
-    if(cached){ this.surgeries=cached.surgeries||[]; this.operId=cached.operId||''; this.entries=cached.entries||[]; }
+    if(cached){ this.surgeries=cached.surgeries||[]; this.operId=cached.operId||''; this.entries=cached.entries||[];
+      this.entriesOperId=this.entries.length?this.operId:''; }
     this.load();
   }
   private saveCache(){
@@ -31,21 +34,33 @@ export class RehabDiaryPage implements OnInit {
     if(!this.surgeries.length) this.loading=true;
     this.loadError='';
     const seq=++this.loadSeq;
+    // 已有 operId（缓存）可并行拉历史；没有则等 surgeries 返回定 operId 后再拉，
+    // 后端 GET /rehab-diary 的 operId 必填，无参必 400
+    if(this.operId) this.loadHistory();
     this.api.surgeries().subscribe({
       next:res=>{
         if(seq!==this.loadSeq) return;
         this.loading=false;
-        if(res.code!==0){ this.loadError=res.message||'加载失败'; return; }
+        if(res.code!==0){ this.loadError=res.message||'加载失败';
+          if(!this.operId) this.historyLoading=false; return; }
         this.surgeries=res.data||[];
         if(!this.surgeries.some(s=>s.operId===this.operId)){
           const postOp=this.surgeries.find(s=>this.isPostOp(s));
           this.operId=(postOp??this.surgeries[0])?.operId||'';
         }
+        if(!this.operId){
+          // 无手术：不调日记接口，显空状态，并清掉可能残留的缓存日记
+          this.entries=[]; this.entriesOperId=''; this.historyOperId='';
+          this.historyLoading=false; this.historyError='';
+        } else if(this.operId!==this.historyOperId){
+          this.loadHistory();
+        }
         this.saveCache();
       },
-      error:err=>{ if(seq!==this.loadSeq) return; this.loading=false; this.loadError=err?.error?.message||'加载失败，请检查网络后重试'; }
+      error:err=>{ if(seq!==this.loadSeq) return; this.loading=false;
+        this.loadError=err?.error?.message||'加载失败，请检查网络后重试';
+        if(!this.operId) this.historyLoading=false; }
     });
-    this.loadHistory();
   }
   private isPostOp(s:SurgerySummary){
     const phase=(s.phase||'').toLowerCase();
@@ -53,21 +68,28 @@ export class RehabDiaryPage implements OnInit {
       || ['已完成','术后','手术结束','返回病房'].some(k=>(s.scheduleFlag||'').includes(k)||(s.phaseLabel||'').includes(k));
   }
   loadHistory(){
+    if(!this.operId){ this.historyLoading=false; return; } // 无手术不调接口（operId 必填）
+    const operId=this.operId;
+    this.historyOperId=operId;
+    if(this.entriesOperId && this.entriesOperId!==operId){ this.entries=[]; this.entriesOperId=''; }
     this.historyError='';
     if(!this.entries.length) this.historyLoading=true;
     const seq=++this.historySeq;
-    this.api.rehabDiary().subscribe({
+    this.api.rehabDiary(operId).subscribe({
       next:res=>{
-        if(seq!==this.historySeq) return;
+        if(seq!==this.historySeq || operId!==this.operId) return;
         this.historyLoading=false;
-        if(res.code!==0){ this.historyError=res.message||'日记加载失败'; return; }
+        if(res.code!==0){ this.historyError=res.message||'日记加载失败'; this.historyOperId=''; return; }
         const data=res.data as {list:RehabDiaryEntry[]}|RehabDiaryEntry[];
         this.entries=Array.isArray(data)?data:(data?.list||[]);
+        this.entriesOperId=operId;
         this.saveCache();
       },
-      error:err=>{ if(seq!==this.historySeq) return; this.historyLoading=false; this.historyError=err?.error?.message||'日记加载失败'; }
+      error:err=>{ if(seq!==this.historySeq || operId!==this.operId) return;
+        this.historyLoading=false; this.historyError=err?.error?.message||'日记加载失败'; this.historyOperId=''; }
     });
   }
+  onOperIdChange(){ this.saveCache(); this.loadHistory(); }
   surgeryName(e:RehabDiaryEntry){
     return e.operName||e.surgeryName
       ||this.surgeries.find(s=>s.operId===e.operId)?.operName||'术后康复';

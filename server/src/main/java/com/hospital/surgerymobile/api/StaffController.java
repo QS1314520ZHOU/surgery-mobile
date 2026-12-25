@@ -759,6 +759,7 @@ public class StaffController {
             @RequestBody(required = false) Map<String, Object> body,
             @RequestHeader(value = "X-Token", required = false) String token) {
         try {
+            ai.requireStaff(token);
             return ApiResponse.ok(ai.preopChecklist(token, bodyText(body, "operId")));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
@@ -774,6 +775,7 @@ public class StaffController {
             @RequestBody(required = false) Map<String, Object> body,
             @RequestHeader(value = "X-Token", required = false) String token) {
         try {
+            ai.requireStaff(token);
             return ApiResponse.ok(ai.handoverDraft(token, bodyText(body, "shift")));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
@@ -789,6 +791,7 @@ public class StaffController {
             @PathVariable("id") String id,
             @RequestHeader(value = "X-Token", required = false) String token) {
         try {
+            ai.requireStaff(token);
             return ApiResponse.ok(ai.consultReplyDraft(token, id));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
@@ -804,6 +807,7 @@ public class StaffController {
             @RequestBody(required = false) Map<String, Object> body,
             @RequestHeader(value = "X-Token", required = false) String token) {
         try {
+            ai.requireStaff(token);
             return ApiResponse.ok(ai.qualityAnalysis(token, bodyDays(body)));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
@@ -819,6 +823,7 @@ public class StaffController {
             @RequestBody(required = false) Map<String, Object> body,
             @RequestHeader(value = "X-Token", required = false) String token) {
         try {
+            ai.requireStaff(token);
             return ApiResponse.ok(ai.visitStructure(token,
                     bodyText(body, "operId"), bodyText(body, "text")));
         } catch (SecurityException e) {
@@ -835,6 +840,7 @@ public class StaffController {
             @RequestBody(required = false) Map<String, Object> body,
             @RequestHeader(value = "X-Token", required = false) String token) {
         try {
+            ai.requireStaff(token);
             return ApiResponse.ok(ai.scheduleExplain(token, bodyText(body, "date")));
         } catch (SecurityException e) {
             return ApiResponse.error(401, e.getMessage());
@@ -845,9 +851,18 @@ public class StaffController {
         }
     }
 
+    /**
+     * AI 接口文本参数只接受字符串：数字/布尔/对象/数组一律 400，
+     * 不做 String.valueOf 强转（避免把对象文本当访视正文/班次喂模型，
+     * 或把非法 operId 类型伪装成 404）。
+     */
     private static String bodyText(Map<String, Object> body, String key) {
         Object value = body == null ? null : body.get(key);
-        return value == null ? null : String.valueOf(value);
+        if (value == null) return null;
+        if (!(value instanceof String)) {
+            throw new IllegalArgumentException(key + " 须为字符串");
+        }
+        return (String) value;
     }
 
     /** days 可为数字或数字字符串；其余类型/非整数按参数错误处理。 */

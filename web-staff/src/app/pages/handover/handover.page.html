@@ -50,11 +50,11 @@
         <p class="ai-empty">尚未生成，点下方按钮生成交接草稿。</p>
       }
       <div class="ai-actions">
-        <button type="button" class="process-btn ai-btn" (click)="genAiHandover()" [disabled]="aiBusy">
+        <button type="button" class="process-btn ai-btn" (click)="genAiHandover()" [disabled]="aiBusy || creating">
           {{ aiBusy ? '生成中…' : aiDraft ? '重新生成草稿' : '生成交接草稿' }}
         </button>
         @if (aiDraft?.draft) {
-          <button type="button" class="note-link ai-btn" (click)="fillAiHandover()" [disabled]="aiBusy">填入交接备注</button>
+          <button type="button" class="note-link ai-btn" (click)="fillAiHandover()" [disabled]="aiBusy || creating">填入交接备注</button>
           <button type="button" class="note-link ai-btn" (click)="copyAiDraft()" [disabled]="aiBusy">复制草稿</button>
         }
       </div>
@@ -147,8 +147,8 @@
           <p class="error handover-feedback" role="alert">{{ formError }}</p>
         }
         <div class="note-actions">
-          <button type="submit" class="process-btn" [disabled]="creating || !createReady">
-            {{ creating ? '发出中…' : '发出交接' }}
+          <button type="submit" class="process-btn" [disabled]="creating || aiBusy || !createReady">
+            {{ creating ? '发出中…' : aiBusy ? '草稿生成中…' : '发出交接' }}
           </button>
           <button type="button" class="note-link" (click)="toggleForm()" [disabled]="creating">取消</button>
         </div>

@@ -64,7 +64,25 @@ Page({
     }
   },
   go(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); },
-  goSchedule(e) { wx.navigateTo({ url: '/pages/schedule/index?status=' + encodeURIComponent(e.currentTarget.dataset.status || '') }); },
+  goSchedule(e) {
+    // 排班是 tabBar 页，navigateTo 打不开也不能带参：筛选意图写 globalData（排班页 onShow 一次性消费），
+    // 并同步 schedule_filters（排班页尚未创建时 onLoad 读取）；统计卡是今日口径，一并回今日
+    const status = e.currentTarget.dataset.status || '';
+    const app = getApp();
+    let prevFilters = null;
+    try { prevFilters = wx.getStorageSync('schedule_filters') || null; } catch (err) {}
+    if (app && app.globalData) app.globalData.schedulePendingFilter = { status, date: fmt.todayStr() };
+    try { wx.setStorageSync('schedule_filters', Object.assign({}, prevFilters, { statusFilter: status })); } catch (err) {}
+    wx.switchTab({ url: '/pages/schedule/index', fail: () => {
+      // 跳转失败回滚意图，避免之后手动切到排班页被旧筛选意外覆盖
+      if (app && app.globalData) app.globalData.schedulePendingFilter = null;
+      try {
+        if (prevFilters) wx.setStorageSync('schedule_filters', prevFilters);
+        else wx.removeStorageSync('schedule_filters');
+      } catch (err) {}
+      wx.showToast({ title: '打开排班失败，请从底部「排班」进入', icon: 'none', duration: 2500 });
+    } });
+  },
   goTab(e) { wx.switchTab({ url: e.currentTarget.dataset.url }); },
   goSummarySection(e) {
     const entry = e.currentTarget.dataset.entry;

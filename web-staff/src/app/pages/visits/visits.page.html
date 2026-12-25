@@ -23,6 +23,27 @@
       }
     </div>
 
+    @if (aiPendingOperId) {
+      <section class="ai-panel" aria-label="未填入的访视整理结果">
+        <div class="ai-head">
+          <span class="sec-ico tone-violet"><ui-icon name="spark" /></span>
+          <h2>访视整理结果（未填入）</h2>
+        </div>
+        <p class="ai-note" role="status">{{ aiPendingReason }}</p>
+        @if (aiPendingFeedback) { <p class="ai-feedback" role="status">{{ aiPendingFeedback }}</p> }
+        <label class="ai-draft-label" for="ai-pending-visit-draft">整理结果（可编辑，不自动保存）</label>
+        <textarea id="ai-pending-visit-draft" class="ai-draft" rows="6" maxlength="10000"
+          [(ngModel)]="aiPendingDraft" name="aiPendingVisitDraft"
+          (ngModelChange)="onAiPendingDraftChange($event)"
+          placeholder="访视整理结果"></textarea>
+        <p class="char-count">{{ aiPendingDraft.length }}/10000</p>
+        <div class="ai-actions">
+          <button type="button" class="process-btn ai-btn" (click)="copyAiPendingDraft()">复制结果</button>
+          <button type="button" class="note-link ai-btn" (click)="discardAiPendingDraft()">放弃此结果</button>
+        </div>
+      </section>
+    }
+
 
     @if (pendingVisible().length) {
       <section class="batch-bar" aria-label="批量分配待访视">

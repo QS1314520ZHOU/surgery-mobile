@@ -84,6 +84,8 @@ export class HandoverPage implements OnInit {
   aiBusy = false;
   aiError = '';
   aiFeedback = '';
+  /** 上一版已填入整单备注的草稿段，重新填入时替换而非叠加两版。 */
+  private aiFilledDraft = '';
 
   private seq = 0;
 
@@ -227,7 +229,7 @@ export class HandoverPage implements OnInit {
 
   /** AI 交接草稿生成：成功后填入创建表单整单备注（超限则保留草稿待删减）。 */
   genAiHandover(): void {
-    if (this.aiBusy) return;
+    if (this.aiBusy || this.creating) return;
     this.aiBusy = true;
     this.aiError = '';
     this.aiFeedback = '';
@@ -255,20 +257,32 @@ export class HandoverPage implements OnInit {
     });
   }
 
-  /** 填入整单备注：已有备注时追加，不覆盖；不自动发出。 */
+  /**
+   * 填入整单备注：已有手写备注时追加不覆盖；上一版 AI 草稿段替换，
+   * 避免编辑/重新生成后新旧两版叠加。合并后超 1000 字不填入并打开表单供删减。
+   */
   fillAiHandover(silent = false): void {
     const draft = (this.aiDraft?.draft || '').trim();
     if (!draft) {
       if (!silent) this.aiError = '暂无草稿可填入。';
       return;
     }
-    const over = lengthError(draft, 1000, '整单备注');
+    const cur = this.form.note.trim();
+    const prev = this.aiFilledDraft.trim();
+    let next: string;
+    if (!cur || cur === draft) next = draft;
+    else if (prev && cur.includes(prev)) next = cur.replace(prev, draft);
+    else if (cur.includes(draft)) next = cur;
+    else next = `${cur}\n${draft}`;
+    const over = lengthError(next, 1000, '整单备注');
     if (over) {
-      this.aiError = `${over}，请在草稿区删减后再填入（草稿已保留）。`;
+      this.showForm = true;
+      this.aiFeedback = '';
+      this.aiError = `${over}，请在草稿区或整单备注中删减后再填入（草稿已保留，未填入）。`;
       return;
     }
-    const cur = this.form.note.trim();
-    this.form.note = !cur || cur === draft || cur.includes(draft) ? cur || draft : `${cur}\n${draft}`;
+    this.form.note = next;
+    this.aiFilledDraft = draft;
     this.showForm = true;
     this.aiError = '';
     this.aiFeedback = '草稿已填入整单备注，未发出，请补齐接收人与事项后人工发出。';
@@ -298,7 +312,7 @@ export class HandoverPage implements OnInit {
   }
 
   create(): void {
-    if (this.creating) return;
+    if (this.creating || this.aiBusy) return;
     const lengthChecks: [string, string, number, string][] = [
       ['toStaff', this.form.toStaff, 50, '接收人姓名'],
       ['toStaffId', this.form.toStaffId, 50, '接收人工号'],
@@ -362,6 +376,7 @@ export class HandoverPage implements OnInit {
               items: [emptyItem()],
             };
             this.showForm = false;
+            this.aiFilledDraft = '';
             this.actionDone = `交接已发出，等待 ${toStaff} 确认接收。`;
             // 切到“我发出的”并刷新，刚发出的排在最前
             if (this.box !== 'out') {

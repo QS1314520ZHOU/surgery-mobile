@@ -75,6 +75,10 @@ export class StatsPage implements OnInit {
   setDays(days: StatsDays): void {
     if (days === this.days && this.data) return;
     this.days = days;
+    if (this.aiQuality && this.aiQuality.days !== days) {
+      this.aiError = '';
+      this.aiFeedback = `统计周期已切换，下方为近 ${this.aiQuality.days} 天的分析，请按近 ${days} 天重新生成。`;
+    }
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { days: days === 14 ? null : days },
@@ -251,7 +255,7 @@ export class StatsPage implements OnInit {
         ].filter(Boolean).join('\n');
         this.aiQuality = {
           mode: r.mode || '', model: r.model || '',
-          note: formatEmbeddedDates(r.note || ''), days, findings, suggestions, draft,
+          note: formatEmbeddedDates(r.note || ''), days: r.days ?? days, findings, suggestions, draft,
         };
         this.aiFeedback = findings.length || suggestions.length || draft
           ? '质控分析已生成，请人工核对后使用（不自动登记整改）。'

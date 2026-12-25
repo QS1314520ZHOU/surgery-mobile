@@ -10,7 +10,27 @@ Page({
     this.setData({ roomFilter: saved.roomFilter || '全部', deptFilter: saved.deptFilter || '全部科室',
       statusFilter: (o && o.status) || saved.statusFilter || '' });
   },
-  onShow() { if (api.ensureLogin()) this.load(); },
+  onShow() {
+    if (!api.ensureLogin()) return;
+    this.consumePendingFilter();
+    this.load();
+  },
+  // 工作台统计卡经 globalData 传入的一次性筛选意图（tabBar 页不能 navigateTo 带参，onLoad 的
+  // o.status 仅作兼容保留）；消费后清除，之后手动切 tab 保留用户自己在排班页设的筛选
+  consumePendingFilter() {
+    const app = getApp();
+    const pending = app && app.globalData ? app.globalData.schedulePendingFilter : null;
+    if (!pending) return;
+    app.globalData.schedulePendingFilter = null;
+    const patch = { statusFilter: pending.status || '' };
+    if (pending.date && pending.date !== this.data.date) {
+      patch.date = pending.date;
+      patch.dateText = fmt.fmtDate(pending.date);
+    }
+    this.setData(patch);
+    this.persistFilters();
+    if (this.data.rooms.length) this.applyRoom(); // 先按已有数据即时筛选，load() 返回后再刷新
+  },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   onDateChange(e) { this.setData({ date: e.detail.value, dateText: fmt.fmtDate(e.detail.value) }); this.load(); },
   async load() {

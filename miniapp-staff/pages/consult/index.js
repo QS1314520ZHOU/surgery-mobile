@@ -28,6 +28,9 @@ Page({
         aiModel: (prevById[m.id] || {}).aiModel || '',
         aiNote: (prevById[m.id] || {}).aiNote || '',
         aiQuestionSummary: (prevById[m.id] || {}).aiQuestionSummary || '',
+        // 刷新不丢生成中/错误态：防重复生成、错误可重试
+        aiBusy: !!(prevById[m.id] || {}).aiBusy,
+        aiError: (prevById[m.id] || {}).aiError || '',
         timeText: fmt.fmtTime(m.createdAt), replied: m.status === 'replied' || !!m.reply,
         nameText: m.patientNameMasked || m.patientName || '患者',
         avatarText: fmt.firstChar(m.patientNameMasked || m.patientName),
@@ -70,7 +73,7 @@ Page({
   },
   async reply(e) {
     const m = this.data.list[e.currentTarget.dataset.index];
-    if (!m || m.busy) return;
+    if (!m || m.busy || m.aiBusy) return;
     const text = ((this.data.replies[m.id]) || '').trim();
     if (!text) { this.setData({ replyInvalidId: m.id });
       wx.showToast({ title: '请填写回复内容', icon: 'none', duration: 2500 }); return; }
@@ -94,7 +97,7 @@ Page({
   async transferAct(e) {
     const m = this.data.list[e.currentTarget.dataset.index];
     const action = e.currentTarget.dataset.action;
-    if (!m || m.busy) return;
+    if (!m || m.busy || m.aiBusy) return;
     const note = ((this.data.transferNotes[m.id]) || '').trim();
     const noteErr = fmt.lenError(note, 500, '转人工 / 办结说明');
     if (noteErr) { wx.showToast({ title: noteErr, icon: 'none', duration: 2500 }); return; }
@@ -110,18 +113,33 @@ Page({
   async genAiReply(e) {
     let m = this.data.list[e.currentTarget.dataset.index];
     if (!m || m.busy || m.aiBusy) return;
+    const id = m.id;
+    // 回复框已有人工内容时先确认，避免草稿直接覆盖丢失
+    if (((this.data.replies[id]) || '').trim()) {
+      m.aiBusy = true; this.setData({ list: this.data.list });
+      const ok = await new Promise(r => wx.showModal({
+        title: '生成回复草稿', content: '草稿将覆盖回复框已有内容，确认生成？',
+        confirmText: '确认生成', cancelText: '取消',
+        success: res => r(!!res.confirm), fail: () => r(false)
+      }));
+      const cur0 = this.data.list.find(x => x.id === id);
+      if (!ok) { if (cur0) cur0.aiBusy = false; m.aiBusy = false;
+        this.setData({ list: this.data.list }); return; }
+      if (cur0) m = cur0;
+    }
     m.aiBusy = true; m.aiError = ''; this.setData({ list: this.data.list });
     try {
-      const r = (await api.aiConsultReplyDraft(m.id)) || {};
-      const cur = this.data.list.find(x => x.id === m.id);
-      if (cur && cur !== m) { cur.aiBusy = true; m = cur; }
+      const r = (await api.aiConsultReplyDraft(id)) || {};
+      // 列表可能已被刷新替换，写回当前条目
+      const cur = this.data.list.find(x => x.id === id);
+      if (cur) m = cur;
       const draft = (r.draftText || '').trim();
       m.aiModeLabel = ai.modeLabel(r.mode); m.aiModeClass = ai.modeTagClass(r.mode);
       m.aiModel = r.mode === 'llm' ? (r.model || '') : '';
       m.aiNote = fmt.fmtEmbeddedTime(r.note || '');
       m.aiQuestionSummary = fmt.fmtEmbeddedTime(r.questionSummary || '');
       if (draft) {
-        const replies = Object.assign({}, this.data.replies); replies[m.id] = draft;
+        const replies = Object.assign({}, this.data.replies); replies[id] = draft;
         m.replyValue = draft; m.replyLen = draft.length;
         this.setData({ replies, list: this.data.list, replyInvalidId: '' });
         wx.showToast({ title: draft.length > 1000
@@ -132,12 +150,16 @@ Page({
         this.setData({ list: this.data.list });
       }
     } catch (err) {
-      const cur = this.data.list.find(x => x.id === m.id);
+      const cur = this.data.list.find(x => x.id === id);
       if (cur) m = cur;
       m.aiError = err.message || '草稿生成失败，请重试';
       this.setData({ list: this.data.list });
+    } finally {
+      // 清当前条目 busy（刷新替换后旧对象清了也没用，防按钮卡死）
+      const cur = this.data.list.find(x => x.id === id);
+      if (cur) cur.aiBusy = false;
+      m.aiBusy = false; this.setData({ list: this.data.list });
     }
-    m.aiBusy = false; this.setData({ list: this.data.list });
   },
   openPatient(e) {
     const operId = e.currentTarget.dataset.operId;

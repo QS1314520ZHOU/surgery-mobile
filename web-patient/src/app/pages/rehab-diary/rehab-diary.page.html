@@ -14,7 +14,7 @@
         <div class="card-head"><span class="ico-block violet" aria-hidden="true"><ui-icon name="book" /></span><span class="card-head-main"><strong>记录今天的恢复情况</strong><small>疼痛程度与下床活动情况</small></span></div>
         <div class="field">
           <label for="rd-surgery">关联手术<span class="req" aria-hidden="true">*</span></label>
-          <select id="rd-surgery" [(ngModel)]="operId" class="sel" [disabled]="submitting"
+          <select id="rd-surgery" [ngModel]="operId" (ngModelChange)="operId=$event; onOperIdChange()" class="sel" [disabled]="submitting"
             [class.field-invalid]="!!error && !operId"
             [attr.aria-invalid]="!!error && !operId ? true : null">
             @for (s of surgeries; track s.operId) {

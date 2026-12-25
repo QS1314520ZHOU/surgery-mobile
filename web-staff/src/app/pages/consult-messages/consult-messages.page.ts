@@ -51,7 +51,7 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
   transferInvalidId = '';
   /** AI 回复草稿：正在生成的留言 id 与逐条元信息（mode/note/摘要/错误）。 */
   aiBusyId = '';
-  aiMeta: Record<string, { mode: string; model: string; note: string; questionSummary: string; error: string }> = {};
+  aiMeta: Record<string, { mode: string; model: string; note: string; questionSummary: string; error: string; filledDraft: string }> = {};
   private seq = 0;
 
   get myName(): string {
@@ -138,7 +138,7 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
   }
 
   transferAct(m: ConsultMessage, action: 'transfer' | 'resolve'): void {
-    if (this.submittingId) return;
+    if (this.submittingId || this.aiBusyId) return;
     const over = lengthError(this.transferNotes[m.id], 500, '转人工说明');
     if (over) { this.transferInvalidId = m.id; this.actionError = over; return; }
     const note = (this.transferNotes[m.id] || '').trim() || undefined;
@@ -200,6 +200,7 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
           this.aiMeta[m.id] = {
             mode: prev?.mode || '', model: prev?.model || '',
             note: prev?.note || '', questionSummary: prev?.questionSummary || '',
+            filledDraft: prev?.filledDraft || '',
             error: res.message || '回复草稿生成失败，回复框已有内容已保留，请重试',
           };
           return;
@@ -207,17 +208,33 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
         const r = res.data || {};
         const draft = (r.draftText || '').trim();
         this.aiMeta[m.id] = {
-          mode: r.mode || '', model: r.model || '',
+          mode: r.mode || 'draft', model: r.model || '',
           note: formatEmbeddedDates(r.note || ''),
           questionSummary: formatEmbeddedDates(r.questionSummary || ''),
+          filledDraft: prev?.filledDraft || '',
           error: draft ? '' : '未生成回复草稿，请人工填写回复。',
         };
         if (draft) {
-          this.drafts[m.id] = draft;
+          // 已有手写内容不覆盖：追加草稿供取舍；上一版 AI 草稿则替换，避免新旧两版叠加
+          const cur = (this.drafts[m.id] || '').trim();
+          const prevFilled = (prev?.filledDraft || '').trim();
+          let appended = false;
+          if (!cur || cur === prevFilled || cur === draft) {
+            this.drafts[m.id] = draft;
+          } else if (prevFilled && cur.includes(prevFilled)) {
+            this.drafts[m.id] = cur.replace(prevFilled, draft);
+          } else if (!cur.includes(draft)) {
+            this.drafts[m.id] = `${cur}\n${draft}`;
+            appended = true;
+          }
+          this.aiMeta[m.id].filledDraft = draft;
           this.replyInvalidId = '';
-          this.actionDone = draft.length > 1000
+          const over = this.drafts[m.id].length > 1000;
+          this.actionDone = over
             ? '草稿已填入回复框，超过 1000 字请删减后发送（未自动发送）。'
-            : '草稿已填入回复框，未发送，请人工核对编辑后手动发送。';
+            : appended
+              ? '草稿已追加到回复框已有内容之后，未发送，请人工取舍编辑后手动发送。'
+              : '草稿已填入回复框，未发送，请人工核对编辑后手动发送。';
           this.actionError = '';
         }
       },
@@ -226,6 +243,7 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
         this.aiMeta[m.id] = {
           mode: prev?.mode || '', model: prev?.model || '',
           note: prev?.note || '', questionSummary: prev?.questionSummary || '',
+          filledDraft: prev?.filledDraft || '',
           error: err?.error?.message || '回复草稿生成失败，回复框已有内容已保留，请检查网络后重试',
         };
       },
@@ -233,7 +251,7 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
   }
 
   reply(m: ConsultMessage): void {
-    if (this.submittingId) return;
+    if (this.submittingId || this.aiBusyId) return;
     const over = lengthError(this.drafts[m.id], 1000, '回复留言');
     if (over) { this.replyInvalidId = m.id; this.actionError = over; return; }
     const reply = (this.drafts[m.id] || '').trim();

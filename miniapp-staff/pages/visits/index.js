@@ -32,10 +32,21 @@ Page({
       // 患者详情「访视记录整理」填入：仅填表单待人工确认，不自动保存；消费后即清
       const pending = ai.peekPendingVisitDraft();
       let filled = false;
+      let filledOperId = '';
       if (pending && list.some(v => v.operId === pending.operId)) {
         const text = ai.takePendingVisitDraft(pending.operId);
-        const notes = Object.assign({}, this.data.notes); notes[pending.operId] = text;
-        this.setData({ notes }); filled = true;
+        const notes = Object.assign({}, this.data.notes);
+        const cur = (notes[pending.operId] || '').trim();
+        // 已手写内容不覆盖：整理结果追加其后
+        notes[pending.operId] = !cur || cur === text || cur.includes(text) ? (cur || text) : cur + '\n' + text;
+        // 填入患者可能被责任人筛选挡住，重置筛选确保可见
+        this.setData({ notes, assigneeFilter: '全部负责人' });
+        filled = true; filledOperId = pending.operId;
+      } else if (pending && !this._pendingWarned) {
+        // 患者不在当前访视列表：明说并保留暂存（10 分钟过期），可切换筛选后填入
+        this._pendingWarned = true;
+        wx.showToast({ title: '未在当前访视列表找到该患者，整理结果暂保留，可切换筛选查看',
+          icon: 'none', duration: 3000 });
       }
       list.forEach(v => {
         const val = this.data.notes[v.operId] != null ? this.data.notes[v.operId] : (v.visitNote || '');
@@ -47,6 +58,14 @@ Page({
         pendingCount: data && data.pendingCount != null ? data.pendingCount : null,
         surveyPendingCount: data && data.surveyPendingCount != null ? data.surveyPendingCount : null });
       this.applyAssignee();
+      if (filled) {
+        // 定位到已填入的患者卡片，免在长列表里找
+        const idx = this.data.shownList.findIndex(v => v.operId === filledOperId);
+        if (idx >= 0 && wx.pageScrollTo) {
+          const scroll = () => wx.pageScrollTo({ selector: '#visit-card-' + idx, duration: 300 });
+          if (wx.nextTick) wx.nextTick(scroll); else setTimeout(scroll, 50);
+        }
+      }
     } catch (e) {
       if (seq !== this._seq) return;
       if (hasOld) { this.setData({ loading: false });
@@ -89,7 +108,7 @@ Page({
       if (!ok) return;
     }
     const noteLenErr = action !== 'assign'
-      ? fmt.lenError((this.data.notes[v.operId] != null ? this.data.notes[v.operId] : (v.visitNote || '')).trim(), 500, '访视记录') : '';
+      ? fmt.lenError((this.data.notes[v.operId] != null ? this.data.notes[v.operId] : (v.visitNote || '')).trim(), 1000, '访视记录') : '';
     if (noteLenErr) { wx.showToast({ title: noteLenErr, icon: 'none', duration: 2500 }); return; }
     v.busy = true; this.setData({ list: this.data.list, shownList: this.data.shownList });
     try {

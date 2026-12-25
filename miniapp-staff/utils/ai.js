@@ -99,18 +99,26 @@ function copyText(text, doneTitle) {
 }
 
 // 访视整理结果跨页填入：仅内存暂存（不落存储），访视页消费后即清；不自动保存。
+// 暂存 10 分钟过期：跳转失败/患者不在访视列表时不留陈旧草稿日后突然填入。
+const PENDING_VISIT_TTL = 10 * 60 * 1000;
 let pendingVisitDraft = null;
-function setPendingVisitDraft(operId, text) { pendingVisitDraft = { operId, text }; }
-function takePendingVisitDraft(operId) {
-  if (!pendingVisitDraft) return '';
-  if (operId && pendingVisitDraft.operId !== operId) return '';
-  const text = pendingVisitDraft.text;
-  pendingVisitDraft = null;
-  return text;
+function setPendingVisitDraft(operId, text) {
+  pendingVisitDraft = { operId, text, expiresAt: Date.now() + PENDING_VISIT_TTL };
 }
-function peekPendingVisitDraft() { return pendingVisitDraft; }
+function clearPendingVisitDraft() { pendingVisitDraft = null; }
+function takePendingVisitDraft(operId) {
+  const pending = peekPendingVisitDraft();
+  if (!pending) return '';
+  if (operId && pending.operId !== operId) return '';
+  pendingVisitDraft = null;
+  return pending.text;
+}
+function peekPendingVisitDraft() {
+  if (pendingVisitDraft && Date.now() > pendingVisitDraft.expiresAt) pendingVisitDraft = null;
+  return pendingVisitDraft;
+}
 
 module.exports = {
   modeLabel, modeTagClass, statusInfo, issueTypeLabel, valueText, countsRows, suggestionText, copyText,
-  setPendingVisitDraft, takePendingVisitDraft, peekPendingVisitDraft
+  setPendingVisitDraft, takePendingVisitDraft, peekPendingVisitDraft, clearPendingVisitDraft
 };

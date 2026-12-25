@@ -358,8 +358,9 @@ class StaffAiServiceTest {
         assertTrue(String.valueOf(out.get("draftText")).contains("近 14 天"));
 
         // 模型草稿提及关注项才接受，findings 保持规则结果
-        FakeLlm llm = new FakeLlm("近14天麻醉文书完成率明显偏低，建议逐台核对补录，"
-                + "取消原因以未记录为主，先补齐登记。");
+        FakeLlm llm = new FakeLlm("近7天麻醉文书完成率明显偏低，术后访视完成率明显偏低，"
+                + "取消率偏高，取消原因首位为原因未记录，手术间周转间隔偏长，"
+                + "建议逐台核对补录并补齐登记。");
         Map<String, Object> out2 = qualityFixture(stats).service(llm)
                 .qualityAnalysis("token", 7);
         assertEquals("llm", out2.get("mode"));
@@ -553,6 +554,105 @@ class StaffAiServiceTest {
         assertEquals("体温36.8℃，疼痛3分",
                 StaffAiService.desensitize("体温36.8℃，疼痛3分"));
         assertNull(StaffAiService.desensitize(null));
+    }
+
+    // ---------- 审计补强：模型输出校验与脱敏边界 ----------
+
+    @Test
+    void preopLlmPerItemLieAndDosageRejected() {
+        // 正文逐项把 pending 写成已完成（不含"全部完成"）也须回退
+        FakeLlm lying = new FakeLlm("{\"draftText\":\"手术安排已完成，诊断已完成，"
+                + "麻醉方式已完成，ASA 未知，禁食禁饮未知，四类文书已完成，"
+                + "术前核查已完成，术前问卷已完成，准备事项发布已完成，"
+                + "患者准备确认已完成。\"}");
+        assertEquals("template", preopFixture().service(lying)
+                .preopChecklist("token", "op1").get("mode"));
+        // 正文含剂量指令回退
+        FakeLlm dose = new FakeLlm("{\"draftText\":\"手术安排已完成，诊断已完成，"
+                + "麻醉方式已完成，ASA 未知，禁食禁饮未知，四类文书待处理，"
+                + "术前核查待处理，术前问卷待处理，准备事项发布待处理，"
+                + "患者准备确认待处理，建议丙泊酚100mg。\"}");
+        assertEquals("template", preopFixture().service(dose)
+                .preopChecklist("token", "op1").get("mode"));
+        // 正文编造计数回退
+        FakeLlm invented = new FakeLlm("{\"draftText\":\"共99项：手术安排已完成，"
+                + "诊断已完成，麻醉方式已完成，ASA 未知，禁食禁饮未知，"
+                + "四类文书待处理，术前核查待处理，术前问卷待处理，"
+                + "准备事项发布待处理，患者准备确认待处理。\"}");
+        assertEquals("template", preopFixture().service(invented)
+                .preopChecklist("token", "op1").get("mode"));
+    }
+
+    @Test
+    void consultLlmPlaceholderDosageAndInventedNumberRejected() {
+        String content = "伤口很痛，能不能吃止痛药？";
+        // "无需医护补充"不是占位
+        assertEquals("template", consultFixture(content, "pending", "none")
+                .service(new FakeLlm("您好，无需医护补充，请放心。"))
+                .consultReplyDraft("token", "msg1").get("mode"));
+        // 请服用 + 药名（无剂量数字）也拦截
+        assertEquals("template", consultFixture(content, "pending", "none")
+                .service(new FakeLlm("您好。【需医护补充：说明】请服用布洛芬。"))
+                .consultReplyDraft("token", "msg1").get("mode"));
+        // g 单位 / 中文数字剂量 / 用药频次
+        for (String bad : List.of("您好。【需医护补充：说明】每次0.5g。",
+                "您好。【需医护补充：说明】一次一片。",
+                "您好。【需医护补充：说明】每天3次。",
+                "您好。【需医护补充：说明】已为您安排明天手术。")) {
+            assertEquals("template", consultFixture(content, "pending", "none")
+                    .service(new FakeLlm(bad))
+                    .consultReplyDraft("token", "msg1").get("mode"), bad);
+        }
+        // 编造回复时限数字（原文没有）回退
+        assertEquals("template", consultFixture(content, "pending", "none")
+                .service(new FakeLlm("您好。【需医护补充：说明】24小时内回复。"))
+                .consultReplyDraft("token", "msg1").get("mode"));
+    }
+
+    @Test
+    void summaryLlmInventedCountAndAllClearRejected() {
+        // 概要编造计数回退模板
+        assertEquals("template", handoverFixture()
+                .service(new FakeLlm("今夜共有999条待办需处理。"))
+                .handoverDraft("token", null).get("mode"));
+        // 有待办时声称无待办回退
+        assertEquals("template", handoverFixture()
+                .service(new FakeLlm("今夜无待办，可正常交接。"))
+                .handoverDraft("token", null).get("mode"));
+        // 声称已执行回退
+        assertEquals("template", handoverFixture()
+                .service(new FakeLlm("待办已交接完毕。"))
+                .handoverDraft("token", null).get("mode"));
+    }
+
+    @Test
+    void visitLlmNegationFlipRejected() {
+        FakeLlm flipped = new FakeLlm("{\"entries\":[{\"label\":\"恶心呕吐\","
+                + "\"value\":\"恶心明显\"}]}");
+        Map<String, Object> out = visitFixture().service(flipped)
+                .visitStructure("token", "op1", "无恶心。疼痛3分。");
+        assertEquals("template", out.get("mode"));
+        assertTrue(String.valueOf(out.get("draftText")).contains("无恶心"));
+    }
+
+    @Test
+    void desensitizeMoreForms() {
+        assertEquals("身份证[身份证号已脱敏]",
+                StaffAiService.desensitize("身份证110101-19900101-1234"));
+        assertEquals("电话[手机号已脱敏]",
+                StaffAiService.desensitize("电话138.1234.5678"));
+        assertEquals("电话[手机号已脱敏]",
+                StaffAiService.desensitize("电话+86 13812345678"));
+        assertEquals("电话[手机号已脱敏]",
+                StaffAiService.desensitize("电话１３８１２３４５６７８"));
+        assertEquals("座机[电话已脱敏]",
+                StaffAiService.desensitize("座机01012345678"));
+        assertEquals("住院号：[已脱敏]，疼痛3分",
+                StaffAiService.desensitize("住院号：12345678，疼痛3分"));
+        assertEquals("姓名：[姓名已脱敏]，疼痛3分",
+                StaffAiService.desensitize("姓名：张三，疼痛3分"));
+        assertEquals("邮箱[邮箱已脱敏]",
+                StaffAiService.desensitize("邮箱a.b@example.com"));
     }
 
     @Test

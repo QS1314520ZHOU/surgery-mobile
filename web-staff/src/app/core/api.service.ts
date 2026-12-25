@@ -527,16 +527,23 @@ export interface AiChecklistItem {
 }
 
 export interface AiPreopChecklistData extends AiDraftBase {
+  /** 后端规范化后的 operId（可能与路由参数别名不同）。 */
+  operId?: string;
   title?: string;
   items?: AiChecklistItem[];
 }
 
 export interface AiHandoverDraftData extends AiDraftBase {
+  shift?: string | null;
   counts?: Record<string, unknown> | { key?: string; label?: string; value?: unknown; count?: unknown }[];
 }
 
 export interface AiConsultReplyDraftData extends AiDraftBase {
+  messageId?: string;
   questionSummary?: string;
+  category?: string;
+  status?: string;
+  transferStatus?: string;
 }
 
 export interface AiQualityFinding {
@@ -547,6 +554,7 @@ export interface AiQualityFinding {
 }
 
 export interface AiQualityAnalysisData extends AiDraftBase {
+  days?: number;
   findings?: AiQualityFinding[];
   suggestions?: (string | Record<string, unknown>)[];
 }
@@ -558,6 +566,8 @@ export interface AiVisitEntry {
 }
 
 export interface AiVisitStructureData extends AiDraftBase {
+  /** 后端规范化后的 operId，跨页填入访视记录须以此匹配列表。 */
+  operId?: string;
   entries?: AiVisitEntry[];
 }
 

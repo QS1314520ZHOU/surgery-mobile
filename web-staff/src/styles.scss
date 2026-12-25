@@ -2106,6 +2106,7 @@ input[aria-invalid="true"], textarea[aria-invalid="true"], select[aria-invalid="
   background: var(--ok-soft); color: var(--ok-deep); font-size: 13px; font-weight: 600; line-height: 1.6;
   overflow-wrap: anywhere;
 }
+.content > .ai-feedback { margin: 0 12px 12px; }
 .ai-error { margin: 12px 0 0; }
 .ai-empty {
   margin: 12px 0 0; padding: 11px 12px; border-radius: 10px;

@@ -22,8 +22,9 @@ Page({
   goAiEntry(e) {
     const entry = AI_ENTRIES.find(x => x.key === e.currentTarget.dataset.key);
     if (!entry) return;
-    if (entry.tab) wx.switchTab({ url: entry.url });
-    else wx.navigateTo({ url: entry.url });
+    const fail = () => wx.showToast({ title: '打开页面失败，请返回后重试', icon: 'none', duration: 2500 });
+    if (entry.tab) wx.switchTab({ url: entry.url, fail });
+    else wx.navigateTo({ url: entry.url, fail });
   },
   onPullDownRefresh() { this.loadEntries().then(() => wx.stopPullDownRefresh()); },
   onQ(e) { this.setData({ q: e.detail.value }); },

@@ -328,14 +328,23 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   onDateChange(): void {
+    this.markAiExplainStale();
     this.syncQuery();
     this.load();
   }
 
   goToday(): void {
     this.date = this.todayStr;
+    this.markAiExplainStale();
     this.syncQuery();
     this.load();
+  }
+
+  /** 日期切换后旧解释仍保留但明确标注为此前日期，避免误读为当前日期结论。 */
+  private markAiExplainStale(): void {
+    if (!this.aiExplain) return;
+    this.aiError = '';
+    this.aiFeedback = `日期已切换，下方为 ${this.aiExplain.dateText} 的解释，请按当前所选日期重新生成。`;
   }
 
   clearFilters(): void {
@@ -414,7 +423,13 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
   /** AI 排班冲突解释：按当前所选日期生成，人工核对为准。 */
   genAiExplain(): void {
     if (this.aiBusy) return;
-    const date = this.date;
+    const date = (this.date || '').trim();
+    if (!date) {
+      // 后端 date 可选默认今日，但本页口径为「所选日期」，空日期不静默按今日生成
+      this.aiFeedback = '';
+      this.aiError = '请先选择排班日期，再生成冲突解释。';
+      return;
+    }
     this.aiBusy = true;
     this.aiError = '';
     this.aiFeedback = '';

@@ -10,7 +10,7 @@
       <p class="source-note">草稿均需人工确认，不自动发送或保存；点击进入对应页面生成。</p>
       <div class="ai-entry-list">
         @for (e of aiEntries; track e.title) {
-          <a class="ai-entry" [routerLink]="e.link">
+          <a class="ai-entry" [routerLink]="e.link" [queryParams]="e.query || null">
             <span class="ico-block ico-sm {{ e.tone }}"><ui-icon [name]="e.icon" /></span>
             <span class="ai-entry-main"><strong>{{ e.title }}</strong><small>{{ e.desc }}</small></span>
             <ui-icon class="arrow" name="arrow" />

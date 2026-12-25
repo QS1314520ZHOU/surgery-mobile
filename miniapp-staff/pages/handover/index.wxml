@@ -16,25 +16,24 @@
     <view class="sec-head"><view class="ico p">✦</view>
       <view class="sec-main"><view class="h2">交接草稿</view><view class="sec-sub">按当前待办与事项生成，填入表单后人工确认发出</view></view>
       <text wx:if="{{aiDraft}}" class="tag {{aiDraft.modeClass}}">{{aiDraft.modeLabel}}{{aiDraft.model ? ' · ' + aiDraft.model : ''}}</text></view>
-    <view wx:if="{{aiError}}" class="notice danger">{{aiError}}（已有内容已保留）</view>
+    <view wx:if="{{aiError}}" class="notice danger">{{aiError}}（已有内容已保留）<button class="btn sm ghost" loading="{{aiBusy}}" disabled="{{aiBusy}}" bindtap="genAiHandover" hover-class="is-hover" hover-stay-time="80">重试</button></view>
     <block wx:if="{{aiDraft}}">
       <view wx:if="{{aiDraft.note}}" class="note-block">{{aiDraft.note}}</view>
       <view wx:if="{{aiDraft.counts.length}}" class="ai-counts">
         <text wx:for="{{aiDraft.counts}}" wx:key="label" class="tag">{{item.label}} {{item.value}}</text>
       </view>
-      <block wx:if="{{aiDraft.draft}}">
-        <view class="group-label">草稿（可编辑）</view>
-        <textarea placeholder-class="ph" class="textarea ai-draft" placeholder="交接草稿" value="{{aiDraft.draft}}"
-          maxlength="10000" bindinput="onAiDraft" />
-        <view class="len-hint">{{aiDraft.draft.length}}/10000</view>
-      </block>
-      <view wx:else class="empty-inline"><text class="e-ico">○</text><text>未生成交接草稿，当前可能暂无待交接事项。</text></view>
+      <view wx:if="{{!aiDraft.draft}}" class="empty-inline"><text class="e-ico">○</text><text>未生成交接草稿，当前可能暂无待交接事项，可在下方手动填写。</text></view>
+      <!-- 草稿清空后编辑框保留，可继续输入 -->
+      <view class="group-label">草稿（可编辑）</view>
+      <textarea placeholder-class="ph" class="textarea ai-draft" placeholder="交接草稿" value="{{aiDraft.draft}}"
+        maxlength="10000" disabled="{{aiBusy}}" bindinput="onAiDraft" />
+      <view class="len-hint">{{aiDraft.draft.length}}/10000</view>
     </block>
     <view wx:else class="empty-inline"><text class="e-ico">○</text><text>尚未生成，点下方按钮生成交接草稿。</text></view>
     <view class="btn-row">
       <button class="btn sm mint" loading="{{aiBusy}}" disabled="{{aiBusy}}" bindtap="genAiHandover" hover-class="is-hover" hover-stay-time="80">{{aiBusy ? '生成中…' : aiDraft ? '重新生成草稿' : '生成交接草稿'}}</button>
-      <button wx:if="{{aiDraft && aiDraft.draft}}" class="btn sm ghost" disabled="{{aiBusy}}" bindtap="fillAiHandoverTap" hover-class="is-hover" hover-stay-time="80">填入交接备注</button>
-      <button wx:if="{{aiDraft && aiDraft.draft}}" class="btn sm ghost" disabled="{{aiBusy}}" bindtap="copyAiDraft" hover-class="is-hover" hover-stay-time="80">复制草稿</button>
+      <button wx:if="{{aiDraft}}" class="btn sm ghost" disabled="{{aiBusy}}" bindtap="fillAiHandoverTap" hover-class="is-hover" hover-stay-time="80">填入交接备注</button>
+      <button wx:if="{{aiDraft}}" class="btn sm ghost" disabled="{{aiBusy}}" bindtap="copyAiDraft" hover-class="is-hover" hover-stay-time="80">复制草稿</button>
     </view>
   </view>
 

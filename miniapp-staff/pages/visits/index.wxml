@@ -33,7 +33,7 @@
     <view class="row"><view class="search-row" style="gap:16rpx"><view class="ico ico-sm g">✓</view><view class="strong">已选 {{selectedCount}} 台待访视</view></view>
       <button class="btn sm mint" loading="{{batchBusy}}" disabled="{{batchBusy}}" bindtap="batchAssign" hover-class="is-hover" hover-stay-time="80">批量分配给我</button></view>
   </view>
-  <view wx:for="{{shownList}}" wx:key="operId" class="card">
+  <view wx:for="{{shownList}}" wx:key="operId" id="visit-card-{{index}}" class="card">
     <view class="card-head">
       <view class="ava {{item.done ? 'g' : 'a'}}">{{item.avatarText}}</view>
       <view class="lr-title" style="flex:1;font-size:31rpx">{{item.patientName || '患者'}}<text class="muted small"> {{item.sex || ''}} {{item.age || ''}}</text></view>
@@ -55,8 +55,9 @@
     <view class="form-block" style="margin-top:20rpx">
     <view class="field">
       <label>访视记录</label>
-      <input placeholder-class="ph" class="input" placeholder="访视记录（完成/退回时提交）" value="{{item.noteValue}}" data-oper-id="{{item.operId}}" bindinput="onNote" maxlength="500" />
-      <view class="len-hint">{{item.noteLen || 0}}/500</view>
+      <!-- 多行编辑：整理结果为多行文本，单行 input 会折叠换行 -->
+      <textarea placeholder-class="ph" class="textarea" placeholder="访视记录（完成/退回时提交）" value="{{item.noteValue}}" data-oper-id="{{item.operId}}" bindinput="onNote" maxlength="1000" />
+      <view class="len-hint">{{item.noteLen || 0}}/1000</view>
     </view>
     <view class="btn-row">
       <button class="btn sm ghost" disabled="{{item.busy}}" data-oper-id="{{item.operId}}" bindtap="openPatient" hover-class="is-hover" hover-stay-time="80">患者详情</button>

@@ -431,7 +431,7 @@
         }
         <div class="ai-actions">
           <button type="button" class="process-btn ai-btn" (click)="genAiVisit()" [disabled]="aiVisitBusy">
-            {{ aiVisitBusy ? '整理中…' : '整理访视记录' }}
+            {{ aiVisitBusy ? '整理中…' : aiVisit ? '重新整理（替换下方结果）' : '整理访视记录' }}
           </button>
           @if (aiVisit?.draft) {
             <button type="button" class="note-link ai-btn" (click)="copyAiVisitDraft()" [disabled]="aiVisitBusy">复制结果</button>

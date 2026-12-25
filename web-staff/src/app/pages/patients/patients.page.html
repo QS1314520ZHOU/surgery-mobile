@@ -7,6 +7,9 @@
       <button type="submit">{{ loading ? '查询中…' : '查询' }}</button>
     </form>
     <p class="char-count">{{ q.length }}/100</p>
+    @if (aiTarget) {
+      <p class="ai-feedback" role="status">请选择患者，进入详情后将定位到{{ aiTarget === 'checklist' ? '「术前核查要点」' : '「访视记录整理」' }}。</p>
+    }
     @if (loading && !list.length) {
       <div class="state-view" role="status">正在加载患者列表…</div>
     } @else if (error && !list.length) {
@@ -16,7 +19,7 @@
       @if (error) { <p class="error" role="alert">{{ error }}</p> }
       <section class="mini-kpi"><span class="ico-block tone-blue"><ui-icon name="user" /></span><span class="mini-kpi-main"><strong class="num">{{ list.length }}</strong><small>当前列表患者</small></span></section>
       @for (p of list; track p.operId) {
-      <a class="board-row" [routerLink]="['/patients', p.operId]">
+      <a class="board-row" [routerLink]="['/patients', p.operId]" [queryParams]="aiTarget ? { ai: aiTarget } : null">
         <div class="board-room"><span class="rno num">{{ p.operRoom | roomShort }}</span>@if ((p.operRoom | roomShort).endsWith('号')) { <span class="rlab">手术间</span> }</div>
         <div class="board-main">
           <div class="board-top"><span class="board-time num">{{ p.planTime | listDate: '时间待定' }}</span></div>

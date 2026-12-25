@@ -125,9 +125,13 @@ export class PatientDetailPage implements OnInit, OnDestroy {
   aiCheckFeedback = '';
   aiVisitInput = '';
   aiVisit: {
+    operId: string;
     mode: string; model: string; note: string;
     entries: { label: string; value: string }[]; draft: string;
   } | null = null;
+  /** 助手页 AI 总览带入的目标区块，详情加载后定位一次。 */
+  private aiTarget = '';
+  private aiTargetScrolled = false;
   aiVisitBusy = false;
   aiVisitError = '';
   aiVisitFeedback = '';
@@ -157,6 +161,8 @@ export class PatientDetailPage implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.operId = this.route.snapshot.paramMap.get('operId') || '';
+    const ai = this.route.snapshot.queryParamMap.get('ai');
+    this.aiTarget = ai === 'checklist' || ai === 'visit' ? ai : '';
     const cached = cacheGet<{
       detail: PatientDetail | null; checks: CheckItem[]; completeness: CompletenessData | null;
       questionnaire: PreopQuestionnaire | null; prepPublished: PrepPublishData | null;
@@ -174,6 +180,19 @@ export class PatientDetailPage implements OnInit, OnDestroy {
     this.loadCompleteness();
     this.loadQuestionnaire();
     this.loadPrepPublish();
+    if (this.detail) this.scrollAiTarget();
+  }
+
+  /** 从助手页 AI 总览进入时定位到对应 AI 区块（详情渲染后执行一次）。 */
+  private scrollAiTarget(): void {
+    if (!this.aiTarget || this.aiTargetScrolled) return;
+    const id = this.aiTarget === 'checklist' ? 'detail-ai-checklist' : 'detail-ai-visit';
+    setTimeout(() => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      this.aiTargetScrolled = true;
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
   }
 
 
@@ -600,7 +619,7 @@ export class PatientDetailPage implements OnInit, OnDestroy {
       next: (res) => {
         if (seq !== this.detailSeq) return;
         this.loading = false;
-        if (res.code === 0) { this.detail = res.data; this.saveCache(); }
+        if (res.code === 0) { this.detail = res.data; this.saveCache(); this.scrollAiTarget(); }
         else this.error = res.message || '加载失败';
       },
       error: (err) => {
@@ -849,6 +868,7 @@ export class PatientDetailPage implements OnInit, OnDestroy {
         const draft = (r.draftText || '').trim() ||
           entries.map((en) => `${en.label}：${en.value}`).join('\n');
         this.aiVisit = {
+          operId: r.operId || this.operId,
           mode: r.mode || '', model: r.model || '',
           note: formatEmbeddedDates(r.note || ''), entries, draft,
         };
@@ -881,7 +901,7 @@ export class PatientDetailPage implements OnInit, OnDestroy {
       this.aiVisitError = `${over}，请删减后再填入（或复制后手动填写）。`;
       return;
     }
-    setPendingVisitDraft(this.operId, text);
+    setPendingVisitDraft(this.aiVisit?.operId || this.operId, text);
     void this.router.navigate(['/visits']);
   }
 
