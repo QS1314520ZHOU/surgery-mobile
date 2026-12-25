@@ -14,6 +14,7 @@
 | `POST /api/platform/wecom/login {code}` | 企业微信网页授权 code 换 userid：已绑定返回医护会话 token；未绑定返回 `{needBind:true, bindTicket, expiresInSeconds:600}`；未启用/缺参数 501，不伪造身份 |
 | `POST /api/platform/dingtalk/login {code}` | 钉钉免登 code 换 userid，语义同上 |
 | 医护 `POST /api/staff/login` 带 `bindTicket` | 口令登录成功后写 `platform_bindings`（先试企业微信/钉钉票据，不属于两平台再试微信票据），响应带 `platformBound/platform` 或 `wechatBound` |
+| `POST /api/platform/wechat/phone {code}` | 患者小程序手机号快速验证：`getPhoneNumber` 的 code 经 `wxa/business/getuserphonenumber` 换手机号（复用 `platform.wechat.patient` 配置与 access_token 缓存），返回手机号/脱敏号/一次性 `phoneTicket`；绑定带票据核销后免短信验证码，住院号/身份证后四位仍核对。未启用/缺密钥 501、errcode 502、限流 429。需企业认证主体、按次计费；H5 无此能力走原流程。详见 `docs/MINIPROGRAM.md` §3 |
 
 绑定与日志集合（自有库 `surgery_mobile`）：`platform_bindings`
 （platform+externalId+staffId，防串号）、`platform_bind_tickets`
@@ -88,6 +89,8 @@ platform:
 ### 通用
 
 - Secret/AppSecret 只存服务端环境变量/密钥管理，不进仓库、不进前端包体。
+- 患者手机号全文不落库、不进日志：`wechat_phone_tickets` 只存票据哈希与
+  脱敏号，绑定记录只记脱敏号与验证方式；过期票据由定时任务清理。
 - `PLATFORM_NOTIFY_BASE_URL` 填医护 H5 备案域名，推送卡片可跳转；
   未填只发纯文本。
 - 绑定关系是未接统一认证/RBAC 前的过渡方案：平台 userid 不得作为
@@ -103,3 +106,4 @@ platform:
 - [ ] 未绑定/未启用时接口如实返回 needBind/501，不伪造身份
 - [ ] 可信域名、可信 IP/白名单、可见范围与权限申请均已配置
 - [ ] 发送失败只记 `platform_send_logs`，主流程不受影响
+- [ ] 患者手机号快速验证：企业认证主体真机授权换号、免短信绑定、拒绝/未开通回退短信（见 MINIPROGRAM §3）

@@ -92,6 +92,8 @@ module.exports = {
   getToken, setToken, clearToken,
   // 绑定
   sendSms: (req) => post('/api/patient/sms/send', req, { auth: false, silent401: true }),
+  // 微信手机号快速验证：getPhoneNumber 的 code 换手机号+一次性票据（绑定时核销免短信）
+  wechatPhone: (code) => post('/api/platform/wechat/phone', { code }, { auth: false, silent401: true }),
   bind: (req) => post('/api/patient/bind', req, { auth: false, silent401: true }),
   unbind: () => post('/api/patient/unbind', {}),
   profile: () => get('/api/patient/profile'),

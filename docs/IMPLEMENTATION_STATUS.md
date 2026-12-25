@@ -152,17 +152,18 @@
 | 平台配置 | `GET /api/platform/config?app=patient\|staff` | 按端返回 `{app,wechatMiniEnabled,enabled,configured,subscribeTemplates,note}`，不返回 AppSecret/AppID |
 | 微信登录 | `POST /api/platform/wechat/login {code,app}` | `jscode2session` 换 openid（超时/errcode 处理，errcode 返回 502）；查 `wechat_bindings`，已绑定复用患者 `bindings`/医护 `staff_sessions` 发 token，未绑定返回 `{needBind:true,bindTicket,expiresInSeconds:600}`；未启用/缺密钥 501 不伪造 openid；session_key 不下发不落库不写日志 |
 | 绑定完成 | `POST /api/patient/bind`、`POST /api/staff/login` 带 `bindTicket` | 一次性票据服务端只存 SHA-256 哈希、10 分钟过期、已用/过期/跨端拒绝；写 `wechat_bindings{app,openid,visitID/staffId,status,boundAt}`，同 openid/主体旧绑定失效防串号；响应带 `wechatBound/wechatBindError`。医护绑定为未接统一认证前过渡方案 |
+| 手机号快速验证 | `POST /api/platform/wechat/phone {code}` + 绑定带 `phoneTicket` | 患者小程序 `getPhoneNumber` code 经 `getuserphonenumber` 换手机号（patient 配置/access_token 缓存，失效重试一次）；返回手机号/脱敏号/一次性票据，服务端只存哈希与脱敏号、全文不落库不进日志；核销后免短信验证码，住院号/姓名/身份证后四位仍核对（有身份证号强制后四位，无身份证存量可用已验证手机号兜底，未与 ORDB 联系电话比对）；绑定失败退回票据可重试。未启用/缺密钥 501、errcode 502、限流 429（单来源 30/10 分钟、全局 600/10 分钟）。需企业认证主体、按次计费；H5 不支持，保持短信/身份证后四位流程。前端绑定页已接线，未真机联调 |
 | 解绑同步 | `POST /api/patient/unbind` | 同步删除患者 `wechat_bindings` 并审计 |
 | 订阅发送 | `WechatService.sendSubscribe` + 留言回复触发 | access_token 缓存（过期前 60s 刷新、同端并发只拉一次、失效重试一次）；发送结果写 `wechat_send_logs`（openid 脱敏，不记 secret/token 全文与 data 值）；未配置抛 501，微信 errcode 返回 sent=false 不伪造成功 |
 | 触发点 | 留言回复已接入；排班变更/随访提醒为服务方法 | 配置齐全且患者已绑定微信才发，失败只记日志不影响主流程；模板字段映射集中 `WechatTemplates`，需按院方实际模板核对字段名后调整，排班/随访触发时机待模板与口径确认 |
 
-新增自有库集合：`wechat_bindings`、`wechat_bind_tickets`、`wechat_send_logs`。
+新增自有库集合：`wechat_bindings`、`wechat_bind_tickets`、`wechat_phone_tickets`、`wechat_send_logs`。
 建议唯一索引：`wechat_bindings(app,openid)`、`wechat_bindings(app,visitID)`/`(app,staffId)`（稀疏）；
-查询索引：`wechat_send_logs(app,createdAt)`；`wechat_bind_tickets` 过期票据定期清理。
+查询索引：`wechat_send_logs(app,createdAt)`；`wechat_bind_tickets`/`wechat_phone_tickets` 过期票据定期清理。
 
 ### 本轮仍待院方/平台确认
 
-- 双端 AppID/AppSecret、订阅模板 ID 与模板字段、备案域名白名单、BFF 出网放行（api.weixin.qq.com）就绪后真机联调登录/绑定/发送。
+- 双端 AppID/AppSecret、订阅模板 ID 与模板字段、备案域名白名单、BFF 出网放行（api.weixin.qq.com）就绪后真机联调登录/绑定/发送；手机号快速验证另需患者小程序企业认证与隐私协议手机号用途，真机验授权/拒绝/未开通回退。
 - 医护微信绑定与统一认证/RBAC 的关系：未接统一认证前医护小程序不建议正式上线。
 - 订阅授权记录与去重策略、排班变更/随访提醒触发时点待确认。
 
@@ -226,14 +227,14 @@
 
 | 功能 | H5 | 原生小程序 | 后端 | 状态 |
 |---|---|---|---|---|
-| 患者绑定/解绑 | ✅ | ✅ 15页内 | ✅ | 已实现（真实短信待联调） |
+| 患者绑定/解绑 | ✅（短信/身份证后四位，H5 无微信手机号能力） | ✅ 15页内（微信手机号一键验证+短信回退） | ✅ | 已实现（真实短信/企业认证手机号待联调） |
 | 患者首页下一步/进度/消息回执 | ✅ | ✅ | ✅ | 已实现 |
 | 家属等候独立页 | ✅ | ⚠️ 进度/家属页覆盖 | ✅ | 部分实现 |
 | 术前准备/宣教/问卷/随访/日记 | ✅ | ✅ | ✅ | 已实现（语音朗读仅 H5） |
 | 家属授权/撤销/脱敏只读 | ✅ | ✅ | ✅ | 已实现 |
 | AI 知识问答+来源审核 | ✅ | ✅ | ✅ | 已实现 |
 | 咨询留言+回复轮询 | ✅ | ✅ | ✅ | 已实现 |
-| 订阅消息/微信登录 | ❌ 无入口 | ⚠️ 患者端「我的」有订阅授权入口；双端均无 `wx.login` 前端接线 | 发送/换码已实现 | 待平台联调（AppID/模板）+ 前端登录接线 |
+| 订阅消息/微信登录/手机号验证 | ❌ 无入口（H5 不支持 getPhoneNumber） | ⚠️ 患者端已接 `wx.login`+手机号一键验证+订阅授权入口；医护端无 `wx.login` 接线 | 发送/换码/换号已实现 | 待平台联调（AppID/模板/企业认证） |
 | 大字号设置 | ✅ | ✅ 标准/大字/特大字 | 本地 | 已实现 |
 | 医护工作台/急诊/我的病例 | ✅ | ✅ 12页内 | ✅ | 已实现 |
 | 待办认领转交处理/实时角标 | ✅ | ✅ | ✅ | 已实现 |
@@ -260,7 +261,7 @@
 | A05 资料缺项 | 本次补强 | 完整性 items 增加 `applicability`（applicable/unknown/not_applicable）、`locator/target/source` 原始记录定位；汇总增加 `missingItems/unknownItems/notApplicableItems`（`missing` 兼容保留） |
 | S11 工作量效率 | 本次补强 | stats 增加 `workload{byDept（全量）,byRoom,byPerson,occupancy,utilizationNote}`；人员维度为自有库应用内操作量（见下节）；占用时长仅进出室成对样本并注明样本量/排除，样本不足不展示；利用率待院方开放时段 |
 | C01 消息联动 | 已实现 | RealtimeEventService 轮询、稳定事件标识、去重与游标 |
-| C02 微信登录订阅 | 后端已实现 | 登录换 openid/绑定、订阅发送与日志；真实 AppID/模板待平台联调 |
+| C02 微信登录订阅 | 已实现待联调 | 登录换 openid/绑定、手机号快速验证（phoneTicket 核销免短信）、订阅发送与日志；真实 AppID/模板/企业认证待平台联调 |
 | C03 企微/钉钉 | 后端已实现 | 免登换 userid/绑定/推送；前端免登跳转属前端范围，真实参数待联调 |
 
 后端测试 134/134 通过（新增 StaffAssistServiceTest 7 个）。

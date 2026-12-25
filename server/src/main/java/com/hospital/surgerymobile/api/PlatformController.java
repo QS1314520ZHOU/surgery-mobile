@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import javax.servlet.http.HttpServletRequest;
 import java.util.Map;
 
 /**
@@ -67,6 +68,35 @@ public class PlatformController {
             String app = body == null || body.get("app") == null
                     ? null : String.valueOf(body.get("app")).trim();
             return ApiResponse.ok(wechat.login(app, code));
+        } catch (ApiException e) {
+            return ApiResponse.error(e.getCode(), e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(400, e.getMessage());
+        }
+    }
+
+    /**
+     * POST /api/platform/wechat/phone {code}（仅患者小程序）
+     * getPhoneNumber 一次性 code 换手机号：成功返回
+     * {phoneNumber, maskedPhone, phoneVerified:true, phoneTicket, expiresInSeconds}，
+     * 绑定时带 phoneTicket 由服务端核销免短信验证码（住院号/身份证后四位仍核对）。
+     * 未启用/缺密钥 501、微信 errcode 502、超限流 429，不伪造已验证。
+     * 需企业认证主体才有接口权限；H5 无此能力，走原短信/身份证后四位流程。
+     */
+    @PostMapping("/wechat/phone")
+    public ApiResponse<Map<String, Object>> wechatPhone(
+            @RequestBody(required = false) Map<String, Object> body,
+            HttpServletRequest request) {
+        try {
+            Object raw = body == null ? null : body.get("code");
+            if (raw != null && !(raw instanceof String)) {
+                return ApiResponse.error(400, "手机号授权 code 不合法");
+            }
+            String code = raw == null ? null : ((String) raw).trim();
+            // 限流键只用远端地址（不采信可伪造的 X-Forwarded-For；
+            // 网关后部署时远端为网关地址，全局上限仍兜底）。
+            String clientKey = request == null ? null : request.getRemoteAddr();
+            return ApiResponse.ok(wechat.getPhoneNumber(code, clientKey));
         } catch (ApiException e) {
             return ApiResponse.error(e.getCode(), e.getMessage());
         } catch (IllegalArgumentException e) {

@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -184,5 +185,60 @@ class DemoCodeSwitchTest {
         ApiException forbidden = assertThrows(ApiException.class,
                 () -> svc.progressOf("token", "op-y"));
         assertEquals(403, forbidden.getCode());
+    }
+
+    // ---------- 微信手机号快速验证绑定 ----------
+
+    @SuppressWarnings("unchecked")
+    private PatientService bindService(Document patient) {
+        MongoTemplate ordb = mock(MongoTemplate.class);
+        MongoTemplate app = mock(MongoTemplate.class);
+        MongoCollection<Document> coll = mock(MongoCollection.class);
+        when(app.getCollection(anyString())).thenReturn(coll);
+        Document op = new Document("visitID", "V1001")
+                .append("patientID", "P1").append("patient", patient);
+        when(ordb.find(any(Query.class), eq(Document.class), eq("operation")))
+                .thenReturn(List.of(op));
+        // 演示短信关闭：免短信只能靠微信手机号票据核销结果
+        return new PatientService(ordb, app, mock(ProgressService.class),
+                mock(KnowledgeService.class), "", false);
+    }
+
+    @Test
+    void bindWithWechatPhoneSkipsSmsButKeepsIdCardCheck() {
+        PatientService svc = bindService(new Document("name", "张三")
+                .append("socialId", "510000199001011234"));
+        BindRequest wrongId = bindReq(null);
+        wrongId.setIdCardLast4("9999");
+        // 手机号已验证不免身份证后四位
+        assertThrows(SecurityException.class,
+                () -> svc.bind(wrongId, "138****1234"));
+        BindRequest noId = bindReq(null);
+        assertThrows(SecurityException.class,
+                () -> svc.bind(noId, "138****1234"));
+
+        BindRequest ok = bindReq(null);
+        ok.setIdCardLast4("1234");
+        Map<String, Object> out = svc.bind(ok, "138****1234");
+        assertNotNull(out.get("token"));
+        assertEquals(true, out.get("phoneVerified"));
+        assertEquals("138****1234", out.get("maskedPhone"));
+
+        // 已验证又填短信验证码：拒绝，避免双通道口径含糊
+        BindRequest both = bindReq("123456");
+        both.setIdCardLast4("1234");
+        assertThrows(IllegalArgumentException.class,
+                () -> svc.bind(both, "138****1234"));
+    }
+
+    @Test
+    void bindWithWechatPhoneFallbackWhenNoSocialId() {
+        PatientService svc = bindService(new Document("name", "张三"));
+        BindRequest req = bindReq(null);
+        req.setIdCardLast4("1234");
+        // 无身份证存量记录：无短信无微信手机号不得绑定
+        assertThrows(SecurityException.class, () -> svc.bind(req));
+        Map<String, Object> out = svc.bind(req, "138****1234");
+        assertNotNull(out.get("token"));
     }
 }

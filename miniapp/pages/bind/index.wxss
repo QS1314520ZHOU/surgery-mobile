@@ -26,3 +26,15 @@
   border-radius: 50%; background: var(--amber-ink); color: var(--white); text-align: center;
   line-height: 44rpx; font-size: 26rpx; font-weight: 700; }
 .form-error-text { flex: 1; min-width: 0; word-break: break-word; }
+
+/* 微信手机号快速验证 */
+.card .phone-btn { width: 100%; margin-top: 0; }
+.phone-verified { display: flex; align-items: center; gap: 16rpx; background: var(--ok-bg);
+  border-radius: 16rpx; padding: 0 22rpx; min-height: 88rpx; box-sizing: border-box; }
+.phone-num { font-size: 30rpx; font-weight: 600; color: var(--ink); letter-spacing: 1rpx; }
+.phone-tag { background: var(--ok); color: var(--white); border-radius: 999rpx;
+  padding: 4rpx 16rpx; font-size: 24rpx; font-weight: 600; flex-shrink: 0; }
+.phone-switch { margin-left: auto; color: var(--blue-deep); font-size: 26rpx;
+  padding: 20rpx 0 20rpx 16rpx; flex-shrink: 0; }
+.phone-note { margin-top: 12rpx; color: var(--muted); font-size: 26rpx; line-height: 1.5; }
+.phone-note.err-note { color: var(--amber-ink); }

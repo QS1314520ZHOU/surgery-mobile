@@ -105,10 +105,26 @@ public class PatientService {
     }
 
     public Map<String, Object> bind(BindRequest req) {
+        return bind(req, null);
+    }
+
+    /**
+     * @param wechatMaskedPhone 微信手机号快速验证已由服务端核销票据时传入脱敏号
+     *                          （免短信验证码）；null 表示未走微信手机号。
+     *                          住院号/姓名/身份证后四位核对不因此免除：
+     *                          ORDB 有身份证号时后四位仍强制匹配。
+     */
+    public Map<String, Object> bind(BindRequest req, String wechatMaskedPhone) {
         validateBindIdentity(req);
+        boolean phoneVerified = wechatMaskedPhone != null
+                && !wechatMaskedPhone.isBlank();
         String smsCode = req.getSmsCode() == null ? "" : req.getSmsCode().trim();
         if (smsCode.length() > 12) {
             throw new IllegalArgumentException("验证码不合法");
+        }
+        if (phoneVerified && !smsCode.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "已通过微信手机号验证，无需再填短信验证码");
         }
         if (!smsCode.isEmpty()) {
             if (!demoSmsActive()) {
@@ -141,13 +157,16 @@ public class PatientService {
             String socialId = patient.getString("socialId");
             boolean nameOk = req.getName().trim().equals(name);
             // 身份证明：ORDB 有身份证号时必须提供后四位且匹配，仅住院号+姓名
-            // 不足以绑定（姓名/住院号可见于腕带与等候大屏）；无身份证号的
-            // 存量记录才允许以已校验的短信验证码兜底（演示码不算证明，
-            // 接入真实短信后该兜底才成立，见上线阻断清单）。
+            // 不足以绑定（姓名/住院号可见于腕带与等候大屏），微信手机号
+            // 已验证也不免除后四位；无身份证号的存量记录才允许以已校验的
+            // 短信验证码或微信已验证手机号兜底（演示码不算生产证明；
+            // 微信手机号只证明号码归属、未与 ORDB 联系电话比对——ORDB
+            // 联系电话字段口径待院方确认，确认后应加比对，见上线阻断清单）。
             boolean idOk = socialId != null && !socialId.isBlank()
                     ? !last4.isEmpty()
                             && socialId.toUpperCase().endsWith(last4.toUpperCase())
-                    : demoSmsActive() && !smsCode.isEmpty();
+                    : phoneVerified
+                            || (demoSmsActive() && !smsCode.isEmpty());
             if (nameOk && idOk) {
                 match = op;
                 break;
@@ -170,11 +189,20 @@ public class PatientService {
                 .append("expiresAt", SessionExpiry.expiresAt(
                         Instant.now(), patientTtlHours))
                 .append("lastAccessAt", Instant.now().toString());
+        if (phoneVerified) {
+            // 只记脱敏号与验证方式，手机号全文不落库。
+            binding.append("phoneVerifiedVia", "wechat")
+                    .append("maskedPhone", wechatMaskedPhone.trim());
+        }
         replaceBinding(visitID, token, binding);
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("token", token);
         out.put("profile", profile(match));
+        if (phoneVerified) {
+            out.put("phoneVerified", true);
+            out.put("maskedPhone", wechatMaskedPhone.trim());
+        }
         return out;
     }
 

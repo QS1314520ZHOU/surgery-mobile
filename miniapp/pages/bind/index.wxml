@@ -14,7 +14,19 @@
     <view class="form-block">
       <view class="field"><label>身份证后四位 <text class="req">*</text></label>
         <input class="input {{errIdCard ? 'err' : ''}}" data-k="idCardLast4" bindinput="input" maxlength="10" type="idcard" placeholder="请输入身份证后四位" placeholder-class="ph" confirm-type="next" disabled="{{sending || binding}}" /></view>
-      <view class="field"><label>短信验证码</label>
+      <view class="field"><label>手机号</label>
+        <view wx:if="{{phoneVerified}}" class="phone-verified">
+          <text class="phone-num">{{maskedPhone}}</text>
+          <text class="phone-tag">已验证</text>
+          <text class="phone-switch" bindtap="clearPhone">改用短信验证码</text>
+        </view>
+        <button wx:else hover-class="btn-hover" hover-stay-time="80" class="btn ghost phone-btn"
+          open-type="getPhoneNumber" bindgetphonenumber="onGetPhoneNumber"
+          loading="{{phoneLoading}}" disabled="{{phoneLoading || binding}}">微信手机号一键验证</button>
+        <view wx:if="{{phoneVerified}}" class="phone-note">已免短信验证码，仍需填写身份证后四位。</view>
+        <view wx:elif="{{phoneError}}" class="phone-note err-note">{{phoneError}}</view>
+      </view>
+      <view wx:if="{{!phoneVerified}}" class="field"><label>短信验证码</label>
         <view class="sms-row">
           <input class="input sms-input {{errSms ? 'err' : ''}}" data-k="smsCode" bindinput="input" maxlength="10" type="number" placeholder="6 位数字验证码" placeholder-class="ph" confirm-type="done" bindconfirm="bind" disabled="{{binding}}" />
           <button hover-class="btn-hover" hover-stay-time="80" class="btn ghost sms-btn" loading="{{sending}}" disabled="{{sending || countdown > 0}}" bindtap="sendSms">{{countdown > 0 ? countdown + '秒后重试' : '获取验证码'}}</button>

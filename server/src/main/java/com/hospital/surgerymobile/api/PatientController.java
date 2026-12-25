@@ -57,8 +57,16 @@ public class PatientController {
 
     @PostMapping("/bind")
     public ApiResponse<Map<String, Object>> bind(@RequestBody(required = false) BindRequest req) {
+        // 微信手机号票据先核销再绑定（防前端伪造已验证）；绑定失败退回票据，
+        // 改对住院号/身份证后四位可重试，不必重新授权计费。
+        String phoneTicket = req == null ? null : req.getPhoneTicket();
+        boolean hasPhoneTicket = phoneTicket != null && !phoneTicket.isBlank();
+        String maskedPhone = null;
         try {
-            Map<String, Object> out = service.bind(req);
+            if (hasPhoneTicket) {
+                maskedPhone = wechat.claimPhoneTicket(phoneTicket);
+            }
+            Map<String, Object> out = service.bind(req, maskedPhone);
             // 微信未绑定登录下发的 bindTicket：绑定成功后写 wechat_bindings。
             if (req.getBindTicket() != null && !req.getBindTicket().isBlank()) {
                 try {
@@ -72,9 +80,14 @@ public class PatientController {
             }
             return ApiResponse.ok(out);
         } catch (SecurityException e) {
+            if (maskedPhone != null) wechat.releasePhoneTicket(phoneTicket);
             return ApiResponse.error(401, e.getMessage());
         } catch (IllegalArgumentException e) {
+            if (maskedPhone != null) wechat.releasePhoneTicket(phoneTicket);
             return ApiResponse.error(400, e.getMessage());
+        } catch (RuntimeException e) {
+            if (maskedPhone != null) wechat.releasePhoneTicket(phoneTicket);
+            throw e;
         }
     }
 

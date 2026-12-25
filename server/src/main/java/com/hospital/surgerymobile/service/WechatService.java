@@ -29,12 +29,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 
 /**
- * 微信小程序后端：登录换 openid、账号绑定、订阅消息发送。
+ * 微信小程序后端：登录换 openid、账号绑定、手机号快速验证、订阅消息发送。
  *
  * <p>患者端/医护端两套小程序、两套配置（application.yml platform.wechat.patient/staff，
  * 密钥只走环境变量）。未启用/缺密钥如实报 501，绝不伪造 openid 或发送成功。
- * ORDB 只读；写入仅自有库 wechat_bindings / wechat_bind_tickets / wechat_send_logs / audit_logs。
- * session_key 不下发、不落库、不写日志；AppSecret/access_token 不进日志与发送记录。</p>
+ * ORDB 只读；写入仅自有库 wechat_bindings / wechat_bind_tickets /
+ * wechat_phone_tickets / wechat_send_logs / audit_logs。
+ * session_key 不下发、不落库、不写日志；AppSecret/access_token 不进日志与发送记录；
+ * 手机号全文不落库、不进日志（票据只存哈希与脱敏号）。</p>
  */
 @Service
 public class WechatService {
@@ -43,6 +45,12 @@ public class WechatService {
     public static final String APP_STAFF = "staff";
 
     static final long BIND_TICKET_TTL_MILLIS = 10 * 60 * 1000L;
+    /** 微信手机号验证票据有效期（与 bindTicket 一致）。 */
+    static final long PHONE_TICKET_TTL_MILLIS = 10 * 60 * 1000L;
+    /** 手机号换取限流窗口与上限（换取按次计费，防刷；院内 NAT 出口共享 IP，上限从宽）。 */
+    static final long PHONE_RATE_WINDOW_MILLIS = 10 * 60 * 1000L;
+    static final int PHONE_RATE_MAX_PER_CLIENT = 30;
+    static final int PHONE_RATE_MAX_GLOBAL = 600;
     /** access_token 提前刷新余量。 */
     static final long TOKEN_REFRESH_MARGIN_MILLIS = 60 * 1000L;
 
@@ -52,6 +60,8 @@ public class WechatService {
             "https://api.weixin.qq.com/cgi-bin/token";
     private static final String SUBSCRIBE_SEND_URL =
             "https://api.weixin.qq.com/cgi-bin/message/subscribe/send";
+    private static final String PHONE_NUMBER_URL =
+            "https://api.weixin.qq.com/wxa/business/getuserphonenumber";
 
     /** 单个小程序的配置。 */
     static final class AppConfig {
@@ -124,6 +134,9 @@ public class WechatService {
     private final ConcurrentHashMap<String, CachedToken> tokenCache =
             new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Object> tokenLocks =
+            new ConcurrentHashMap<>();
+    /** 手机号换取限流计数（进程内单实例兜底，多实例靠网关；键为来源哈希，不存 IP 明文）。 */
+    private final ConcurrentHashMap<String, long[]> phoneRate =
             new ConcurrentHashMap<>();
 
     @Autowired
@@ -212,6 +225,8 @@ public class WechatService {
         out.put("enabled", cfg.ready());
         out.put("configured", cfg.configured());
         out.put("subscribeTemplates", new ArrayList<>(cfg.templates));
+        // 手机号快速验证仅患者端：与登录共用 patient 配置（企业认证主体才有接口权限）。
+        out.put("phoneNumberEnabled", APP_PATIENT.equals(name) && cfg.ready());
         out.put("note", cfg.ready()
                 ? "小程序登录与订阅消息已启用（模板字段需与院方模板核对）"
                 : "待院方提供小程序 AppID/AppSecret 与订阅消息模板后启用");
@@ -219,14 +234,18 @@ public class WechatService {
     }
 
     private AppConfig requireReady(String appName) {
+        return requireReady(appName, "小程序登录");
+    }
+
+    private AppConfig requireReady(String appName, String feature) {
         AppConfig cfg = config(appName);
         if (!cfg.enabled) {
             throw new ApiException(501,
-                    "小程序登录未启用：待院方提供小程序 AppID/AppSecret 后启用");
+                    feature + "未启用：待院方提供小程序 AppID/AppSecret 后启用");
         }
         if (!cfg.configured()) {
             throw new ApiException(501,
-                    "小程序登录未配置：缺少 AppID/AppSecret 环境变量");
+                    feature + "未配置：缺少 AppID/AppSecret 环境变量");
         }
         return cfg;
     }
@@ -292,6 +311,196 @@ public class WechatService {
         }
         // session_key 仅在响应中出现：不下发、不落库、不写日志，直接丢弃。
         return openid;
+    }
+
+
+    // ---------- 微信手机号快速验证（仅患者端） ----------
+
+    /**
+     * getPhoneNumber 一次性 code 换手机号（wxa/business/getuserphonenumber，
+     * 用 patient 配置与 access_token 缓存；企业认证主体才有权限，按次计费）。
+     *
+     * <p>成功返回手机号（供前端回填，用户本人授权号码）+ 脱敏号 + 一次性
+     * phoneTicket（10 分钟，服务端只存哈希与脱敏号，全文不落库不进日志）。
+     * 绑定时服务端核销票据才算已验证、免短信验证码；前端自报手机号/标记不采信。
+     * 未启用/缺密钥如实 501 不调用微信；微信 errcode 502；超限流 429。</p>
+     *
+     * @param clientKey 来源标识（远端 IP），仅哈希后作限流键，不落库不记日志
+     */
+    public Map<String, Object> getPhoneNumber(String code, String clientKey) {
+        if (code == null || code.isBlank()) {
+            throw new IllegalArgumentException("缺少手机号授权 code");
+        }
+        String c = code.trim();
+        if (c.length() > 128 || !c.matches("[A-Za-z0-9_\\-]+")) {
+            throw new IllegalArgumentException("手机号授权 code 不合法");
+        }
+        requireReady(APP_PATIENT, "微信手机号验证");
+        checkPhoneRate(clientKey);
+        String phone = fetchPhoneNumber(c, true);
+        String masked = maskPhone(phone);
+        String ticket = newTicket();
+        long now = clock.getAsLong();
+        app.getCollection("wechat_phone_tickets").insertOne(new Document()
+                .append("_id", sha256(ticket))
+                .append("app", APP_PATIENT)
+                .append("maskedPhone", masked)
+                .append("used", false)
+                .append("createdAt", Instant.ofEpochMilli(now).toString())
+                .append("expiresAtMillis", now + PHONE_TICKET_TTL_MILLIS));
+        audit("wechat_phone_verified", APP_PATIENT, masked);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("phoneNumber", phone);
+        out.put("maskedPhone", masked);
+        out.put("phoneVerified", true);
+        out.put("phoneTicket", ticket);
+        out.put("expiresInSeconds", PHONE_TICKET_TTL_MILLIS / 1000);
+        return out;
+    }
+
+    private String fetchPhoneNumber(String code, boolean retryOnTokenError) {
+        String token = accessToken(APP_PATIENT);
+        String payload;
+        try {
+            payload = json.writeValueAsString(Map.of("code", code));
+        } catch (Exception e) {
+            throw new ApiException(502, "微信手机号验证请求组装失败");
+        }
+        String body;
+        try {
+            body = http.postJson(PHONE_NUMBER_URL + "?access_token=" + enc(token),
+                    payload);
+        } catch (WechatHttpClient.WechatHttpException e) {
+            throw new ApiException(502, "微信手机号验证失败：" + e.getMessage());
+        }
+        JsonNode node = parse(body, "手机号验证");
+        int errcode = node.hasNonNull("errcode")
+                ? node.get("errcode").asInt(0) : 0;
+        if ((errcode == 40001 || errcode == 42001) && retryOnTokenError) {
+            // access_token 失效：清缓存重拉后重试一次（code 未被消费才可重试；
+            // 若微信已消费 code，重试会如实返回 errcode，前端重新授权即可）。
+            tokenCache.remove(APP_PATIENT);
+            return fetchPhoneNumber(code, false);
+        }
+        if (errcode != 0) {
+            String errmsg = LogSanitizer.sanitize(text(node, "errmsg"));
+            throw new ApiException(502, "微信手机号验证失败 errcode=" + errcode
+                    + (errmsg == null ? "" : "：" + errmsg));
+        }
+        JsonNode info = node.get("phone_info");
+        String pure = info == null ? null : text(info, "purePhoneNumber");
+        if (pure == null || pure.isBlank()) {
+            pure = info == null ? null : text(info, "phoneNumber");
+        }
+        String phone = normalizePhone(pure);
+        if (phone == null) {
+            throw new ApiException(502, "微信未返回有效手机号，请重试或改用短信验证码");
+        }
+        return phone;
+    }
+
+    /** 归一为大陆 11 位手机号（去 +86/86 前缀）；不合法返回 null，不回显原文。 */
+    static String normalizePhone(String raw) {
+        if (raw == null) return null;
+        String d = raw.trim().replaceAll("[\\s\\-]", "");
+        if (d.startsWith("+86")) d = d.substring(3);
+        else if (d.startsWith("86") && d.length() == 13) d = d.substring(2);
+        return d.matches("1[3-9]\\d{9}") ? d : null;
+    }
+
+    /** 手机号脱敏：138****1234。 */
+    static String maskPhone(String phone) {
+        if (phone == null || phone.length() != 11) return "***";
+        return phone.substring(0, 3) + "****" + phone.substring(7);
+    }
+
+    /**
+     * 绑定前核销手机号票据：原子标记 used（并发只有一方成功），
+     * 返回脱敏号。无效/过期/已用抛 IllegalArgumentException。
+     * 绑定身份核对失败时调用方 releasePhoneTicket 退回，用户改对信息可重试，
+     * 不必重新授权（避免重复计费）；进程中断则票据作废，重新授权即可。
+     */
+    public String claimPhoneTicket(String ticket) {
+        if (ticket == null || ticket.isBlank()) {
+            throw new IllegalArgumentException("缺少手机号验证票据");
+        }
+        String t = ticket.trim();
+        if (t.length() > 128) {
+            throw new IllegalArgumentException("手机号验证票据不合法");
+        }
+        Document doc = app.findOne(
+                new Query(Criteria.where("_id").is(sha256(t))),
+                Document.class, "wechat_phone_tickets");
+        if (doc == null) {
+            throw new IllegalArgumentException("手机号验证已失效，请重新获取或改用短信验证码");
+        }
+        if (!APP_PATIENT.equals(doc.getString("app"))) {
+            throw new IllegalArgumentException("手机号验证票据与小程序不匹配");
+        }
+        if (Boolean.TRUE.equals(doc.getBoolean("used"))) {
+            throw new IllegalArgumentException("手机号验证已使用，请重新获取或改用短信验证码");
+        }
+        Object exp = doc.get("expiresAtMillis");
+        long expires = exp instanceof Number ? ((Number) exp).longValue() : 0L;
+        if (clock.getAsLong() > expires) {
+            throw new IllegalArgumentException("手机号验证已过期，请重新获取或改用短信验证码");
+        }
+        long claimed = MongoWrites.modified(
+                app.getCollection("wechat_phone_tickets").updateOne(
+                        new Document("_id", doc.getString("_id"))
+                                .append("used", false)
+                                .append("expiresAtMillis",
+                                        new Document("$gte", clock.getAsLong())),
+                        new Document("$set", new Document("used", true)
+                                .append("usedAt",
+                                        Instant.ofEpochMilli(clock.getAsLong())
+                                                .toString()))));
+        if (claimed == 0) {
+            throw new IllegalArgumentException("手机号验证已使用，请重新获取或改用短信验证码");
+        }
+        String masked = doc.getString("maskedPhone");
+        return masked == null || masked.isBlank() ? "***" : masked;
+    }
+
+    /** 绑定失败退回票据（尽力而为，失败不掩盖原绑定错误）。 */
+    public void releasePhoneTicket(String ticket) {
+        if (ticket == null || ticket.isBlank()) return;
+        try {
+            app.getCollection("wechat_phone_tickets").updateOne(
+                    new Document("_id", sha256(ticket.trim()))
+                            .append("used", true),
+                    new Document("$set", new Document("used", false))
+                            .append("$unset", new Document("usedAt", "")));
+        } catch (Exception ignored) {
+            // 退回失败：票据保持已用，用户重新授权即可。
+        }
+    }
+
+    /** 换取限流：单来源与全局双上限，窗口内计数；超限 429 且不调用微信。 */
+    private void checkPhoneRate(String clientKey) {
+        long now = clock.getAsLong();
+        String key = sha256(clientKey == null || clientKey.isBlank()
+                ? "unknown" : clientKey.trim());
+        if (phoneRate.size() > 10_000) {
+            phoneRate.entrySet().removeIf(
+                    e -> now - e.getValue()[0] > PHONE_RATE_WINDOW_MILLIS);
+        }
+        countPhoneAttempt(key, PHONE_RATE_MAX_PER_CLIENT, now);
+        countPhoneAttempt("__global__", PHONE_RATE_MAX_GLOBAL, now);
+    }
+
+    private void countPhoneAttempt(String key, int max, long now) {
+        long[] state = phoneRate.computeIfAbsent(key, k -> new long[]{now, 0});
+        synchronized (state) {
+            if (now - state[0] > PHONE_RATE_WINDOW_MILLIS) {
+                state[0] = now;
+                state[1] = 0;
+            }
+            if (state[1] >= max) {
+                throw new ApiException(429, "手机号获取过于频繁，请稍后再试或改用短信验证码");
+            }
+            state[1]++;
+        }
     }
 
     /**

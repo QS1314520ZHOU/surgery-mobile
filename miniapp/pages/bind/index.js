@@ -3,7 +3,11 @@ const prefs = require('../../utils/prefs');
 const wechat = require('../../utils/wechat');
 Page({
   data: { visitID: '', name: '', idCardLast4: '', smsCode: '', sending: false, binding: false, hint: '', fontClass: '',
-    formError: '', errVisitID: false, errName: false, errIdCard: false, errSms: false, countdown: 0 },
+    formError: '', errVisitID: false, errName: false, errIdCard: false, errSms: false, countdown: 0,
+    // 微信手机号快速验证：全文只留页面内存不落本地存储，界面显脱敏号；
+    // 绑定只带一次性 phoneTicket，服务端核销才算已验证。
+    phoneNumber: '', maskedPhone: '', phoneTicket: '', phoneVerified: false,
+    phoneLoading: false, phoneError: '' },
   onLoad() { this.tryWechat(); },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); },
   // 已微信绑定的患者免住院号绑定直接进首页；未绑定则存 bindTicket，
@@ -36,6 +40,47 @@ Page({
     if (k === 'idCardLast4') patch.errIdCard = false;
     if (k === 'smsCode') patch.errSms = false;
     this.setData(patch); },
+  // 微信手机号快速验证：用户授权后拿一次性 code 换手机号+票据。
+  // 未开通（501）/未企业认证/用户拒绝/换取失败：如实提示，短信表单保持可用。
+  async onGetPhoneNumber(e) {
+    if (this.data.phoneLoading || this.data.binding) return;
+    const detail = (e && e.detail) || {};
+    if (!detail.code) {
+      const denied = /deny|cancel/i.test(detail.errMsg || '');
+      const msg = denied ? '已取消手机号授权，可填写短信验证码'
+        : '微信手机号暂不可用，请改用短信验证码';
+      this.setData({ phoneError: msg });
+      wx.showToast({ title: msg, icon: 'none', duration: 2500 });
+      return;
+    }
+    this.setData({ phoneLoading: true, phoneError: '' });
+    try {
+      const r = await api.wechatPhone(detail.code);
+      if (!r || !r.phoneTicket || !r.maskedPhone) {
+        throw new Error('手机号验证未完成，请改用短信验证码');
+      }
+      this._phoneTicketExpiresAt = Date.now()
+        + (Number(r.expiresInSeconds) || 600) * 1000;
+      this.setData({ phoneNumber: r.phoneNumber || '', maskedPhone: r.maskedPhone,
+        phoneTicket: r.phoneTicket, phoneVerified: true,
+        smsCode: '', errSms: false, hint: '' });
+      this.stopCountdown();
+      this.setData({ countdown: 0 });
+      wx.showToast({ title: '手机号已验证' });
+    } catch (err) {
+      const msg = (err && err.message) || '手机号验证失败';
+      this.setData({ phoneError: msg + '，可改用短信验证码' });
+      wx.showToast({ title: msg, icon: 'none', duration: 2500 });
+    }
+    this.setData({ phoneLoading: false });
+  },
+  // 改用短信：清已验证状态（票据弃用、到期自动失效），短信表单恢复。
+  clearPhone() {
+    if (this.data.binding) return;
+    this._phoneTicketExpiresAt = 0;
+    this.setData({ phoneNumber: '', maskedPhone: '', phoneTicket: '',
+      phoneVerified: false, phoneError: '' });
+  },
   // forSms=true 时只校验住院号+姓名（与后端 sendSms/H5 一致），
   // 不要求先填身份证后四位才能获取验证码。
   validate(forSms) {
@@ -61,6 +106,7 @@ Page({
     return { visitID, name, idCardLast4: id4 };
   },
   async sendSms() {
+    if (this.data.phoneVerified) return;
     if (this.data.sending || this.data.binding || this.data.countdown > 0) return;
     const v = this.validate(true); if (!v) return;
     this.setData({ sending: true });
@@ -75,8 +121,16 @@ Page({
   async bind() {
     if (this.data.binding || this.data.sending) return;
     const v = this.validate(); if (!v) return;
-    // 验证码必填现状不改（可空、由后端判定）；填了则必须 6 位数字
-    const sms = (this.data.smsCode || '').trim();
+    // 微信手机号已验证则免短信验证码（票据过期清态回退短信表单）；
+    // 未验证时验证码必填现状不改（可空、由后端判定）；填了则必须 6 位数字
+    if (this.data.phoneVerified
+        && this._phoneTicketExpiresAt && Date.now() > this._phoneTicketExpiresAt) {
+      this.clearPhone();
+      this.setData({ phoneError: '手机号验证已过期，请重新验证或填写短信验证码' });
+      wx.showToast({ title: '手机号验证已过期，请重新验证', icon: 'none', duration: 2500 });
+      return;
+    }
+    const sms = this.data.phoneVerified ? '' : (this.data.smsCode || '').trim();
     if (sms && !/^\d{6}$/.test(sms)) {
       this.setData({ errSms: true, formError: '短信验证码应为 6 位数字' });
       wx.showToast({ title: '短信验证码应为 6 位数字', icon: 'none', duration: 2500 });
@@ -86,15 +140,24 @@ Page({
     try {
       const bindTicket = wechat.pendingBindTicket();
       const r = await api.bind(Object.assign({}, v,
-        { smsCode: (this.data.smsCode || '').trim() },
-        bindTicket ? { bindTicket } : {}));
+        { smsCode: sms },
+        bindTicket ? { bindTicket } : {},
+        this.data.phoneVerified && this.data.phoneTicket
+          ? { phoneTicket: this.data.phoneTicket } : {}));
       if (!r || !r.token) throw new Error('绑定未完成，请重试');
       // 新会话开始前清掉本机上一位患者数据（草稿/备忘/所选手术）。
       prefs.clearPatientLocal();
       if (!api.setToken(r.token)) throw new Error('绑定信息保存失败，请重试');
       wx.showToast({ title: '绑定成功' });
       wx.switchTab({ url: '/pages/home/index' });
-    } catch (e) { wx.showToast({ title: e.message || '绑定失败', icon: 'none', duration: 2500 }); }
+    } catch (e) {
+      // 票据已失效/已用/过期：清已验证状态，短信表单恢复供回退
+      if (this.data.phoneVerified && /手机号验证/.test((e && e.message) || '')) {
+        this.clearPhone();
+        this.setData({ phoneError: e.message });
+      }
+      wx.showToast({ title: e.message || '绑定失败', icon: 'none', duration: 2500 });
+    }
     this.setData({ binding: false });
   }
 });

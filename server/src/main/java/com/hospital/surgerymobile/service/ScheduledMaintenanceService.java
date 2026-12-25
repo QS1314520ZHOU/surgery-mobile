@@ -18,7 +18,7 @@ import java.util.Map;
 
 /**
  * 定时维护（原后端无任何定时任务）：
- * 1) 过期一次性绑定票据清理：wechat/platform bind tickets 10 分钟过期，
+ * 1) 过期一次性票据清理：wechat/platform bind tickets 与微信手机号票据 10 分钟过期，
  *    过期后无任何业务用途，原先只增不删。保留 24 小时宽限便于排查后删除。
  *    审计/发送日志、会话、家属分享的保留期属院方策略，不在此自动删除。
  * 2) 自有库（surgery_mobile）索引自愈：原先无任何索引，token/visitID/
@@ -36,7 +36,8 @@ public class ScheduledMaintenanceService {
     static final long TICKET_GRACE_MILLIS = 24L * 3600 * 1000;
 
     static final List<String> TICKET_COLLECTIONS =
-            List.of("wechat_bind_tickets", "platform_bind_tickets");
+            List.of("wechat_bind_tickets", "platform_bind_tickets",
+                    "wechat_phone_tickets");
 
     private final MongoTemplate app;
 
@@ -117,6 +118,7 @@ public class ScheduledMaintenanceService {
         def(defs, "knowledge_entries", "updatedAt");
         def(defs, "wechat_bind_tickets", "expiresAtMillis");
         def(defs, "platform_bind_tickets", "expiresAtMillis");
+        def(defs, "wechat_phone_tickets", "expiresAtMillis");
         def(defs, "rehab_diary", "visitID", "createdAt");
         def(defs, "audit_logs", "createdAt");
         return defs;

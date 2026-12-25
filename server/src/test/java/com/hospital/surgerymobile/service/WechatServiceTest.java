@@ -300,4 +300,133 @@ class WechatServiceTest {
         readyService().unbindPatient("V100");
         verify(collection, atLeastOnce()).deleteMany(any(Document.class));
     }
+
+    // ---------- 微信手机号快速验证 ----------
+
+    @Test
+    void phoneNotConfigured501AndBadCode400() {
+        ApiException e = assertThrows(ApiException.class,
+                () -> service(false, "id", "secret")
+                        .getPhoneNumber("code1", "1.2.3.4"));
+        assertEquals(501, e.getCode());
+        ApiException e2 = assertThrows(ApiException.class,
+                () -> service(true, "", "").getPhoneNumber("code1", "1.2.3.4"));
+        assertEquals(501, e2.getCode());
+        assertThrows(IllegalArgumentException.class,
+                () -> readyService().getPhoneNumber(" ", "1.2.3.4"));
+        assertThrows(IllegalArgumentException.class,
+                () -> readyService().getPhoneNumber("bad code!", "1.2.3.4"));
+        assertTrue(http.getUrls.isEmpty() && http.postUrls.isEmpty(),
+                "未配置/参数不合法不得调用微信接口");
+        assertEquals(true, readyService().publicConfig("patient")
+                .get("phoneNumberEnabled"));
+        assertEquals(false, readyService().publicConfig("staff")
+                .get("phoneNumberEnabled"));
+    }
+
+    @Test
+    void phoneSuccessReturnsTicketAndClaimOnce() {
+        WechatService svc = readyService();
+        http.getResponses.add("{\"access_token\":\"tok-A\",\"expires_in\":7200}");
+        http.postResponses.add("{\"errcode\":0,\"errmsg\":\"ok\",\"phone_info\":"
+                + "{\"phoneNumber\":\"+8613800001234\","
+                + "\"purePhoneNumber\":\"13800001234\",\"countryCode\":\"86\"}}");
+        Map<String, Object> out = svc.getPhoneNumber("phonecode1", "1.2.3.4");
+        assertEquals("13800001234", out.get("phoneNumber"));
+        assertEquals("138****1234", out.get("maskedPhone"));
+        assertEquals(true, out.get("phoneVerified"));
+        String ticket = (String) out.get("phoneTicket");
+        assertNotNull(ticket);
+        assertTrue(http.postUrls.get(0).contains("getuserphonenumber"));
+        assertTrue(http.postBodies.get(0).contains("phonecode1"));
+
+        // 票据落库只存哈希与脱敏号，手机号全文不落库；审计同样脱敏
+        ArgumentCaptor<Document> cap = ArgumentCaptor.forClass(Document.class);
+        verify(collection, atLeastOnce()).insertOne(cap.capture());
+        Document ticketDoc = cap.getAllValues().stream()
+                .filter(d -> d.containsKey("maskedPhone"))
+                .findFirst().orElseThrow();
+        assertEquals(WechatService.sha256(ticket), ticketDoc.getString("_id"));
+        assertFalse(ticketDoc.toString().contains("13800001234"));
+        assertTrue(cap.getAllValues().stream()
+                .noneMatch(d -> d.toString().contains("13800001234")));
+
+        // 核销一次成功；已用/过期拒绝
+        when(app.findOne(any(Query.class), eq(Document.class),
+                eq("wechat_phone_tickets"))).thenReturn(ticketDoc);
+        assertEquals("138****1234", svc.claimPhoneTicket(ticket));
+        ticketDoc.append("used", true);
+        assertThrows(IllegalArgumentException.class,
+                () -> svc.claimPhoneTicket(ticket));
+        ticketDoc.append("used", false);
+        clock.addAndGet(WechatService.PHONE_TICKET_TTL_MILLIS + 1);
+        assertThrows(IllegalArgumentException.class,
+                () -> svc.claimPhoneTicket(ticket));
+    }
+
+    @Test
+    void phoneErrcodeAndInvalidPhoneAre502() {
+        WechatService svc = readyService();
+        http.getResponses.add("{\"access_token\":\"tok-A\",\"expires_in\":7200}");
+        http.postResponses.add(
+                "{\"errcode\":40029,\"errmsg\":\"invalid code 13800001234\"}");
+        ApiException e = assertThrows(ApiException.class,
+                () -> svc.getPhoneNumber("badcode", "1.2.3.4"));
+        assertEquals(502, e.getCode());
+        assertTrue(e.getMessage().contains("40029"));
+        assertFalse(e.getMessage().contains("13800001234"), "errmsg 中手机号须脱敏");
+        assertFalse(e.getMessage().contains("patient-secret"));
+
+        http.postResponses.add("{\"errcode\":0,\"phone_info\":"
+                + "{\"purePhoneNumber\":\"12345\"}}");
+        ApiException e2 = assertThrows(ApiException.class,
+                () -> svc.getPhoneNumber("code2", "1.2.3.4"));
+        assertEquals(502, e2.getCode());
+    }
+
+    @Test
+    void phoneTokenInvalidRetriesOnce() {
+        WechatService svc = readyService();
+        http.getResponses.add("{\"access_token\":\"tok-old\",\"expires_in\":7200}");
+        http.postResponses.add("{\"errcode\":42001,\"errmsg\":\"access_token expired\"}");
+        http.getResponses.add("{\"access_token\":\"tok-new\",\"expires_in\":7200}");
+        http.postResponses.add("{\"errcode\":0,\"phone_info\":"
+                + "{\"purePhoneNumber\":\"13900005678\"}}");
+        Map<String, Object> out = svc.getPhoneNumber("code1", "1.2.3.4");
+        assertEquals("139****5678", out.get("maskedPhone"));
+        assertEquals(2, http.postUrls.size());
+        assertTrue(http.postUrls.get(1).contains("tok-new"));
+    }
+
+    @Test
+    void phoneRateLimitPerClient429() {
+        WechatService svc = readyService();
+        http.getResponses.add("{\"access_token\":\"tok-A\",\"expires_in\":7200}");
+        for (int i = 0; i < WechatService.PHONE_RATE_MAX_PER_CLIENT; i++) {
+            http.postResponses.add("{\"errcode\":0,\"phone_info\":"
+                    + "{\"purePhoneNumber\":\"13800001234\"}}");
+            svc.getPhoneNumber("code" + i, "1.2.3.4");
+        }
+        int postsBefore = http.postUrls.size();
+        ApiException e = assertThrows(ApiException.class,
+                () -> svc.getPhoneNumber("codeX", "1.2.3.4"));
+        assertEquals(429, e.getCode());
+        assertEquals(postsBefore, http.postUrls.size(), "超限不得再调用微信（计费）");
+        // 其它来源不受单来源上限影响
+        http.postResponses.add("{\"errcode\":0,\"phone_info\":"
+                + "{\"purePhoneNumber\":\"13800001234\"}}");
+        assertEquals(true, svc.getPhoneNumber("codeY", "5.6.7.8")
+                .get("phoneVerified"));
+    }
+
+    @Test
+    void normalizeAndMaskPhone() {
+        assertEquals("13800001234", WechatService.normalizePhone("+8613800001234"));
+        assertEquals("13800001234", WechatService.normalizePhone("8613800001234"));
+        assertEquals("13800001234", WechatService.normalizePhone("138 0000 1234"));
+        assertNull(WechatService.normalizePhone("12345"));
+        assertNull(WechatService.normalizePhone(null));
+        assertEquals("138****1234", WechatService.maskPhone("13800001234"));
+        assertEquals("***", WechatService.maskPhone("123"));
+    }
 }

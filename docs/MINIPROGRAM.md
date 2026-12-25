@@ -1,6 +1,6 @@
 # 微信小程序适配准备（第四阶段）
 
-更新：2026-12-25。微信登录与订阅消息发送**后端已实现**（配置驱动），
+更新：2026-12-25。微信登录、手机号快速验证与订阅消息发送**已实现**（配置驱动），
 但尚未用真实 AppID/AppSecret/模板联调：未配置前登录接口返回业务码 501，
 不调用微信接口、不伪造 openid、不伪造发送成功。填入院方参数后按 §8 联调。
 既有建设背景见 `docs/手术麻醉双端小程序计划.md`。
@@ -13,7 +13,8 @@
 | 后端业务接口（患者/医护/家属/交接班） | 已有，移动网页与小程序共用同一套 `/api/**` |
 | `GET /api/platform/config?app=patient\|staff` | 已实现：按端返回 `wechatMiniEnabled/enabled`（开关且密钥齐全才为 true）、`configured`、`subscribeTemplates`、`note`，不返回 AppSecret/AppID |
 | `POST /api/platform/wechat/login {code,app}` | 已实现：`jscode2session` 换 openid 查 `wechat_bindings`，已绑定返回现有会话 token，未绑定返回 `needBind+bindTicket`（10 分钟一次性）；未启用/缺密钥返回 501，微信 errcode 返回 502 |
-| 小程序前端工程 | 患者端原生工程已建 `miniapp/`（15 页）、医护端原生工程已建 `miniapp-staff/`（12 页）；患者端 `project.config.json` 当前填一个 AppID、医护端为 `touristappid`（两处描述均注明占位、导入后替换为院方双端各自 AppID），未在开发者工具/真机实测 |
+| `POST /api/platform/wechat/phone {code}` | 已实现（仅患者端）：`getPhoneNumber` 的 code 经 `wxa/business/getuserphonenumber`（patient 配置 + access_token 缓存）换手机号，返回 `{phoneNumber,maskedPhone,phoneVerified,phoneTicket,expiresInSeconds}`；绑定带 `phoneTicket` 服务端核销后免短信验证码，住院号/姓名/身份证后四位仍核对。未启用/缺密钥 501、微信 errcode 502、限流 429（单来源 30 次/10 分钟、全局 600 次/10 分钟，换取按次计费）。**需企业认证主体**才有接口权限；H5 无此能力，保持短信/身份证后四位流程 |
+| 小程序前端工程 | 患者端原生工程已建 `miniapp/`（15 页）、医护端原生工程已建 `miniapp-staff/`（12 页）；患者端 `project.config.json` 已填患者端 AppID、医护端为 `touristappid` 占位（上线填独立 AppID），未在开发者工具/真机实测 |
 | 订阅消息发送 | 后端已实现（access_token 缓存、发送、失败记 `wechat_send_logs`）；留言回复已接入触发，排班变更/随访为服务方法待模板字段确认后接触发；真实送达待模板与真机联调 |
 | 微信支付/医保等 | 不在本项目范围 |
 
@@ -79,9 +80,12 @@
 | `/assistant` | `pages/assistant/index` | 否 | 知识检索引用、新建条目、审核 |
 | 我的 | `pages/profile/index` | 是（我的） | 账号信息/快捷入口/退出登录 |
 
-## 3. 登录流程（后端已实现、前端未接线，待真实参数联调）
+## 3. 登录与手机号验证流程（已接线，待真实参数联调）
 
-现状：双端小程序前端**尚未调用** `wx.login()` / `POST /api/platform/wechat/login`，当前仍走住院号绑定（患者）与工号口令登录（医护）；患者端「我的」页已有订阅授权入口（按 `/api/platform/config?app=patient` 判断开通状态），医护端无订阅入口。以下为后端已实现、前端待接的流程。
+现状：患者小程序绑定页已接 `wx.login()`（`utils/wechat.js`，已绑定免密进首页、
+未绑定存 bindTicket 随绑定提交，未开通静默走原表单）与手机号快速验证
+（`open-type=getPhoneNumber` 按钮）；医护小程序仍走工号口令登录，未接 `wx.login`。
+患者端「我的」页已有订阅授权入口，医护端无订阅入口。
 
 ### 患者端
 
@@ -95,6 +99,25 @@
      （未接统一认证前的过渡方案，见下）。
 4. 患者解绑同步删除 `wechat_bindings` 并写审计；同一 openid/主体重新绑定会失效旧绑定防串号。
 5. `code` 一次性、短时效；后端不记录 `code`/`session_key`/AppSecret/access_token 明文日志。
+
+### 手机号快速验证（患者端，替代短信验证码）
+
+1. 绑定页点「微信手机号一键验证」（`open-type=getPhoneNumber`），用户授权后
+   前端拿一次性 `code` 调 `POST /api/platform/wechat/phone`。
+2. 后端用 patient 配置的 access_token 调微信 `getuserphonenumber` 换手机号，
+   返回手机号（前端回填、界面显脱敏号）+ 一次性 `phoneTicket`（10 分钟，
+   服务端 `wechat_phone_tickets` 只存哈希与脱敏号，全文不落库不进日志）。
+3. 绑定提交带 `phoneTicket`：服务端原子核销才算已验证并免短信验证码；
+   前端自报手机号/已验证标记不采信。住院号/姓名/身份证后四位核对保留
+   （ORDB 有身份证号时后四位强制匹配）；无身份证号存量记录可用已验证
+   手机号兜底（只证明号码归属、未与 ORDB 联系电话比对，字段口径待院方
+   确认后加比对）。绑定身份核对失败时票据退回，改对信息可重试不重复计费。
+4. 未启用/缺密钥（501）、未企业认证、用户拒绝授权、换取失败（502）或
+   超限流（429）时如实提示，短信验证码表单保持可用作回退。
+5. 前提：小程序须**企业认证**（个人主体无此接口权限），换取按次计费
+   （约 0.03 元/次，以微信平台现行规则为准）；隐私协议须含手机号用途。
+6. **H5 不支持** `getPhoneNumber`（小程序专有能力），患者 H5 保持原
+   短信验证码/身份证后四位绑定流程不变。
 
 ### 医护端
 
@@ -148,7 +171,7 @@
 ## 7. 安全要求
 
 - AppSecret 只存服务端环境变量/密钥管理，不进仓库、不进小程序包体、不下发前端。
-- `session_key` 不下发；openid 不作为患者身份凭证，绑定仍需住院号 + 短信/统一认证校验。
+- `session_key` 不下发；openid/手机号不作为患者身份凭证，绑定仍需住院号 + 身份证后四位校验（手机号验证只替代短信验证码）。手机号全文不落库、不进日志，票据只存哈希与脱敏号。
 - token：已有过期（医护默认 12 小时、患者绑定默认 720 小时，环境变量可调）与单会话策略，401 清会话跳绑定/登录页；设备绑定与异常吊销待院方定版。存储用小程序本地存储，不拼 URL。
 - 家属 shareToken 出现在分享路径中：保持安全随机、有效期与撤销（已实现），分享标题脱敏；
   评估访问频率限制与家属查看审计（待院方确认）。
@@ -169,6 +192,7 @@
 ### 开发验收（账号就绪后）
 
 - [x] 后端 `jscode2session` 换 openid、`wechat_bindings`/bindTicket、订阅发送与 `wechat_send_logs` 已实现（单测 mock HTTP 覆盖）
+- [x] 手机号快速验证前后端已接线（getPhoneNumber → 换号 → phoneTicket 核销免短信，单测 mock HTTP 覆盖）；待企业认证主体真机联调授权/拒绝/未开通回退
 - [ ] 注入 `WECHAT_PATIENT_ENABLED=true`/`WECHAT_STAFF_ENABLED=true` + 双端密钥与模板 ID 后真机联调登录/绑定/发送
 - [ ] 未绑定/已绑定/解绑/换设备四条路径走通，401 拦截不误伤家属页
 - [ ] 双端页面映射全覆盖，tabBar 角标与未读/待办数一致
@@ -194,8 +218,8 @@ tabBar 为首页/手术/消息/我的。对接现有 `/api/patient/*`、`/api/fa
 
 ### 导入微信开发者工具步骤
 1. 打开微信开发者工具 → 导入项目 → 选择仓库 `miniapp/` 目录。
-2. AppID：`project.config.json` 当前填的 AppID 描述注明为占位，替换为院方患者端小程序 AppID
-   （无 AppID 时可用测试号/游客模式看界面，但订阅消息、真机分享等能力受限）。
+2. AppID：`project.config.json` 已填患者端 AppID（与后端 `WECHAT_PATIENT_APP_ID` 须一致）；
+   手机号快速验证另需该小程序为企业认证主体，游客/测试号无法验证此能力。
 3. 接口地址：改 `utils/config.js` 的 `baseUrl` 为院方备案 HTTPS 域名（BFF）；
    本地联调可在开发者工具勾选「不校验合法域名、web-view 域名、TLS 版本以及 HTTPS 证书」，
    或在控制台执行 `wx.setStorageSync('api_base_url','http://127.0.0.1:8080')` 覆盖。
@@ -214,6 +238,7 @@ tabBar 为首页/手术/消息/我的。对接现有 `/api/patient/*`、`/api/fa
 ### 真机预览验收清单（尚未实测）
 - [ ] 开发者工具导入无报错，15 个页面均可打开，tabBar 切换与未读角标正常
 - [ ] 绑定/解绑/401 跳绑定，家属页免绑定且不被 401 误伤
+- [ ] 手机号一键验证：授权成功回填脱敏号+已验证、免短信绑定；拒绝/未开通回退短信表单；票据过期重新验证
 - [ ] 首页状态/下一步、进度时间轴、消息已读与确认回执、宣教分阶段
 - [ ] 家属分享卡片落地、撤销/过期失效、分享标题脱敏
 - [ ] 咨询留言提交与医护回复展示、轮询自动刷新，非急诊提示可见
@@ -223,8 +248,8 @@ tabBar 为首页/手术/消息/我的。对接现有 `/api/patient/*`、`/api/fa
 - [ ] 真机（iOS/Android 各一台）预览全流程，体验版连测试环境不连生产
 
 明确：本工程仅做 JS 语法与 JSON 合法性静态校验，**未在微信开发者工具编译、
-未真机预览、未连后端联调**；微信登录前端未接线（后端 jscode2session 已实现）、订阅消息发送仍待
-院方 AppID/AppSecret/模板就绪后联调。
+未真机预览、未连后端联调**；微信登录与手机号快速验证前端已接线，订阅消息发送仍待
+院方 AppID/AppSecret/模板就绪后联调，手机号验证待企业认证主体真机验证。
 
 ## 10. 医护端原生工程（miniapp-staff/，本轮新增）
 
