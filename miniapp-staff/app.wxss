@@ -312,8 +312,10 @@ page {
 .tbl-head .ico-sm { background: var(--white); }
 
 /* 登录页功能宫格（demo 快捷服务同款四色图标块） */
-.quick-grid { display: flex; flex-wrap: wrap; }
-.quick { flex: 1 1 22%; text-align: center; font-size: 25rpx; padding: 10rpx 0 4rpx;
+.quick-grid { display: flex; flex-wrap: nowrap; }
+.quick { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column;
+  align-items: center; text-align: center; font-size: 25rpx;
+  line-height: 1.3; white-space: nowrap; padding: 10rpx 0 4rpx;
   box-sizing: border-box; }
 .quick .ico { margin: 0 auto 10rpx; }
 
