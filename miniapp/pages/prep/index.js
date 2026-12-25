@@ -31,6 +31,7 @@ Page({
         verifiedText: prep.staffVerifiedAt ? fmt.fmtTime(prep.staffVerifiedAt) : '', memo, versionChanged });
     } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
+  goPage(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); },
   memoInput(e) { const v = e.detail.value; this.setData({ memo: v });
     try { wx.setStorageSync('prep_memo_' + this.data.operId, v); } catch (err) {} },
   async ack() {

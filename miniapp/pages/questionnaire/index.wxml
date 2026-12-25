@@ -2,19 +2,20 @@
 <view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state">加载中…</view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
-  <view wx:elif="{{!surgeries.length}}" class="state">暂无手术安排，排班确定后可填写术前问卷</view>
+  <view wx:elif="{{!surgeries.length}}"><view class="empty"><view class="ico lg">✎</view><view class="et">暂无手术安排</view><view class="ed">排班确定后，可在这里填写术前问卷。</view><button class="btn ghost" data-url="/pages/education/index" bindtap="goPage">先看健康宣教</button></view></view>
   <block wx:else>
     <view class="muted note">以下为患者自报信息，供医护审核参考，不替代医护评估；如实填写，没有请填“无”。</view>
     <view wx:if="{{existing}}" class="card status-card">
-      <text class="tag {{existing.reviewStatus==='need_more' ? 'amber' : 'mint'}}">{{reviewLabel}}</text>
+      <text class="tag {{existing.reviewStatus==='need_more' ? 'overdue' : ''}}">{{reviewLabel}}</text>
       <view wx:if="{{existing.reviewStatus==='need_more' && existing.reviewComment}}" class="comment">医护留言：{{existing.reviewComment}}</view>
       <view wx:if="{{!canEdit}}" class="muted">问卷已提交，如需修改请联系医护或等待审核反馈。</view>
     </view>
     <view class="card">
       <view class="field"><label>对应手术</label>
         <picker range="{{surgeries}}" range-key="label" value="{{surgeryIndex}}" bindchange="pickSurgery">
-          <view class="input picker">{{surgeries[surgeryIndex].label}}</view>
+          <view class="input picker"><text>{{surgeries[surgeryIndex].label}}</text><text class="chev">›</text></view>
         </picker></view>
+      <view class="group-title">健康情况</view>
       <view wx:for="{{fields}}" wx:key="key" class="field">
         <label>{{item.label}}</label>
         <textarea class="input area" value="{{answers[item.key]}}" data-key="{{item.key}}"

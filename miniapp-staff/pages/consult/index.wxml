@@ -2,26 +2,46 @@
   <view class="notice danger">咨询留言为非急诊通道；紧急情况请引导患者线下联系医护或急诊。</view>
   <view wx:if="{{pendingCount}}" class="notice">有 {{pendingCount}} 条留言待回复</view>
   <view wx:if="{{transferredCount}}" class="notice">有 {{transferredCount}} 条留言已转人工待办结</view>
+  <view class="filter-label">留言状态</view>
   <view class="chips">
     <view wx:for="{{filters}}" wx:key="key" class="chip {{filter === item.key ? 'on' : ''}}"
       data-key="{{item.key}}" bindtap="setFilter">{{item.label}}</view>
   </view>
-  <view wx:if="{{loading}}" class="state">加载中…</view>
-  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
-  <view wx:elif="{{!list.length}}" class="state">暂无咨询留言</view>
+  <view wx:if="{{loading}}" class="state">
+    <view class="s-ico">◎</view>
+    <view class="s-title">加载中…</view>
+    <view class="s-desc">正在加载咨询留言，请稍候。</view>
+  </view>
+  <view wx:elif="{{error}}" class="state">
+    <view class="s-ico">!</view>
+    <view class="s-title">{{error}}</view>
+    <view class="s-desc">咨询留言未能加载，可重试。</view>
+    <button class="btn ghost" bindtap="load">重试</button>
+  </view>
+  <view wx:elif="{{!list.length}}" class="state">
+    <view class="s-ico">✉</view>
+    <view class="s-title">暂无咨询留言</view>
+    <view class="s-desc">当前筛选下没有留言，可切换上方状态查看其他留言。</view>
+  </view>
   <view wx:for="{{list}}" wx:key="id" class="card">
     <view class="row">
-      <view style="font-weight:600">{{item.nameText}}</view>
+      <view class="lr-title" style="flex:1">{{item.nameText}}</view>
       <view><text wx:if="{{item.transferLabel}}" class="tag amber">{{item.transferLabel}}</text>
       <text class="tag {{item.replied ? 'mint' : 'amber'}}">{{item.replied ? '已回复' : '待回复'}}</text></view>
     </view>
-    <view style="margin-top:12rpx">{{item.contentText}}</view>
-    <view class="muted small" style="margin-top:10rpx">{{item.timeText}}</view>
-    <view wx:if="{{item.transferText}}" class="notice" style="margin:12rpx 0 0">{{item.transferText}}</view>
+    <view style="margin-top:14rpx">{{item.contentText}}</view>
+    <view class="meta-row">
+      <text class="muted small">患者留言</text>
+      <text class="m-time">{{item.timeText}}</text>
+    </view>
+    <view wx:if="{{item.transferText}}" class="notice" style="margin:14rpx 0 0">{{item.transferText}}</view>
     <view wx:if="{{item.reply}}" class="notice ok" style="margin:16rpx 0 0">
-      回复：{{item.reply}}{{item.repliedBy ? '（' + item.repliedBy + '）' : ''}}</view>
+      <view class="sub-h" style="margin:0 0 8rpx">已回复</view>
+      <view>{{item.reply}}{{item.repliedBy ? '（' + item.repliedBy + '）' : ''}}</view></view>
     <block wx:if="{{!item.replied && item.transferStatus !== 'resolved'}}">
-      <view class="field" style="margin-top:18rpx">
+      <view class="group-label">回复患者</view>
+      <view class="field">
+        <label>回复内容</label>
         <textarea class="textarea" placeholder="填写回复（不作诊断/用药等医疗结论）"
           data-id="{{item.id}}" bindinput="onReply" maxlength="1000" />
       </view>
@@ -29,7 +49,9 @@
         <button wx:if="{{item.operId}}" class="btn sm ghost" data-oper-id="{{item.operId}}" bindtap="openPatient">患者详情</button>
         <button class="btn sm mint" loading="{{item.busy}}" data-index="{{index}}" bindtap="reply">发送回复</button>
       </view>
-      <view class="field" style="margin-top:14rpx">
+      <view class="group-label">转人工处理</view>
+      <view class="field">
+        <label>转人工 / 办结说明</label>
         <input class="input" placeholder="{{item.transferStatus === 'transferred' ? '办结说明（可选）' : '转人工说明（可选）'}}"
           data-id="{{item.id}}" bindinput="onTransferNote" maxlength="500" />
       </view>

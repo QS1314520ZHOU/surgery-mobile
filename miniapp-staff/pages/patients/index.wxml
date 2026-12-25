@@ -1,25 +1,51 @@
 <view class="page">
-  <view class="card">
-    <view class="row">
-      <input class="input" style="flex:1" placeholder="姓名 / 住院号 / 手术名称" value="{{q}}"
+  <view class="card card-accent">
+    <view class="search-row">
+      <view class="ico ico-sm">查</view>
+      <input class="input" placeholder="姓名 / 住院号 / 手术名称" value="{{q}}"
         bindinput="onInput" confirm-type="search" bindconfirm="load" />
       <button class="btn sm" bindtap="load">查询</button>
     </view>
-    <view class="muted small" style="margin-top:14rpx">共 {{total}} 条，已显示 {{shownList.length}} 条</view>
+    <view class="meta-row">
+      <text class="muted small">按姓名、住院号或手术名称检索</text>
+      <text class="m-time">共 {{total}} 条，已显示 {{shownList.length}} 条</text>
+    </view>
   </view>
-  <view wx:if="{{loading}}" class="state">加载中…</view>
-  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
-  <view wx:elif="{{!list.length}}" class="state">未找到符合条件的患者</view>
+  <view wx:if="{{loading}}" class="state">
+    <view class="s-ico">◎</view>
+    <view class="s-title">加载中…</view>
+    <view class="s-desc">正在查询患者，请稍候。</view>
+  </view>
+  <view wx:elif="{{error}}" class="state">
+    <view class="s-ico">!</view>
+    <view class="s-title">{{error}}</view>
+    <view class="s-desc">患者列表未能加载，可重试。</view>
+    <button class="btn ghost" bindtap="load">重试</button>
+  </view>
+  <view wx:elif="{{!list.length}}" class="state">
+    <view class="s-ico">○</view>
+    <view class="s-title">未找到符合条件的患者</view>
+    <view class="s-desc">可核对姓名、住院号或手术名称后重新查询。</view>
+  </view>
   <view wx:for="{{shownList}}" wx:key="operId" class="card {{item.urgent ? 'urgent' : ''}}"
     data-oper-id="{{item.operId}}" bindtap="openPatient">
-    <view class="row">
-      <view style="font-weight:600">{{item.name || '患者'}}<text class="muted small"> {{item.sex || ''}} {{item.strAge || ''}}</text>
-        <text wx:if="{{item.urgent}}" class="tag danger">急诊</text></view>
-      <text class="tag mint">{{item.phaseLabel || item.scheduleFlag || '待接台'}}</text>
+    <view class="list-row" style="border-bottom:none;padding:0">
+      <view class="lr-main">
+        <view class="lr-title" style="font-size:31rpx">{{item.name || '患者'}}<text class="muted small"> {{item.sex || ''}} {{item.strAge || ''}}</text>
+          <text wx:if="{{item.urgent}}" class="tag danger">急诊</text></view>
+        <view style="margin-top:8rpx">{{item.operName || '手术名称未记录'}}</view>
+        <view class="info-line"><text class="i-k">手术间</text>
+          <text class="i-v">{{item.operRoom || '手术间待定'}}{{item.srcDeptName ? ' · ' + item.srcDeptName : ''}}</text></view>
+        <view class="info-line"><text class="i-k">计划时间</text>
+          <text class="i-v">{{item.timeText}}</text></view>
+        <view wx:if="{{item.shuQianZhenDuan}}" class="info-line"><text class="i-k">诊断</text>
+          <text class="i-v">{{item.shuQianZhenDuan}}</text></view>
+      </view>
+      <view class="lr-side">
+        <text class="tag mint">{{item.phaseLabel || item.scheduleFlag || '待接台'}}</text>
+        <view class="arrow" style="margin-top:14rpx">›</view>
+      </view>
     </view>
-    <view class="muted" style="margin-top:10rpx">{{item.operName || '手术名称未记录'}}</view>
-    <view class="muted small">{{item.operRoom || '手术间待定'}} · 计划 {{item.timeText}}{{item.srcDeptName ? ' · ' + item.srcDeptName : ''}}</view>
-    <view wx:if="{{item.shuQianZhenDuan}}" class="muted small">诊断：{{item.shuQianZhenDuan}}</view>
   </view>
   <button wx:if="{{shownList.length < list.length}}" class="btn ghost" bindtap="loadMore">加载更多</button>
 </view>

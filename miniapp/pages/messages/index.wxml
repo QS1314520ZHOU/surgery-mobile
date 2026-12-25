@@ -5,20 +5,20 @@
   </view>
   <view wx:if="{{loading}}" class="state">加载中…</view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
-  <view wx:elif="{{!list.length}}" class="state">该分类暂无消息</view>
+  <view wx:elif="{{!list.length}}"><view class="empty"><view class="ico lg">✉</view><view class="et">该分类暂无消息</view><view class="ed">排班、进度与术后提醒会显示在这里。</view></view></view>
   <block wx:else>
     <view wx:for="{{list}}" wx:key="id" class="card msg {{item.read ? 'read' : 'unread'}}"
         data-index="{{index}}" bindtap="tapMessage">
       <view class="row"><text class="tag">{{item.typeLabel}}</text>
-        <text class="muted">{{item.timeText}}</text></view>
+        <view class="tag-row"><text class="time">{{item.timeText}}</text><text class="chev">›</text></view></view>
       <view class="title">{{item.title}}<text wx:if="{{!item.read}}" class="dot"></text></view>
       <view class="muted">{{item.content}}</view>
       <view wx:if="{{item.needAck && !item.ackedAt}}" class="ack-row">
-        <text class="tag amber">需确认收到</text>
+        <text class="tag">需确认收到</text>
         <button class="btn ack-btn" size="mini" loading="{{item.acking}}" disabled="{{item.acking}}"
           data-index="{{index}}" catchtap="ack">确认收到</button>
       </view>
-      <view wx:if="{{item.ackedAt}}" class="muted acked">已确认收到 · {{item.ackedText}}</view>
+      <view wx:if="{{item.ackedAt}}" class="muted acked">✓ 已确认收到 · {{item.ackedText}}</view>
     </view>
   </block>
 </view>

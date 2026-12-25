@@ -1,7 +1,9 @@
-.warn { background: var(--amber-bg); color: var(--amber); border: 2rpx solid #f0d9b5; border-radius: 12rpx;
-  padding: 24rpx 28rpx; margin-bottom: 24rpx; font-size: 28rpx; }
+.warn { background: var(--alt); color: var(--ink); border: 2rpx solid var(--line);
+  border-left: 6rpx solid var(--blue); border-radius: 10rpx;
+  padding: 20rpx 24rpx; margin-bottom: 20rpx; font-size: 26rpx; }
 .area { min-height: 180rpx; }
-.submit { margin-top: 24rpx; width: 100%; }
-.content { margin-top: 16rpx; }
-.reply { margin-top: 18rpx; background: var(--ok-bg); border: 2rpx solid #c4e2cf;
-  border-left: 6rpx solid var(--ok); border-radius: 12rpx; padding: 20rpx 22rpx; }
+.submit { margin-top: 8rpx; width: 100%; }
+.content { margin-top: 16rpx; font-size: 28rpx; }
+.reply { margin-top: 18rpx; background: var(--alt); border: 2rpx solid var(--line);
+  border-left: 6rpx solid var(--blue); border-radius: 10rpx; padding: 20rpx 22rpx; }
+.reply-head { font-size: 25rpx; font-weight: 700; color: var(--blue-deep); margin-bottom: 8rpx; }

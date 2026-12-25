@@ -38,3 +38,10 @@
 .askbar { display: flex; gap: 16rpx; align-items: center; }
 .ask-input { flex: 1; }
 .ask-btn { min-height: 88rpx; line-height: 88rpx; }
+.note { background: var(--alt); border: 2rpx solid var(--line); border-left: 6rpx solid var(--blue);
+  border-radius: 10rpx; padding: 18rpx 22rpx; font-size: 26rpx; color: var(--ink); }
+.msg-row { gap: 14rpx; align-items: flex-start; }
+.bubble { border-radius: 12rpx; font-size: 28rpx; }
+.src { padding: 10rpx 0; border-bottom: 2rpx solid var(--line-soft); }
+.src:last-child { border-bottom: none; }
+.src-name { font-weight: 600; }

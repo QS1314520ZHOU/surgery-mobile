@@ -2,13 +2,14 @@
 <view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state">加载中…</view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
-  <view wx:elif="{{!surgeries.length}}" class="state">暂无手术记录，术后可在这里记录恢复情况</view>
+  <view wx:elif="{{!surgeries.length}}"><view class="empty"><view class="ico lg">↗</view><view class="et">暂无手术记录</view><view class="ed">术后可在这里记录疼痛与活动恢复情况。</view><button class="btn ghost" bindtap="goConsult">咨询留言</button></view></view>
   <block wx:else>
     <view class="card">
       <view class="h2">记录今天的恢复</view>
       <view class="field"><label>对应手术</label>
         <picker range="{{surgeries}}" range-key="label" value="{{surgeryIndex}}" bindchange="pickSurgery">
-          <view class="input picker">{{surgeries[surgeryIndex].label}}</view></picker></view>
+          <view class="input picker"><text>{{surgeries[surgeryIndex].label}}</text><text class="chev">›</text></view></picker></view>
+      <view class="group-title">今天的感受</view>
       <view class="field"><label>疼痛程度（0 不痛 – 10 最痛）：{{pain}}</label>
         <slider min="0" max="10" step="1" value="{{pain}}" show-value bindchange="painChange" activeColor="#1e6fd9" /></view>
       <view class="field"><label>活动情况</label><view class="chips">
@@ -26,10 +27,11 @@
     </view>
     <view class="card">
       <view class="h2">历史记录（患者自报）</view>
-      <view wx:if="{{!list.length}}" class="muted">暂无日记记录</view>
+      <view wx:if="{{!list.length}}" class="empty in-card"><view class="ico">↗</view><view class="et">暂无日记记录</view><view class="ed">保存后，历史记录会按时间列在这里。</view></view>
       <view wx:for="{{list}}" wx:key="id" class="hist">
-        <view class="row"><text>疼痛 {{item.pain}} · {{item.activity || '—'}}</text>
-          <text class="muted">{{item.timeText}}</text></view>
+        <view class="row"><view class="tag-row"><text class="hist-pain">疼痛 {{item.pain}}</text>
+          <text wx:if="{{item.activity}}" class="tag">{{item.activity}}</text></view>
+          <text class="time">{{item.timeText}}</text></view>
         <view wx:if="{{item.note}}">{{item.note}}</view>
       </view>
     </view>

@@ -90,3 +90,66 @@ page {
 .card.overdue { border-left-color: var(--amber); }
 .stat .num { color: #1f2a37; }
 .stat .num.danger { color: var(--danger); }
+
+/* ===== 设计细节层：结构对齐 / 线性图标 / 箭头 / 空状态（克制，无渐变大色块） ===== */
+.card, .hero { border-radius: 12rpx; }
+.hero { border-left-width: 6rpx; }
+.hero .title { font-size: 34rpx; line-height: 1.35; }
+.hero .sub { font-size: 26rpx; }
+.h2 { font-size: 32rpx; }
+.muted { font-size: 25rpx; }
+.btn { border-radius: 10rpx; }
+.input { border-radius: 10rpx; }
+.chip, .tab { border-radius: 10rpx; }
+.tag { font-size: 24rpx; line-height: 1.5; }
+.node.done::before { background: var(--blue); border-color: var(--blue); }
+.timeline::before { background: var(--sel); }
+
+/* 信息行：标签定宽 + 值对齐，细分隔线 */
+.info-rows { margin-top: 18rpx; border-top: 2rpx solid var(--line-soft); }
+.info-row { display: flex; align-items: baseline; gap: 20rpx; padding: 15rpx 2rpx;
+  border-bottom: 2rpx solid var(--line-soft); font-size: 27rpx; }
+.info-row:last-child { border-bottom: none; padding-bottom: 4rpx; }
+.info-row .k { width: 132rpx; flex-shrink: 0; color: var(--muted); font-size: 25rpx; }
+.info-row .v { flex: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.info-row .v.strong { font-weight: 600; }
+
+/* 线性图标：淡蓝底方块 + 宝蓝字形，统一尺寸 */
+.ico { display: inline-flex; align-items: center; justify-content: center;
+  width: 56rpx; height: 56rpx; flex-shrink: 0; box-sizing: border-box;
+  background: var(--alt); border: 2rpx solid var(--line); border-radius: 10rpx;
+  color: var(--blue); font-size: 30rpx; line-height: 1; }
+.ico.lg { width: 88rpx; height: 88rpx; font-size: 44rpx; border-radius: 12rpx; }
+.chev { color: var(--blue); font-size: 32rpx; line-height: 1; flex-shrink: 0; }
+.time { color: var(--muted); font-size: 24rpx; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+
+/* 列表行：图标 + 主文案(+次行) + 右箭头 */
+.list-row { display: flex; align-items: center; gap: 18rpx; padding: 20rpx 2rpx;
+  border-bottom: 2rpx solid var(--line-soft); }
+.list-row:last-child { border-bottom: none; padding-bottom: 6rpx; }
+.list-row .main { flex: 1; min-width: 0; }
+.list-row .t { font-size: 28rpx; font-weight: 600; }
+.list-row .s { font-size: 24rpx; color: var(--muted); margin-top: 2rpx; }
+
+/* 空状态：图标 + 标题 + 说明 + 入口，不留白板 */
+.empty { background: #fff; border: 2rpx solid var(--line); border-radius: 12rpx;
+  padding: 64rpx 44rpx; text-align: center; margin-bottom: 20rpx; }
+.empty .ico { margin: 0 auto 22rpx; }
+.empty .et { font-size: 30rpx; font-weight: 700; margin-bottom: 8rpx; }
+.empty .ed { font-size: 25rpx; color: var(--muted); line-height: 1.6; }
+.empty .btn { margin-top: 30rpx; display: inline-block; min-width: 240rpx; }
+.empty.in-card { border: none; padding: 40rpx 24rpx; margin-bottom: 0; }
+.state { font-size: 27rpx; }
+
+/* 表单分组标题 */
+.group-title { display: flex; align-items: center; gap: 12rpx; font-size: 28rpx;
+  font-weight: 700; margin: 30rpx 0 18rpx; }
+.group-title::before { content: ''; width: 6rpx; height: 28rpx; background: var(--blue); }
+.group-title:first-child { margin-top: 2rpx; }
+.field label { font-size: 26rpx; color: var(--ink); font-weight: 600; }
+.picker { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.picker .chev { font-size: 30rpx; }
+
+/* 状态行：标签左、时间右对齐 */
+.status-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.tag-row { display: flex; align-items: center; gap: 12rpx; flex-wrap: wrap; }

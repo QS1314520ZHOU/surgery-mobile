@@ -3,31 +3,53 @@
     <view class="stat"><view class="num">{{pendingCount}}</view><view class="lab">待访视</view></view>
     <view class="stat"><view class="num">{{surveyPendingCount}}</view><view class="lab">问卷待回收</view></view>
   </view>
+  <view class="filter-label">访视状态</view>
   <view class="chips">
     <view wx:for="{{filters}}" wx:key="key" class="chip {{filter === item.key ? 'on' : ''}}"
       data-key="{{item.key}}" bindtap="setFilter">{{item.label}}</view>
   </view>
-  <view wx:if="{{loading}}" class="state">加载中…</view>
-  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
+  <view wx:if="{{loading}}" class="state">
+    <view class="s-ico">◎</view>
+    <view class="s-title">加载中…</view>
+    <view class="s-desc">正在加载术后访视任务，请稍候。</view>
+  </view>
+  <view wx:elif="{{error}}" class="state">
+    <view class="s-ico">!</view>
+    <view class="s-title">{{error}}</view>
+    <view class="s-desc">访视任务未能加载，可重试。</view>
+    <button class="btn ghost" bindtap="load">重试</button>
+  </view>
+  <view class="filter-label">责任人</view>
   <view class="chips"><view wx:for="{{assignees}}" wx:key="*this" class="chip {{assigneeFilter === item ? 'on' : ''}}" data-name="{{item}}" bindtap="setAssignee">{{item}}</view></view>
-  <view wx:elif="{{!shownList.length}}" class="state">该筛选下暂无术后访视任务</view>
-  <view wx:if="{{selectedCount}}" class="card">
+  <view wx:elif="{{!shownList.length}}" class="state">
+    <view class="s-ico">✓</view>
+    <view class="s-title">该筛选下暂无术后访视任务</view>
+    <view class="s-desc">可切换访视状态或责任人筛选查看其他任务。</view>
+  </view>
+  <view wx:if="{{selectedCount}}" class="card card-accent">
     <view class="row"><view>已选 {{selectedCount}} 台待访视</view>
       <button class="btn sm mint" loading="{{batchBusy}}" bindtap="batchAssign">批量分配给我</button></view>
   </view>
   <view wx:for="{{shownList}}" wx:key="operId" class="card">
     <view class="row">
-      <view style="font-weight:600">{{item.patientName || '患者'}}<text class="muted small"> {{item.sex || ''}} {{item.age || ''}}</text></view>
+      <view class="lr-title" style="font-size:31rpx">{{item.patientName || '患者'}}<text class="muted small"> {{item.sex || ''}} {{item.age || ''}}</text></view>
       <text class="tag {{item.done ? 'mint' : 'amber'}}">{{item.done ? '已完成' : '待访视'}}</text>
     </view>
-    <view class="muted" style="margin-top:10rpx">{{item.surgeryName || '手术名称未记录'}} · {{item.roomName || ''}} · 计划 {{item.timeText}}</view>
-    <view class="muted small">
-      <text class="tag {{item.surveySubmitted ? 'mint' : 'grey'}}">{{item.surveySubmitted ? '问卷已回收' : '问卷待回收'}}</text>
-      <text wx:if="{{item.assignee}}">责任人：{{item.assignee}}</text>
+    <view style="margin-top:10rpx">{{item.surgeryName || '手术名称未记录'}}</view>
+    <view class="info-line"><text class="i-k">手术间</text>
+      <text class="i-v">{{item.roomName || ''}}</text></view>
+    <view class="info-line"><text class="i-k">计划时间</text>
+      <text class="i-v">{{item.timeText}}</text></view>
+    <view class="meta-row">
+      <view><text class="tag {{item.surveySubmitted ? 'mint' : 'grey'}}">{{item.surveySubmitted ? '问卷已回收' : '问卷待回收'}}</text></view>
+      <text wx:if="{{item.assignee}}" class="m-time">责任人：{{item.assignee}}</text>
     </view>
-    <view wx:if="{{item.surveyText}}" class="muted small" style="margin-top:10rpx">随访问卷：{{item.surveyText}}{{item.survey.note ? ' · ' + item.survey.note : ''}}</view>
-    <view wx:if="{{item.visitNote}}" class="muted small">访视记录：{{item.visitNote}}{{item.visitedBy ? '（' + item.visitedBy + '）' : ''}}</view>
-    <view class="field" style="margin-top:18rpx">
+    <view wx:if="{{item.surveyText}}" class="info-line"><text class="i-k">随访问卷</text>
+      <text class="i-v">{{item.surveyText}}{{item.survey.note ? ' · ' + item.survey.note : ''}}</text></view>
+    <view wx:if="{{item.visitNote}}" class="info-line"><text class="i-k">访视记录</text>
+      <text class="i-v">{{item.visitNote}}{{item.visitedBy ? '（' + item.visitedBy + '）' : ''}}</text></view>
+    <view class="field" style="margin-top:20rpx">
+      <label>访视记录</label>
       <input class="input" placeholder="访视记录（完成/退回时提交）" data-oper-id="{{item.operId}}" bindinput="onNote" />
     </view>
     <view class="btn-row">

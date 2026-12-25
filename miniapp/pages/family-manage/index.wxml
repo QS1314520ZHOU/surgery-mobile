@@ -6,10 +6,11 @@
     <view class="card">
       <view class="h2">新建家属授权</view>
       <view class="muted">家属免登录查看脱敏进度，不含诊断、住院号与文书；到期自动失效，可随时撤销。</view>
-      <view class="field top"><label>对应手术</label>
+      <view class="group-title">授权设置</view>
+      <view class="field"><label>对应手术</label>
         <picker wx:if="{{surgeries.length}}" range="{{surgeries}}" range-key="label"
           value="{{surgeryIndex}}" bindchange="pickSurgery">
-          <view class="input picker">{{surgeries[surgeryIndex].label}}</view></picker>
+          <view class="input picker"><text>{{surgeries[surgeryIndex].label}}</text><text class="chev">›</text></view></picker>
         <view wx:else class="muted">暂无手术安排</view></view>
       <view class="field"><label>授权范围</label><view class="chips">
         <text wx:for="{{scopeOpts}}" wx:key="v" class="chip {{scope===item.v ? 'on' : ''}}"
@@ -22,12 +23,12 @@
     </view>
     <view class="card">
       <view class="h2">授权记录</view>
-      <view wx:if="{{!shares.length}}" class="muted">暂无授权记录</view>
+      <view wx:if="{{!shares.length}}" class="empty in-card"><view class="ico">♡</view><view class="et">暂无授权记录</view><view class="ed">创建授权后，记录与到期时间会显示在这里。</view></view>
       <view wx:for="{{shares}}" wx:key="shareToken" class="share-row">
-        <view>
-          <text class="tag {{item.status==='active' ? 'mint' : 'amber'}}">{{item.statusLabel}}</text>
-          <text class="muted"> {{item.scopeLabel}}</text>
-          <view class="muted">创建 {{item.createdText}} · 到期 {{item.expiresText}}</view>
+        <view class="share-main">
+          <view class="tag-row"><text class="tag">{{item.statusLabel}}</text>
+            <text class="share-scope">{{item.scopeLabel}}</text></view>
+          <view class="time share-exp">创建 {{item.createdText}} · 到期 {{item.expiresText}}</view>
         </view>
         <button wx:if="{{item.status==='active'}}" class="btn ghost mini" size="mini"
           data-token="{{item.shareToken}}" bindtap="revoke">撤销</button>

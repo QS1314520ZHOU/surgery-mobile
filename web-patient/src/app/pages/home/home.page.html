@@ -9,12 +9,32 @@
     @if (error) { <div class="state" role="alert">{{ error }} <button type="button" (click)="load()">重试</button></div> }
     @if (primary; as s) {
       <section class="surgery-hero">
-        <span class="hero-status"><i></i>{{ s.phaseLabel || s.scheduleFlag || '安排已记录' }}</span>
+        <div class="hero-top">
+          <span class="hero-phase" [class.is-cancelled]="s.phase === 'cancelled'"><i></i>{{ s.phaseLabel || s.scheduleFlag || '安排已记录' }}</span>
+          @if (s.urgent) { <span class="hero-urgent">急诊</span> }
+        </div>
         <h2>{{ s.operName || '手术安排' }}</h2>
-        <p class="hero-time"><ui-icon name="calendar" /> {{ s.planTime ? (s.planTime | date:'MM月dd日 HH:mm') : '时间待确认' }}
-          @if (s.operRoom) { · {{ s.operRoom }} 号手术间 }</p>
-        <p class="next-step"><span>下一步</span>{{ nextStep() }}</p>
-        <a class="hero-action" [routerLink]="['/progress', s.operId]">查看手术进度 <ui-icon name="arrow" /></a>
+        <dl class="hero-info">
+          <div><dt>计划时间</dt><dd class="num">{{ s.planTime ? (s.planTime | date:'MM月dd日 HH:mm') : '时间待确认' }}</dd></div>
+          @if (s.operRoom) { <div><dt>手术间</dt><dd class="num">{{ s.operRoom }} 号</dd></div> }
+          @if (s.srcDeptName) { <div><dt>科室</dt><dd>{{ s.srcDeptName }}</dd></div> }
+          @if (s.operIndex) { <div><dt>台次</dt><dd class="num">{{ s.operIndex }}</dd></div> }
+        </dl>
+        @if (s.phase !== 'cancelled') {
+          <ol class="phase-track" [attr.aria-label]="'手术进度，当前阶段：' + (s.phaseLabel || '待确认')">
+            @for (node of phaseNodes; track node; let i = $index) {
+              <li [class.done]="i < phaseIndex()" [class.current]="i === phaseIndex()"
+                [attr.aria-current]="i === phaseIndex() ? 'step' : null">
+                <span class="phase-dot" aria-hidden="true"></span>
+                <span class="phase-label">{{ node }}</span>
+              </li>
+            }
+          </ol>
+        }
+        <a class="next-step" [routerLink]="['/progress', s.operId]" aria-label="下一步，查看手术进度">
+          <span class="next-step-main"><small>下一步</small>{{ nextStep() }}</span>
+          <ui-icon name="arrow" />
+        </a>
       </section>
     }
     @if (unreadMessages.length) {
@@ -48,6 +68,7 @@
         <a routerLink="/assistant"><span class="service-icon violet"><ui-icon name="spark" /></span>应用助手</a>
         <a routerLink="/settings"><span class="service-icon sand"><ui-icon name="user" /></span>个人设置</a>
       </div>
+      <div class="service-list">
       <a class="service-wide" routerLink="/family-shares">
         <span class="service-icon mint"><ui-icon name="users" /></span>
         <span class="service-wide-main"><strong>家属授权</strong></span>
@@ -68,6 +89,7 @@
         <span class="service-wide-main"><strong>咨询留言</strong><small>向医护留言，查看回复（非急诊通道）</small></span>
         <ui-icon name="arrow" />
       </a>
+      </div>
     </section>
     @if (primary && prepLoading) { <section class="prep-section"><div class="state" role="status">正在加载准备事项…</div></section> }
     @if (primary && prepError) {

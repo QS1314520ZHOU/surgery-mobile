@@ -5,3 +5,8 @@
 .share-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx;
   padding: 20rpx 0; border-bottom: 2rpx solid var(--line); }
 .mini { min-height: 64rpx; line-height: 64rpx; }
+.share-main { flex: 1; min-width: 0; }
+.share-scope { font-size: 27rpx; font-weight: 600; }
+.share-exp { margin-top: 6rpx; }
+.share-row { border-bottom-color: var(--line-soft); }
+.share-row:last-child { border-bottom: none; }

@@ -2,10 +2,12 @@
   <view class="hero"><view class="title">绑定住院信息</view>
     <view class="sub">请填写与住院登记一致的信息。</view></view>
   <view class="card">
+    <view class="group-title">住院信息</view>
     <view class="field"><label>住院号 *</label>
       <input class="input" data-k="visitID" bindinput="input" placeholder="请输入住院号" /></view>
     <view class="field"><label>姓名 *</label>
       <input class="input" data-k="name" bindinput="input" placeholder="请输入姓名" /></view>
+    <view class="group-title">身份验证</view>
     <view class="field"><label>身份证后四位</label>
       <input class="input" data-k="idCardLast4" bindinput="input" maxlength="4" placeholder="选填" /></view>
     <view class="field"><label>短信验证码</label>

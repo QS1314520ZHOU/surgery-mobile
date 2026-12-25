@@ -5,15 +5,15 @@ const prefs = require('../../utils/prefs');
 Page({
   data: { loading: true, error: '', bound: false, surgery: null, surgeries: [], prep: null,
     pendingFollowup: 0, staleText: '', fontClass: '',
-    unread: 0, needAck: null, planTimeText: '', shortcuts: [
-      { key: 'prep', label: '术前准备', url: '/pages/prep/index' },
-      { key: 'questionnaire', label: '术前问卷', url: '/pages/questionnaire/index' },
-      { key: 'education', label: '健康宣教', url: '/pages/education/index' },
-      { key: 'assistant', label: '智能问答', url: '/pages/assistant/index' },
-      { key: 'followup', label: '术后随访', url: '/pages/followup/index' },
-      { key: 'diary', label: '康复日记', url: '/pages/diary/index' },
-      { key: 'consult', label: '咨询留言', url: '/pages/consult/index' },
-      { key: 'family', label: '家属授权', url: '/pages/family-manage/index' }
+    unread: 0, needAck: null, planTimeText: '', phaseStep: 0, cancelled: false, shortcuts: [
+      { key: 'prep', icon: '✓', label: '术前准备', url: '/pages/prep/index' },
+      { key: 'questionnaire', icon: '✎', label: '术前问卷', url: '/pages/questionnaire/index' },
+      { key: 'education', icon: '☰', label: '健康宣教', url: '/pages/education/index' },
+      { key: 'assistant', icon: '?', label: '智能问答', url: '/pages/assistant/index' },
+      { key: 'followup', icon: '◷', label: '术后随访', url: '/pages/followup/index' },
+      { key: 'diary', icon: '↗', label: '康复日记', url: '/pages/diary/index' },
+      { key: 'consult', icon: '✉', label: '咨询留言', url: '/pages/consult/index' },
+      { key: 'family', icon: '♡', label: '家属授权', url: '/pages/family-manage/index' }
     ] },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
@@ -41,7 +41,12 @@ Page({
       let pendingFollowup = 0;
       try { const t = await api.surveyTasks();
         pendingFollowup = ((t && t.tasks) || []).filter(x => x.status !== 'submitted').length; } catch (e) {}
+      const phase = surgery ? surgery.phase : '';
+      const stepMap = { pending: 0, applied: 0, scheduled: 1, inRoom: 2, operStart: 2,
+        operEnd: 3, anesEnd: 3, outRoom: 3, done: 3 };
       this.setData({ loading: false, surgery, surgeries, prep, unread, needAck, pendingFollowup,
+        cancelled: phase === 'cancelled',
+        phaseStep: stepMap[phase] != null ? stepMap[phase] : 0,
         staleText: '', lastUpdated: fmt.fmtTime(Date.now()),
         planTimeText: surgery ? fmt.fmtTime(surgery.planTime) : '' });
     } catch (e) {
@@ -66,6 +71,7 @@ Page({
     if (item.tab) wx.switchTab({ url: item.url });
     else wx.navigateTo({ url: item.url });
   },
+  goPage(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); },
   goPrep() { wx.navigateTo({ url: '/pages/prep/index' }); },
   goBind() { wx.navigateTo({ url: '/pages/bind/index' }); },
   async ackNeed() {

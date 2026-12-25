@@ -4,3 +4,9 @@
 .area { min-height: 110rpx; }
 .submit { width: 100%; }
 .hist { padding: 16rpx 0; border-bottom: 2rpx solid var(--line); }
+.task { border-radius: 12rpx; }
+.task-name { font-weight: 700; font-size: 29rpx; }
+.due-row { display: flex; align-items: center; gap: 10rpx; margin-top: 10rpx; }
+.due-ico { color: var(--blue); font-size: 26rpx; }
+.hist { border-bottom-color: var(--line-soft); }
+.hist:last-child { border-bottom: none; }

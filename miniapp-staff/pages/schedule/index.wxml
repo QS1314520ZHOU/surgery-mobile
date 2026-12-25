@@ -1,18 +1,48 @@
 <view class="page">
-  <view class="card row">
-    <view><view style="font-weight:600">排班日期</view><view class="muted small">共 {{total}} 台</view></view>
+  <view class="card card-accent row">
+    <view class="search-row" style="gap:20rpx">
+      <view class="ico">日</view>
+      <view>
+        <view style="font-size:29rpx;font-weight:600">排班日期</view>
+        <view class="muted small">共 {{total}} 台</view>
+      </view>
+    </view>
     <picker mode="date" value="{{date}}" bindchange="onDateChange">
-      <view class="tag" style="font-size:30rpx;padding:14rpx 30rpx">{{date}}</view>
+      <view class="picker-row">
+        <text style="font-size:30rpx;font-weight:600;color:#14539f">{{date}}</text>
+        <text class="muted small">切换</text>
+        <text class="arrow">›</text>
+      </view>
     </picker>
   </view>
-  <view wx:if="{{loading}}" class="state">加载中…</view>
-  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
-  <view wx:elif="{{!rooms.length}}" class="state">该日暂无排班</view>
+  <view wx:if="{{loading}}" class="state">
+    <view class="s-ico">◎</view>
+    <view class="s-title">加载中…</view>
+    <view class="s-desc">正在加载当日排班，请稍候。</view>
+  </view>
+  <view wx:elif="{{error}}" class="state">
+    <view class="s-ico">!</view>
+    <view class="s-title">{{error}}</view>
+    <view class="s-desc">排班未能加载，可重试。</view>
+    <button class="btn ghost" bindtap="load">重试</button>
+  </view>
+  <view wx:elif="{{!rooms.length}}" class="state">
+    <view class="s-ico">○</view>
+    <view class="s-title">该日暂无排班</view>
+    <view class="s-desc">所选日期没有手术排班，可切换上方日期查看其他日期。</view>
+  </view>
   <block wx:else>
-    <view class="card"><input class="input" placeholder="关键词：患者 / 手术 / 科室 / 手术间" value="{{keyword}}" bindinput="onKeyword" /></view>
+    <view class="card">
+      <view class="search-row">
+        <view class="ico ico-sm">查</view>
+        <input class="input" placeholder="关键词：患者 / 手术 / 科室 / 手术间" value="{{keyword}}" bindinput="onKeyword" />
+      </view>
+    </view>
+    <view class="filter-label">科室</view>
     <view class="chips">
       <view wx:for="{{depts}}" wx:key="*this" class="chip {{deptFilter === item ? 'on' : ''}}" data-dept="{{item}}" bindtap="setDept">{{item}}</view>
     </view>
+    <view class="filter-label">状态</view>
     <view class="chips">
       <view class="chip {{!statusFilter ? 'on' : ''}}" data-status="" bindtap="setStatus">全部状态</view>
       <view class="chip {{statusFilter === '待接' ? 'on' : ''}}" data-status="待接" bindtap="setStatus">待接台</view>
@@ -20,32 +50,44 @@
       <view class="chip {{statusFilter === '已完成' ? 'on' : ''}}" data-status="已完成" bindtap="setStatus">已完成</view>
       <view class="chip {{statusFilter === '急诊' ? 'on' : ''}}" data-status="急诊" bindtap="setStatus">急诊</view>
     </view>
+    <view class="filter-label">手术间</view>
     <view class="chips">
       <view class="chip {{roomFilter === '全部' ? 'on' : ''}}" data-room="全部" bindtap="setRoom">全部</view>
       <view wx:for="{{rooms}}" wx:key="room" class="chip {{roomFilter === item.room ? 'on' : ''}}"
         data-room="{{item.room}}" bindtap="setRoom">{{item.room}}</view>
     </view>
     <view wx:for="{{shownRooms}}" wx:for-item="group" wx:key="room" class="card">
-      <view class="h2">{{group.room}}<text class="muted small"> · {{group.rows.length}} 台</text></view>
-      <view class="timeline">
+      <view class="row"><view class="h2" style="margin:0">{{group.room}}</view>
+        <text class="tag">{{group.rows.length}} 台</text></view>
+      <view class="timeline" style="margin-top:10rpx">
         <view wx:for="{{group.rows}}" wx:key="operId" class="node {{item.phaseLabel ? 'done' : 'pending'}}"
           data-oper-id="{{item.operId}}" bindtap="openPatient">
           <view class="row">
-            <view class="label">{{item.clockText}} {{item.name || '患者'}}
+            <view class="label" style="flex:1"><text class="time">{{item.clockText}}</text>{{item.name || '患者'}}
               <text wx:if="{{item.urgent}}" class="tag danger">急诊</text></view>
             <text class="tag mint">{{item.phaseLabel || item.scheduleFlag || '待接台'}}</text>
+            <text class="arrow">›</text>
           </view>
-          <view class="muted small">{{item.operName || '手术名称未记录'}}{{item.srcDeptName ? ' · ' + item.srcDeptName : ''}}{{item.mazuiMethod ? ' · ' + item.mazuiMethod : ''}}</view>
+          <view class="muted small" style="margin-top:4rpx">{{item.operName || '手术名称未记录'}}{{item.srcDeptName ? ' · ' + item.srcDeptName : ''}}{{item.mazuiMethod ? ' · ' + item.mazuiMethod : ''}}</view>
           <view wx:if="{{item.conflict}}" class="{{item.overlap ? 'notice danger' : 'notice'}}" style="margin:12rpx 0 0">{{item.conflict}}（计划推算，需人工核对）</view>
         </view>
       </view>
     </view>
     <view wx:if="{{missingRows.length}}" class="card">
-      <view class="h2">计划时间未记录（{{missingRows.length}} 台）</view>
-      <view wx:for="{{missingRows}}" wx:key="operId" class="kv" data-oper-id="{{item.operId}}" bindtap="openPatient">
-        <text class="k">{{item.name || '患者'}} · {{item.operName || '手术未记录'}}</text>
-        <text class="v">{{item.operRoom || '手术间待定'}} · 时间未记录</text></view>
+      <view class="row"><view class="h2" style="margin:0">计划时间未记录</view>
+        <text class="tag">{{missingRows.length}} 台</text></view>
+      <view wx:for="{{missingRows}}" wx:key="operId" class="list-row" data-oper-id="{{item.operId}}" bindtap="openPatient">
+        <view class="lr-main">
+          <view class="lr-title">{{item.name || '患者'}} · {{item.operName || '手术未记录'}}</view>
+          <view class="lr-sub">{{item.operRoom || '手术间待定'}} · 时间未记录</view>
+        </view>
+        <view class="arrow">›</view>
+      </view>
     </view>
-    <view wx:if="{{!shownRooms.length && !missingRows.length}}" class="state">该筛选下暂无排班</view>
+    <view wx:if="{{!shownRooms.length && !missingRows.length}}" class="state">
+      <view class="s-ico">○</view>
+      <view class="s-title">该筛选下暂无排班</view>
+      <view class="s-desc">可放宽关键词、科室、状态或手术间筛选后重试。</view>
+    </view>
   </block>
 </view>

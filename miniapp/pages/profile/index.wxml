@@ -1,24 +1,37 @@
 <view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state">加载中…</view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
-  <view wx:elif="{{!profile}}">
-    <view class="hero"><view class="title">我的</view><view class="sub">尚未绑定住院信息</view></view>
+  <view wx:elif="{{!profile}}" class="empty">
+    <view class="ico lg">☰</view>
+    <view class="et">尚未绑定住院信息</view>
+    <view class="ed">绑定后可查看手术进度、消息与家属授权。</view>
     <button class="btn" bindtap="goBind">去绑定</button>
   </view>
   <block wx:else>
-    <view class="hero">
-      <view class="title">{{profile.name || '患者'}}</view>
-      <view class="sub">绑定状态：{{profile.bindingStatus === 'bound' ? '已绑定' : (profile.bindingStatus || '已绑定')}}</view>
-      <view class="sub">手术 {{profile.surgeryCount || 0}} 台 · 未读消息 {{profile.unreadCount || 0}}</view>
+    <view class="card profile-card">
+      <view class="profile-head">
+        <view class="avatar">{{initial}}</view>
+        <view class="profile-main">
+          <view class="profile-name">{{profile.name || '患者'}}</view>
+          <text class="tag">{{profile.bindingStatus === 'bound' ? '已绑定住院信息' : (profile.bindingStatus || '已绑定住院信息')}}</text>
+        </view>
+      </view>
+      <view class="info-rows">
+        <view class="info-row"><text class="k">手术</text><text class="v">{{profile.surgeryCount || 0}} 台</text></view>
+        <view class="info-row"><text class="k">未读消息</text><text class="v">{{profile.unreadCount || 0}} 条</text></view>
+      </view>
     </view>
     <view class="card">
-      <view class="h2">家属授权</view>
+      <view class="status-row"><view class="h2 no-mb">家属授权</view>
+        <text wx:if="{{shares.length}}" class="time">{{shares.length}} 条记录</text></view>
+      <view class="muted fam-desc">家属免登录查看脱敏手术进度，到期自动失效，可随时撤销。</view>
       <button class="btn mint create" loading="{{creating}}" disabled="{{creating}}" bindtap="createShare">创建授权（72小时）</button>
       <button wx:if="{{sharePath}}" class="btn ghost create" open-type="share">分享给家属</button>
       <view wx:for="{{shares}}" wx:key="shareToken" class="share-row">
-        <view>
-          <text class="tag {{item.status==='active' ? 'mint' : 'amber'}}">{{item.statusLabel}}</text>
-          <text class="muted"> {{item.scopeLabel}} · 到期 {{item.expiresText}}</text>
+        <view class="share-main">
+          <view class="tag-row"><text class="tag">{{item.statusLabel}}</text>
+            <text class="share-scope">{{item.scopeLabel}}</text></view>
+          <view class="time share-exp">到期 {{item.expiresText}}</view>
         </view>
         <button wx:if="{{item.status==='active'}}" class="btn ghost mini" size="mini"
           data-token="{{item.shareToken}}" bindtap="revoke">撤销</button>
@@ -26,14 +39,14 @@
     </view>
     <view class="card">
       <view class="h2">我的服务</view>
-      <view class="svc" data-url="/pages/prep/index" bindtap="goPage">术前准备确认</view>
-      <view class="svc" data-url="/pages/education/index" bindtap="goPage">健康宣教</view>
-      <view class="svc" data-url="/pages/questionnaire/index" bindtap="goPage">术前问卷</view>
-      <view class="svc" data-url="/pages/followup/index" bindtap="goPage">术后随访</view>
-      <view class="svc" data-url="/pages/diary/index" bindtap="goPage">康复日记</view>
-      <view class="svc" data-url="/pages/assistant/index" bindtap="goPage">智能问答</view>
-      <view class="svc" data-url="/pages/consult/index" bindtap="goPage">咨询留言</view>
-      <view class="svc" data-url="/pages/family-manage/index" bindtap="goPage">家属授权管理</view>
+      <view class="list-row" data-url="/pages/prep/index" bindtap="goPage"><text class="ico">✓</text><view class="main"><view class="t">术前准备确认</view></view><text class="chev">›</text></view>
+      <view class="list-row" data-url="/pages/education/index" bindtap="goPage"><text class="ico">☰</text><view class="main"><view class="t">健康宣教</view></view><text class="chev">›</text></view>
+      <view class="list-row" data-url="/pages/questionnaire/index" bindtap="goPage"><text class="ico">✎</text><view class="main"><view class="t">术前问卷</view></view><text class="chev">›</text></view>
+      <view class="list-row" data-url="/pages/followup/index" bindtap="goPage"><text class="ico">◷</text><view class="main"><view class="t">术后随访</view></view><text class="chev">›</text></view>
+      <view class="list-row" data-url="/pages/diary/index" bindtap="goPage"><text class="ico">↗</text><view class="main"><view class="t">康复日记</view></view><text class="chev">›</text></view>
+      <view class="list-row" data-url="/pages/assistant/index" bindtap="goPage"><text class="ico">?</text><view class="main"><view class="t">智能问答</view></view><text class="chev">›</text></view>
+      <view class="list-row" data-url="/pages/consult/index" bindtap="goPage"><text class="ico">✉</text><view class="main"><view class="t">咨询留言</view></view><text class="chev">›</text></view>
+      <view class="list-row" data-url="/pages/family-manage/index" bindtap="goPage"><text class="ico">♡</text><view class="main"><view class="t">家属授权管理</view></view><text class="chev">›</text></view>
     </view>
     <view class="card">
       <view class="h2">字号设置</view>

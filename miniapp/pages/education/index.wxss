@@ -1,2 +1,7 @@
-.title { font-weight: 700; }
-.body { margin-top: 20rpx; white-space: pre-wrap; }
+.title { font-weight: 700; font-size: 30rpx; line-height: 1.4; flex: 1; }
+.body { margin-top: 18rpx; padding-top: 18rpx; border-top: 2rpx solid var(--line-soft);
+  white-space: pre-wrap; font-size: 28rpx; }
+.read-row { display: flex; align-items: center; gap: 12rpx; margin-top: 18rpx;
+  padding-top: 16rpx; border-top: 2rpx solid var(--line-soft);
+  color: var(--muted); font-size: 25rpx; }
+.read-ico { color: var(--blue); font-size: 28rpx; }

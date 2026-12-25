@@ -1,4 +1,5 @@
-.tip { margin-top: 20rpx; background: var(--ok-bg); border: 2rpx solid #c4e2cf;
-  border-left: 6rpx solid var(--ok); border-radius: 12rpx; padding: 20rpx 22rpx; }
+.tip { margin-top: 20rpx; background: var(--alt); border: 2rpx solid var(--line);
+  border-left: 6rpx solid var(--blue); border-radius: 10rpx; padding: 20rpx 22rpx; }
+.node-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16rpx; }
 .foot { margin-top: 20rpx; }
 .center { text-align: center; }

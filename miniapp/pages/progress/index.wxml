@@ -1,22 +1,28 @@
 <view class="page {{fontClass}}">
   <view wx:if="{{loading}}" class="state">加载中…</view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
-  <view wx:elif="{{!progress}}" class="state">暂无手术进度</view>
+  <view wx:elif="{{!progress}}"><view class="empty"><view class="ico lg">◷</view><view class="et">暂无手术进度</view><view class="ed">手术排班确定后，进度节点会显示在这里。</view><button class="btn ghost" bindtap="load">刷新</button></view></view>
   <block wx:else>
     <view class="hero">
       <text class="phase">{{progress.phaseLabel}}</text>
       <view class="title">手术进度</view>
-      <view class="sub">计划 {{progress.planTimeText}}<text wx:if="{{progress.operRoom}}"> · {{progress.operRoom}}</text></view>
-      <view wx:if="{{progress.estimatedText}}" class="sub">预计结束 {{progress.estimatedText}}（可能随手术情况变化）</view>
+      <view class="info-rows">
+        <view class="info-row"><text class="k">计划时间</text><text class="v strong">{{progress.planTimeText}}</text></view>
+        <view wx:if="{{progress.operRoom}}" class="info-row"><text class="k">手术间</text><text class="v">{{progress.operRoom}}</text></view>
+        <view wx:if="{{progress.operIndex}}" class="info-row"><text class="k">台次</text><text class="v">第 {{progress.operIndex}} 台</text></view>
+        <view wx:if="{{progress.estimatedText}}" class="info-row"><text class="k">预计结束</text>
+          <text class="v">{{progress.estimatedText}}<text class="muted">（可能随手术情况变化）</text></text></view>
+      </view>
     </view>
     <view class="card">
       <view class="timeline">
         <view wx:for="{{progress.nodes}}" wx:key="id" class="node {{item.done ? 'done' : 'pending'}}">
-          <view class="label">{{item.label}}<text class="muted"> {{item.done ? '' : '· 待完成'}}</text></view>
-          <view class="muted">{{item.timeText}}<text wx:if="{{item.sourceText}}"> · {{item.sourceText}}</text></view>
+          <view class="node-row"><text class="label">{{item.label}}<text wx:if="{{!item.done}}" class="muted"> · 待完成</text></text>
+            <text wx:if="{{item.timeText}}" class="time">{{item.timeText}}</text></view>
+          <view wx:if="{{item.sourceText}}" class="muted">{{item.sourceText}}</view>
         </view>
       </view>
-      <view wx:if="{{updatedText}}" class="muted foot">最近刷新 {{updatedText}}</view>
+      <view wx:if="{{updatedText}}" class="time foot">最近刷新 {{updatedText}}</view>
     </view>
   </block>
 </view>

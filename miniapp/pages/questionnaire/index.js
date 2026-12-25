@@ -42,6 +42,7 @@ Page({
         canEdit: !existing || status === 'need_more' });
     } catch (e) { /* 尚无问卷：保留空白表单 */ this.setData({ existing: null, canEdit: true }); }
   },
+  goPage(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); },
   pickSurgery(e) {
     const idx = Number(e.detail.value);
     this.setData({ surgeryIndex: idx, operId: this.data.surgeries[idx].operId,

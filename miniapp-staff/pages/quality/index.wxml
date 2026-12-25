@@ -1,18 +1,29 @@
 <view class="page">
+  <view class="filter-label">统计周期</view>
   <view class="chips">
     <view wx:for="{{daysList}}" wx:key="key" class="chip {{days === item.key ? 'on' : ''}}"
       data-key="{{item.key}}" bindtap="setDays">{{item.label}}</view>
   </view>
-  <view wx:if="{{loading}}" class="state">加载中…</view>
-  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="loadStats">重试</button></view>
+  <view wx:if="{{loading}}" class="state">
+    <view class="s-ico">◎</view>
+    <view class="s-title">加载中…</view>
+    <view class="s-desc">正在统计该周期质控指标，请稍候。</view>
+  </view>
+  <view wx:elif="{{error}}" class="state">
+    <view class="s-ico">!</view>
+    <view class="s-title">{{error}}</view>
+    <view class="s-desc">质控数据未能加载，可重试。</view>
+    <button class="btn ghost" bindtap="loadStats">重试</button>
+  </view>
   <block wx:else>
-    <view class="card">
+    <view class="card card-accent">
       <view class="h2">自然语言统计</view>
-      <view class="field">
+      <view class="search-row">
+        <view class="ico ico-sm">查</view>
         <input class="input" placeholder="输入统计问题" value="{{statsQuestion}}"
           bindinput="onStatsQuestion" confirm-type="search" bindconfirm="queryStats" />
+        <button class="btn sm mint" loading="{{statsQuerying}}" bindtap="queryStats">查询</button>
       </view>
-      <button class="btn mint" loading="{{statsQuerying}}" bindtap="queryStats">查询</button>
       <view wx:if="{{statsQueryError}}" class="muted" style="margin-top:14rpx">{{statsQueryError}}</view>
       <block wx:if="{{statsAnswer}}">
         <block wx:if="{{statsAnswer.recognized}}">
@@ -37,10 +48,10 @@
       <view class="h2">质控指标</view>
       <view wx:if="{{metaText}}" class="muted small" style="margin-bottom:14rpx">数据来源：{{metaText}}</view>
       <view wx:if="{{definitionText}}" class="muted small" style="margin-bottom:14rpx">适用范围与口径：{{definitionText}}</view>
-      <view wx:if="{{!metrics.length}}" class="muted">该周期暂无指标数据</view>
+      <view wx:if="{{!metrics.length}}" class="empty-inline"><text class="e-ico">○</text><text>该周期暂无指标数据，可切换上方统计周期查看。</text></view>
       <view wx:for="{{metrics}}" wx:key="key" class="kv">
         <text class="k">{{item.label}}</text>
-        <text class="v"><text style="font-weight:700">{{item.rateText}}</text>
+        <text class="v"><text style="font-size:32rpx;font-weight:700">{{item.rateText}}</text>
           <text wx:if="{{item.fracText}}" class="muted small">（{{item.fracText}}）</text></text>
       </view>
       <view class="muted small" style="margin-top:14rpx">分母为 0 时不显示比率；口径以院方质控部门确认为准。</view>
@@ -54,23 +65,33 @@
     </view>
     <view wx:if="{{roomUtilization.length}}" class="card">
       <view class="h2">工作量与效率（手术间周转，计划口径）</view>
-      <view wx:for="{{roomUtilization}}" wx:key="room" class="kv">
-        <text class="k">{{item.room}} · {{item.count}} 台</text>
-        <text class="v">{{item.avgTurnoverMinutes == null ? '样本不足' : '均值 ' + item.avgTurnoverMinutes + ' 分钟 · 中位 ' + item.medianTurnoverMinutes + ' 分钟（' + item.turnoverSamples + ' 样本）'}}</text></view>
+      <view wx:for="{{roomUtilization}}" wx:key="room" class="list-row">
+        <view class="lr-main">
+          <view class="lr-title" style="font-size:27rpx">{{item.room}}</view>
+          <view class="lr-sub">{{item.count}} 台 · 计划口径周转</view>
+        </view>
+        <view class="lr-side"><view style="font-weight:600">{{item.avgTurnoverMinutes == null ? '样本不足' : '均值 ' + item.avgTurnoverMinutes + ' 分钟'}}</view>
+          <view wx:if="{{item.avgTurnoverMinutes != null}}" class="lr-time">中位 {{item.medianTurnoverMinutes}} 分钟（{{item.turnoverSamples}} 样本）</view></view>
+      </view>
       <view class="muted small" style="margin-top:12rpx">计划时间差推算，非实际占用时长。{{workloadNote}}</view>
     </view>
     <view class="card">
       <view class="h2">工作量（人员维度 · 应用内操作量）</view>
-      <view wx:if="{{!byPerson.length}}" class="muted">该周期暂无可归属到人的应用内操作记录。</view>
-      <view wx:for="{{byPerson}}" wx:key="staffName" class="kv">
-        <text class="k">{{item.staffName}} · 共 {{item.total || 0}}</text>
-        <text class="v">访视分配 {{item.visitAssigned || 0}} · 访视完成 {{item.visitCompleted || 0}} · 待办认领 {{item.taskClaimed || 0}} · 待办处理 {{item.taskProcessed || 0}} · 核查 {{item.checkConfirmed || 0}} · 交接确认 {{item.handoverConfirmed || 0}} · 咨询回复 {{item.consultReplied || 0}} · 准备发布 {{item.prepPublished || 0}}</text></view>
+      <view wx:if="{{!byPerson.length}}" class="empty-inline"><text class="e-ico">○</text><text>该周期暂无可归属到人的应用内操作记录。</text></view>
+      <view wx:for="{{byPerson}}" wx:key="staffName" class="list-row">
+        <view class="lr-main">
+          <view class="lr-title" style="font-size:27rpx">{{item.staffName}}</view>
+          <view class="lr-sub">访视分配 {{item.visitAssigned || 0}} · 访视完成 {{item.visitCompleted || 0}} · 待办认领 {{item.taskClaimed || 0}} · 待办处理 {{item.taskProcessed || 0}} · 核查 {{item.checkConfirmed || 0}} · 交接确认 {{item.handoverConfirmed || 0}} · 咨询回复 {{item.consultReplied || 0}} · 准备发布 {{item.prepPublished || 0}}</view>
+        </view>
+        <view class="lr-side"><view style="font-size:32rpx;font-weight:700">{{item.total || 0}}</view><view class="lr-time">操作量</view></view>
+      </view>
       <view wx:if="{{byPersonNote}}" class="muted small" style="margin-top:12rpx">{{byPersonNote}}</view>
     </view>
     <view wx:if="{{deptVolume.length}}" class="card">
       <view class="h2">工作量（科室维度）</view>
       <view wx:for="{{deptVolume}}" wx:key="dept" class="kv">
-        <text class="k">{{item.dept}}</text><text class="v">{{item.count}} 台</text></view>
+        <text class="k" style="color:#1f2a37;font-size:27rpx">{{item.dept}}</text>
+        <text class="v"><text style="font-size:30rpx;font-weight:700">{{item.count}}</text><text class="muted small"> 台</text></text></view>
     </view>
   </block>
 
@@ -78,34 +99,49 @@
     <view class="h2" style="margin:0">整改闭环<text wx:if="{{openCount}}" class="tag">未关闭 {{openCount}}</text></view>
     <button class="btn sm" bindtap="toggleForm">{{showForm ? '收起' : '登记问题'}}</button>
   </view>
-  <view wx:if="{{showForm}}" class="card">
+  <view wx:if="{{showForm}}" class="card card-accent">
+    <view class="group-label">问题登记</view>
     <view class="field"><label>问题标题（必填）</label>
       <input class="input" placeholder="问题标题" value="{{form.title}}" data-field="title" bindinput="onForm" /></view>
     <view class="field"><label>责任人（必填）</label>
       <input class="input" placeholder="责任人姓名" value="{{form.assignee}}" data-field="assignee" bindinput="onForm" /></view>
+    <view class="group-label">关联与期限</view>
     <view class="field"><label>关联指标（可选）</label>
       <input class="input" placeholder="如 cancelRate" value="{{form.metricKey}}" data-field="metricKey" bindinput="onForm" /></view>
     <view class="field"><label>问题详情（可选）</label>
       <textarea class="textarea" placeholder="问题详情" value="{{form.detail}}" data-field="detail" bindinput="onForm" /></view>
     <view class="field"><label>整改期限（可选）</label>
       <picker mode="date" value="{{form.dueDate}}" bindchange="onDueDate">
-        <view class="input">{{form.dueDate || '选择日期'}}</view></picker></view>
+        <view class="input picker-row"><text>{{form.dueDate || '选择日期'}}</text><text class="arrow">›</text></view></picker></view>
     <button class="btn mint" loading="{{creating}}" bindtap="createIssue">登记整改</button>
   </view>
-  <view wx:if="{{issuesError}}" class="state">{{issuesError}}<button class="btn ghost" bindtap="loadIssues">重试</button></view>
-  <view wx:elif="{{!issues.length}}" class="state">暂无整改问题</view>
+  <view wx:if="{{issuesError}}" class="state">
+    <view class="s-ico">!</view>
+    <view class="s-title">{{issuesError}}</view>
+    <view class="s-desc">整改问题未能加载，可重试。</view>
+    <button class="btn ghost" bindtap="loadIssues">重试</button>
+  </view>
+  <view wx:elif="{{!issues.length}}" class="state">
+    <view class="s-ico">✓</view>
+    <view class="s-title">暂无整改问题</view>
+    <view class="s-desc">当前没有登记的整改问题，发现问题可点「登记问题」。</view>
+  </view>
   <view wx:for="{{issues}}" wx:key="id" class="card">
     <view class="row">
-      <view style="font-weight:600;flex:1">{{item.title}}</view>
+      <view class="lr-title" style="flex:1">{{item.title}}</view>
       <text class="tag {{item.tagClass}}">{{item.statusLabel}}</text>
     </view>
-    <view class="muted small" style="margin-top:10rpx">
-      责任人：{{item.assignee || '未记录'}}{{item.dueDate ? ' · 期限 ' + item.dueDate : ''}}{{item.createdBy ? ' · 登记：' + item.createdBy : ''}}</view>
-    <view wx:if="{{item.detail}}" class="muted" style="margin-top:10rpx">{{item.detail}}</view>
-    <view wx:if="{{item.rectifyNote}}" class="muted small">整改：{{item.rectifyNote}}{{item.rectifiedBy ? '（' + item.rectifiedBy + '）' : ''}}</view>
-    <view wx:if="{{item.reviewComment}}" class="muted small">复核：{{item.reviewComment}}{{item.reviewedBy ? '（' + item.reviewedBy + '）' : ''}}</view>
+    <view class="info-line"><text class="i-k">责任人</text>
+      <text class="i-v">{{item.assignee || '未记录'}}{{item.dueDate ? ' · 期限 ' + item.dueDate : ''}}{{item.createdBy ? ' · 登记：' + item.createdBy : ''}}</text></view>
+    <view wx:if="{{item.detail}}" class="info-line"><text class="i-k">问题详情</text>
+      <text class="i-v">{{item.detail}}</text></view>
+    <view wx:if="{{item.rectifyNote}}" class="info-line"><text class="i-k">整改</text>
+      <text class="i-v">{{item.rectifyNote}}{{item.rectifiedBy ? '（' + item.rectifiedBy + '）' : ''}}</text></view>
+    <view wx:if="{{item.reviewComment}}" class="info-line"><text class="i-k">复核</text>
+      <text class="i-v">{{item.reviewComment}}{{item.reviewedBy ? '（' + item.reviewedBy + '）' : ''}}</text></view>
     <block wx:if="{{item.status !== 'closed'}}">
-      <view class="field" style="margin-top:18rpx">
+      <view class="field" style="margin-top:20rpx">
+        <label>{{item.status === 'rectified' ? '复核意见' : '整改说明'}}</label>
         <input class="input" placeholder="{{item.status === 'rectified' ? '复核意见（必填）' : '整改说明（必填）'}}"
           data-id="{{item.id}}" bindinput="onNote" />
       </view>

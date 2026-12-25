@@ -31,12 +31,26 @@
         @if (n.operId) {
           <a class="next-card next-link" [routerLink]="['/patients', n.operId]">
             <span class="next-icon"><ui-icon name="calendar" /></span>
-            <span class="next-body"><small>下一台</small><strong>{{ n.name || '—' }} · {{ n.operRoom || '—' }} 间</strong><p>{{ n.operName || '手术安排' }}</p></span>
+            <span class="next-body">
+              <span class="next-label-row"><small>下一台</small>
+                @if (n.urgent) { <span class="next-urgent">急诊</span> }
+                @else if (n.phaseLabel) { <span class="next-phase">{{ n.phaseLabel }}</span> }
+              </span>
+              <strong>{{ n.operName || '手术安排' }}</strong>
+              <p class="num">{{ n.name || '—' }} · {{ n.operRoom || '—' }} 间@if (n.planTime) { · {{ n.planTime | date:'HH:mm' }} }</p>
+            </span>
             <ui-icon class="arrow" name="arrow" />
           </a>
         } @else {
           <section class="next-card"><span class="next-icon"><ui-icon name="calendar" /></span>
-            <div><small>下一台</small><strong>{{ n.name || '—' }} · {{ n.operRoom || '—' }} 间</strong><p>{{ n.operName || '手术安排' }}</p></div>
+            <div class="next-body">
+              <span class="next-label-row"><small>下一台</small>
+                @if (n.urgent) { <span class="next-urgent">急诊</span> }
+                @else if (n.phaseLabel) { <span class="next-phase">{{ n.phaseLabel }}</span> }
+              </span>
+              <strong>{{ n.operName || '手术安排' }}</strong>
+              <p class="num">{{ n.name || '—' }} · {{ n.operRoom || '—' }} 间@if (n.planTime) { · {{ n.planTime | date:'HH:mm' }} }</p>
+            </div>
           </section>
         }
       }
@@ -54,7 +68,7 @@
       <a routerLink="/patients"><ui-icon name="user" />患者</a>
       <a routerLink="/visits"><ui-icon name="clipboard" />术后访视</a>
       <a routerLink="/handover"><ui-icon name="swap" />交接班</a>
-      <a routerLink="/emergency"><ui-icon name="alert" />急诊</a>
+      <a class="shortcut-urgent" routerLink="/emergency"><ui-icon name="alert" />急诊</a>
       <a routerLink="/stats"><ui-icon name="chart" />质控</a>
       <a routerLink="/consult-messages"><ui-icon name="message" />咨询留言</a>
       <a routerLink="/assistant"><ui-icon name="spark" />助手</a>

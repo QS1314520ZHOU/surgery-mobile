@@ -1,22 +1,23 @@
 <view class="page {{fontClass}}">
   <view wx:if="{{loading && !surgery}}" class="state">加载中…</view>
-  <view wx:elif="{{!bound}}">
-    <view class="hero"><view class="title">手术服务</view>
-</view>
+  <view wx:elif="{{!bound}}" class="empty">
+    <view class="ico lg">☰</view>
+    <view class="et">手术服务</view>
+    <view class="ed">绑定住院信息后，可查看手术安排、进度与术前准备。</view>
     <button class="btn" bindtap="goBind">去绑定</button>
   </view>
   <view wx:elif="{{error}}" class="state">{{error}}
     <button class="btn ghost" bindtap="load">重试</button></view>
   <block wx:else>
     <view wx:if="{{needAck}}" class="card ack-card">
-      <view class="row"><text class="tag amber">需确认收到</text></view>
+      <view class="row"><text class="tag">需确认收到</text></view>
       <view class="ack-title">{{needAck.title}}</view>
       <view class="muted">{{needAck.content}}</view>
       <button class="btn" loading="{{acking}}" disabled="{{acking}}" bindtap="ackNeed">确认收到</button>
     </view>
     <view wx:if="{{staleText}}" class="stale">{{staleText}}<text bindtap="load"> · 点击重试</text></view>
     <view wx:if="{{pendingFollowup>0}}" class="card ack-card" bindtap="goFollowup">
-      <view class="row"><text class="tag amber">待随访</text><text class="muted">去填写 ›</text></view>
+      <view class="row"><text class="tag">待随访</text><text class="muted">去填写 <text class="chev">›</text></text></view>
       <view class="ack-title">您有 {{pendingFollowup}} 份术后随访问卷待填写</view>
     </view>
     <view wx:if="{{surgeries.length>1}}" class="switch-row">
@@ -24,19 +25,51 @@
         class="chip {{surgery && item.operId===surgery.operId ? 'on' : ''}}"
         data-id="{{item.operId}}" bindtap="switchSurgery">{{item.operName || item.name || '手术'}} {{item.planText}}</text>
     </view>
-    <view wx:if="{{surgery}}" class="hero" bindtap="goProgress">
-      <text class="phase">{{surgery.phaseLabel || '手术安排'}}</text>
-      <view class="title">{{surgery.operName || surgery.name || '我的手术'}}</view>
-      <view class="sub">{{planTimeText}}<text wx:if="{{surgery.operRoom}}"> · {{surgery.operRoom}}</text></view>
-      <view wx:if="{{prep}}" class="next" catchtap="goPrep">下一步：{{prep.stageTitle}} ›</view>
+    <view wx:if="{{surgery}}" class="surg-card" bindtap="goProgress">
+      <view class="surg-bar {{cancelled ? 'cancelled' : ''}}"></view>
+      <view class="surg-body">
+        <view class="status-row">
+          <view class="tag-row">
+            <text class="phase">{{surgery.phaseLabel || '手术安排'}}</text>
+            <text wx:if="{{surgery.urgent}}" class="tag danger">急诊</text>
+          </view>
+          <text class="chev">›</text>
+        </view>
+        <view class="surg-name">{{surgery.operName || surgery.name || '我的手术'}}</view>
+        <view class="info-rows">
+          <view class="info-row"><text class="k">计划时间</text><text class="v strong">{{planTimeText}}</text></view>
+          <view wx:if="{{surgery.srcDeptName}}" class="info-row"><text class="k">科室</text><text class="v">{{surgery.srcDeptName}}</text></view>
+          <view wx:if="{{surgery.operRoom}}" class="info-row"><text class="k">手术间</text><text class="v">{{surgery.operRoom}}</text></view>
+          <view wx:if="{{surgery.operIndex}}" class="info-row"><text class="k">台次</text><text class="v">第 {{surgery.operIndex}} 台</text></view>
+        </view>
+        <view wx:if="{{cancelled}}" class="cancelled-note">该手术已取消，如有疑问请联系病房医护。</view>
+        <view wx:else class="steps">
+          <view class="step {{phaseStep>0 ? 'done' : phaseStep===0 ? 'cur' : ''}}">
+            <view class="dot">{{phaseStep>0 ? '✓' : ''}}</view><view class="step-label">已排班</view></view>
+          <view class="step {{phaseStep>1 ? 'done' : phaseStep===1 ? 'cur' : ''}}">
+            <view class="dot">{{phaseStep>1 ? '✓' : ''}}</view><view class="step-label">术前准备</view></view>
+          <view class="step {{phaseStep>2 ? 'done' : phaseStep===2 ? 'cur' : ''}}">
+            <view class="dot">{{phaseStep>2 ? '✓' : ''}}</view><view class="step-label">手术</view></view>
+          <view class="step {{phaseStep===3 ? 'cur' : ''}}">
+            <view class="dot"></view><view class="step-label">术后</view></view>
+        </view>
+        <view wx:if="{{prep && !cancelled}}" class="next" catchtap="goPrep">
+          <text class="next-k">下一步</text><text class="next-v">{{prep.stageTitle}}</text><text class="chev">›</text>
+        </view>
+      </view>
     </view>
-    <view wx:else class="card"><view class="h2">暂无手术安排</view>
-</view>
+    <view wx:else class="empty">
+      <view class="ico lg">◷</view>
+      <view class="et">暂无手术安排</view>
+      <view class="ed">排班确定后，手术时间与准备事项会显示在这里。</view>
+      <button class="btn ghost" data-url="/pages/education/index" bindtap="goPage">先看健康宣教</button>
+    </view>
     <view class="card">
       <view class="h2">快捷服务</view>
       <view class="grid">
         <view wx:for="{{shortcuts}}" wx:key="key" class="grid-item" data-index="{{index}}" bindtap="goShortcut">
-          <text>{{item.label}}</text>
+          <view class="ico">{{item.icon}}</view>
+          <view class="grid-label">{{item.label}}</view>
           <text wx:if="{{item.key==='messages' && unread>0}}" class="badge">{{unread}}</text>
         </view>
       </view>
@@ -44,10 +77,13 @@
     <view wx:if="{{prep && prep.publishedItems && prep.publishedItems.length}}" class="card">
       <view class="h2">医护发布的准备事项</view>
       <view wx:for="{{prep.publishedItems}}" wx:key="title" class="prep-item">
-        <view>{{item.title}}</view>
-        <view wx:if="{{item.detail}}" class="muted">{{item.detail}}</view>
+        <text class="prep-num">{{index + 1}}</text>
+        <view class="prep-main">
+          <view>{{item.title}}</view>
+          <view wx:if="{{item.detail}}" class="muted">{{item.detail}}</view>
+        </view>
       </view>
-      <view class="muted">发布：{{prep.publishedBy || '医护'}} {{prep.publishedAt || ''}}</view>
+      <view class="muted prep-foot">发布：{{prep.publishedBy || '医护'}} {{prep.publishedAt || ''}}</view>
     </view>
   </block>
 </view>

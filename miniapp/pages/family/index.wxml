@@ -1,23 +1,27 @@
 <view class="page">
   <view wx:if="{{loading}}" class="state">加载中…</view>
-  <view wx:elif="{{invalid}}" class="state">{{invalid}}</view>
+  <view wx:elif="{{invalid}}"><view class="empty"><view class="ico lg">♡</view><view class="et">链接不可用</view><view class="ed">{{invalid}}</view></view></view>
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
   <block wx:elif="{{view}}">
     <view class="hero">
       <text class="phase">{{view.phaseLabel}}</text>
       <view class="title">{{view.patientNameMasked}} 的手术进度</view>
-      <view class="sub">计划 {{view.planTimeText}}<text wx:if="{{view.roomName}}"> · {{view.roomName}}</text></view>
-      <view wx:if="{{view.estimatedText}}" class="sub">预计结束 {{view.estimatedText}}（可能随手术情况变化）</view>
+      <view class="info-rows">
+        <view class="info-row"><text class="k">计划时间</text><text class="v strong">{{view.planTimeText}}</text></view>
+        <view wx:if="{{view.roomName}}" class="info-row"><text class="k">手术间</text><text class="v">{{view.roomName}}</text></view>
+        <view wx:if="{{view.estimatedText}}" class="info-row"><text class="k">预计结束</text>
+          <text class="v">{{view.estimatedText}}<text class="muted">（可能随手术情况变化）</text></text></view>
+      </view>
     </view>
     <view class="card">
       <view class="timeline">
         <view wx:for="{{view.nodes}}" wx:key="label" class="node {{item.done ? 'done' : 'pending'}}">
-          <view class="label">{{item.label}}<text class="muted"> {{item.done ? '' : '· 待完成'}}</text></view>
-          <view wx:if="{{item.timeText}}" class="muted">{{item.timeText}}</view>
+          <view class="node-row"><text class="label">{{item.label}}<text wx:if="{{!item.done}}" class="muted"> · 待完成</text></text>
+            <text wx:if="{{item.timeText}}" class="time">{{item.timeText}}</text></view>
         </view>
       </view>
       <view wx:if="{{view.waitingTip}}" class="tip">{{view.waitingTip}}</view>
-      <view wx:if="{{view.updatedText}}" class="muted foot">更新于 {{view.updatedText}}</view>
+      <view wx:if="{{view.updatedText}}" class="time foot">更新于 {{view.updatedText}}</view>
     </view>
     <view class="muted center">家属只读页，仅显示脱敏进度；如有疑问请联系病房医护。</view>
   </block>

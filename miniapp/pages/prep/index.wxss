@@ -1,6 +1,15 @@
-
-.fasting { border-left: 6rpx solid var(--amber); }
-.prep-item { padding: 14rpx 0; border-bottom: 2rpx solid var(--line); }
-.prep-item .tag { margin-left: 12rpx; }
+.fasting { border-left: 6rpx solid var(--blue); }
+.fasting .info-rows { margin-top: 4rpx; border-top: none; }
+.fasting-note { margin-top: 14rpx; }
+.prep-item { display: flex; gap: 16rpx; padding: 16rpx 0; border-bottom: 2rpx solid var(--line-soft); }
+.prep-item:last-of-type { border-bottom: none; }
+.prep-num, .prep-check { width: 40rpx; height: 40rpx; flex-shrink: 0; text-align: center;
+  line-height: 40rpx; background: var(--alt); border: 2rpx solid var(--line);
+  border-radius: 8rpx; color: var(--blue-deep); font-size: 24rpx; font-weight: 700; }
+.prep-main { flex: 1; min-width: 0; }
+.prep-title { font-weight: 600; }
+.prep-foot { margin-top: 16rpx; }
 .submit { width: 100%; margin-top: 16rpx; }
 .note { margin-top: 16rpx; }
+.memo-title { margin-top: 34rpx; }
+.area { min-height: 110rpx; }

@@ -2,7 +2,7 @@ const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const prefs = require('../../utils/prefs');
 Page({
-  data: { loading: true, error: '', profile: null, shares: [], creating: false,
+  data: { loading: true, error: '', profile: null, initial: '患', shares: [], creating: false,
     subscribeNote: '', sharePath: '', fontClass: '', fontScale: prefs.getFontScale(),
     fontOpts: [{ k: 'standard', label: '标准' }, { k: 'large', label: '大字' }, { k: 'xlarge', label: '特大字' }] },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
@@ -21,7 +21,8 @@ Page({
           scopeLabel: x.scope === 'progress' ? '仅进度' : '进度+等候提示'
         }));
       } catch (e) {}
-      this.setData({ loading: false, profile, shares });
+      this.setData({ loading: false, profile, shares,
+        initial: ((profile && profile.name) || '患').charAt(0) });
     } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
   setFont(e) { const k = e.currentTarget.dataset.k; prefs.setFontScale(k);

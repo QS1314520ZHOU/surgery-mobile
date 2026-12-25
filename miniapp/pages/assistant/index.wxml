@@ -1,15 +1,17 @@
 
 <view class="page">
-  <view class="muted note">回答来自院内知识库并标注来源，仅供参考，不构成医疗建议；紧急情况请联系医护或急诊。</view>
+  <view class="note">回答来自院内知识库并标注来源，仅供参考，不构成医疗建议；紧急情况请联系医护或急诊。</view>
   <view wx:for="{{messages}}" wx:key="index" class="msg-row {{item.role}}">
+    <text wx:if="{{item.role!=='user'}}" class="ico msg-ico">?</text>
     <view class="bubble {{item.role}}">
-      <view wx:if="{{item.modeLabel}}" class="mode-line"><text class="tag {{item.mode==='llm' ? 'mint' : ''}}">{{item.modeLabel}}</text><text wx:if="{{item.model}}" class="muted"> {{item.model}}</text></view>
+      <view wx:if="{{item.modeLabel}}" class="mode-line"><text class="tag">{{item.modeLabel}}</text><text wx:if="{{item.model}}" class="muted"> {{item.model}}</text></view>
       <view>{{item.text}}</view>
       <view wx:if="{{item.sources && item.sources.length}}" class="sources">
         <view class="src-title">引用来源</view>
         <view wx:for="{{item.sources}}" wx:for-item="s" wx:key="title" class="src">
-          《{{s.title}}》<text class="tag {{s.reviewLabel==='院内已审核' ? 'mint' : 'amber'}}">{{s.reviewLabel}}</text>
-          <text wx:if="{{s.updatedText}}" class="muted"> 更新 {{s.updatedText}}</text>
+          <view class="tag-row"><text class="src-name">《{{s.title}}》</text>
+            <text class="tag">{{s.reviewLabel}}</text></view>
+          <view wx:if="{{s.updatedText}}" class="time">更新 {{s.updatedText}}</view>
         </view>
       </view>
     </view>

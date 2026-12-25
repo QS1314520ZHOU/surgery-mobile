@@ -7,3 +7,6 @@
 .picker { line-height: 44rpx; }
 .form-error { color: var(--danger); margin-bottom: 20rpx; }
 .submit { width: 100%; }
+.note { background: var(--alt); border: 2rpx solid var(--line); border-left: 6rpx solid var(--blue);
+  border-radius: 10rpx; padding: 18rpx 22rpx; color: var(--ink); font-size: 26rpx; }
+.form-error { color: var(--amber); }

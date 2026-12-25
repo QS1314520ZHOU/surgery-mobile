@@ -1,26 +1,44 @@
 <view class="page">
+  <view class="filter-label">待办筛选</view>
   <view class="chips">
     <view wx:for="{{filters}}" wx:key="key" class="chip {{filter === item.key ? 'on' : ''}}"
       data-key="{{item.key}}" bindtap="setFilter">{{item.label}}</view>
   </view>
-  <view wx:if="{{loading}}" class="state">加载中…</view>
-  <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
-  <view wx:elif="{{!shown.length}}" class="state">暂无符合条件的待办</view>
+  <view wx:if="{{loading}}" class="state">
+    <view class="s-ico">◎</view>
+    <view class="s-title">加载中…</view>
+    <view class="s-desc">正在加载待办事项，请稍候。</view>
+  </view>
+  <view wx:elif="{{error}}" class="state">
+    <view class="s-ico">!</view>
+    <view class="s-title">{{error}}</view>
+    <view class="s-desc">待办未能加载，可重试。</view>
+    <button class="btn ghost" bindtap="load">重试</button>
+  </view>
+  <view wx:elif="{{!shown.length}}" class="state">
+    <view class="s-ico">✓</view>
+    <view class="s-title">暂无符合条件的待办</view>
+    <view class="s-desc">当前筛选下没有待办，可切换上方筛选查看其他状态。</view>
+  </view>
   <view wx:for="{{shown}}" wx:key="id" class="card {{item.overdue ? 'overdue' : ''}}">
     <view class="row">
-      <view style="font-weight:600;flex:1">{{item.title}}</view>
+      <view class="lr-title" style="flex:1">{{item.title}}</view>
       <text wx:if="{{item.overdue && item.status !== 'processed'}}" class="tag overdue">已超时</text>
       <text wx:elif="{{item.high}}" class="tag">{{item.levelLabel || '高优先级'}}</text>
     </view>
     <view wx:if="{{item.body}}" class="muted" style="margin-top:10rpx">{{item.body}}</view>
-    <view class="muted small" style="margin-top:12rpx">
-      <text class="tag grey">{{item.source || '待办'}}</text><text class="tag">{{item.statusLabel}}</text>
-      <text>{{item.timeText}}</text>
+    <view class="meta-row">
+      <view><text class="tag grey">{{item.source || '待办'}}</text><text class="tag">{{item.statusLabel}}</text></view>
+      <text class="m-time">{{item.timeText}}</text>
     </view>
-    <view wx:if="{{item.dueText}}" class="muted small">截止 {{item.dueText}}{{item.dueRule ? '（' + item.dueRule + '）' : ''}}</view>
-    <view wx:if="{{item.claimedBy}}" class="muted small">认领：{{item.claimedBy}}</view>
-    <view wx:if="{{item.transferredFrom}}" class="muted small">由 {{item.transferredFrom}} 转交</view>
-    <view wx:if="{{item.processedBy}}" class="muted small">处理：{{item.processedBy}} {{item.processedAt || ''}}</view>
+    <view wx:if="{{item.dueText}}" class="info-line"><text class="i-k">截止</text>
+      <text class="i-v">{{item.dueText}}{{item.dueRule ? '（' + item.dueRule + '）' : ''}}</text></view>
+    <view wx:if="{{item.claimedBy}}" class="info-line"><text class="i-k">认领</text>
+      <text class="i-v">{{item.claimedBy}}</text></view>
+    <view wx:if="{{item.transferredFrom}}" class="info-line"><text class="i-k">转交</text>
+      <text class="i-v">由 {{item.transferredFrom}} 转交</text></view>
+    <view wx:if="{{item.processedBy}}" class="info-line"><text class="i-k">处理</text>
+      <text class="i-v">{{item.processedBy}} {{item.processedAt || ''}}</text></view>
     <view class="btn-row">
       <button wx:if="{{item.operId}}" class="btn sm ghost" data-index="{{index}}" bindtap="openPatient">查看患者</button>
       <block wx:if="{{item.status !== 'processed'}}">

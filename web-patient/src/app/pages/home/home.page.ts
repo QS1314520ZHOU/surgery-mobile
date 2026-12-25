@@ -93,6 +93,16 @@ export class HomePage implements OnInit {
       error:err=>{ this.ackBusy=false; this.ackError=err?.error?.message||'确认失败，请重试'; }
     });
   }
+  /** 首页进度节点：pending/applied→scheduled→inRoom/operStart→operEnd 起（含复苏/返回病房/完成） */
+  readonly phaseNodes=['已申请','已排班','手术中','已完成'];
+  phaseIndex():number{
+    switch(this.primary?.phase){
+      case 'scheduled': return 1;
+      case 'inRoom': case 'operStart': return 2;
+      case 'operEnd': case 'anesEnd': case 'outRoom': case 'done': return 3;
+      default: return 0;
+    }
+  }
   nextStep():string{
     if(this.prep?.stageTitle) return this.prep.stageTitle;
     if(this.primary?.phaseLabel) return '当前阶段：'+this.primary.phaseLabel+'，请留意消息通知';

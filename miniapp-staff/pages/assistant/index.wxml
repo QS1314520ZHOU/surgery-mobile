@@ -1,22 +1,26 @@
 <view class="page">
   <view class="notice">AI 仅辅助院内知识检索与整理，回答带来源引用；不自动给出诊断、用药、麻醉方案等医疗判断。</view>
-  <view class="card">
+  <view class="card card-accent">
     <view class="h2">知识检索</view>
-    <view class="row">
-      <input class="input" style="flex:1" placeholder="如：术前禁食、家属授权" value="{{q}}"
+    <view class="search-row">
+      <view class="ico ico-sm">查</view>
+      <input class="input" placeholder="如：术前禁食、家属授权" value="{{q}}"
         bindinput="onQ" confirm-type="search" bindconfirm="search" />
       <button class="btn sm" loading="{{searching}}" bindtap="search">检索</button>
     </view>
     <view wx:if="{{searchError}}" class="muted" style="margin-top:16rpx">{{searchError}}</view>
-    <view wx:elif="{{searched && !results.length && !searching}}" class="muted" style="margin-top:16rpx">
-      未检索到相关条目，请换关键词或联系相关科室确认。</view>
-    <view wx:for="{{results}}" wx:key="id" style="margin-top:22rpx">
-      <view style="font-weight:600">{{item.title}}</view>
-      <view wx:if="{{item.snippet}}" class="muted" style="margin-top:8rpx">{{item.snippet}}</view>
-      <view class="muted small" style="margin-top:10rpx">
-        <text wx:if="{{item.stageText}}" class="tag">{{item.stageText}}</text>
-        <text class="tag {{item.reviewText === '已审核' ? 'mint' : 'amber'}}">{{item.reviewText}}</text>
-        <text>来源：{{item.source || '院内知识库'}}{{item.version ? ' · ' + item.version : ''}}</text>
+    <view wx:elif="{{searched && !results.length && !searching}}" class="empty-inline">
+      <text class="e-ico">○</text><text>未检索到相关条目，请换关键词或联系相关科室确认。</text></view>
+    <view wx:for="{{results}}" wx:key="id" class="list-row">
+      <view class="ico ico-sm">☰</view>
+      <view class="lr-main">
+        <view class="lr-title" style="font-size:28rpx">{{item.title}}</view>
+        <view wx:if="{{item.snippet}}" class="muted" style="margin-top:6rpx">{{item.snippet}}</view>
+        <view class="meta-row">
+          <view><text wx:if="{{item.stageText}}" class="tag">{{item.stageText}}</text>
+          <text class="tag {{item.reviewText === '已审核' ? 'mint' : 'amber'}}">{{item.reviewText}}</text></view>
+          <text class="m-time">来源：{{item.source || '院内知识库'}}{{item.version ? ' · ' + item.version : ''}}</text>
+        </view>
       </view>
     </view>
   </view>
@@ -25,7 +29,8 @@
     <view class="h2" style="margin:0">知识库管理</view>
     <button class="btn sm" bindtap="toggleForm">{{showForm ? '收起' : '新建条目'}}</button>
   </view>
-  <view wx:if="{{showForm}}" class="card">
+  <view wx:if="{{showForm}}" class="card card-accent">
+    <view class="group-label">条目信息</view>
     <view class="field"><label>标题（必填）</label>
       <input class="input" placeholder="条目标题" value="{{form.title}}" data-field="title" bindinput="onForm" /></view>
     <view class="field"><label>阶段</label>
@@ -35,34 +40,51 @@
       </view></view>
     <view class="field"><label>来源（可选）</label>
       <input class="input" placeholder="如：麻醉科宣教资料" value="{{form.source}}" data-field="source" bindinput="onForm" /></view>
+    <view class="group-label">条目正文</view>
     <view class="field"><label>正文（必填）</label>
       <textarea class="textarea" placeholder="条目正文" value="{{form.body}}" data-field="body" bindinput="onForm" maxlength="4000" /></view>
     <button class="btn mint" loading="{{creating}}" bindtap="createEntry">提交审核</button>
     <view class="muted small" style="margin-top:14rpx">新建条目为待审核状态，审核通过后才参与患者端检索。</view>
   </view>
 
+  <view class="filter-label">审核状态</view>
   <view class="chips">
     <view wx:for="{{entryFilters}}" wx:key="key" class="chip {{entryFilter === item.key ? 'on' : ''}}"
       data-key="{{item.key}}" bindtap="setEntryFilter">{{item.label}}</view>
   </view>
-  <view wx:if="{{entriesLoading}}" class="state">加载中…</view>
-  <view wx:elif="{{entriesError}}" class="state">{{entriesError}}<button class="btn ghost" bindtap="loadEntries">重试</button></view>
-  <view wx:elif="{{!entries.length}}" class="state">暂无知识条目</view>
+  <view wx:if="{{entriesLoading}}" class="state">
+    <view class="s-ico">◎</view>
+    <view class="s-title">加载中…</view>
+    <view class="s-desc">正在加载知识条目，请稍候。</view>
+  </view>
+  <view wx:elif="{{entriesError}}" class="state">
+    <view class="s-ico">!</view>
+    <view class="s-title">{{entriesError}}</view>
+    <view class="s-desc">知识条目未能加载，可重试。</view>
+    <button class="btn ghost" bindtap="loadEntries">重试</button>
+  </view>
+  <view wx:elif="{{!entries.length}}" class="state">
+    <view class="s-ico">☰</view>
+    <view class="s-title">暂无知识条目</view>
+    <view class="s-desc">当前筛选下没有条目，可切换审核状态或点「新建条目」添加。</view>
+  </view>
   <view wx:for="{{entries}}" wx:key="id" class="card">
     <view class="row">
-      <view style="font-weight:600;flex:1">{{item.title}}</view>
+      <view class="lr-title" style="flex:1">{{item.title}}</view>
       <text class="tag {{item.statusText === '已审核' ? 'mint' : item.statusText === '已退回' ? 'danger' : 'amber'}}">{{item.statusText}}</text>
     </view>
     <view wx:if="{{item.body || item.snippet}}" class="muted" style="margin-top:10rpx">{{item.body || item.snippet}}</view>
-    <view class="muted small" style="margin-top:12rpx">
-      <text wx:if="{{item.stageText}}" class="tag">{{item.stageText}}</text>
-      <text wx:if="{{item.builtin}}" class="tag grey">系统种子 · 只读</text>
-      <text>来源：{{item.source || '院内知识库'}}{{item.createdBy ? ' · 创建：' + item.createdBy : ''}}{{item.reviewedBy ? ' · 审核：' + item.reviewedBy : ''}}</text>
+    <view class="meta-row">
+      <view><text wx:if="{{item.stageText}}" class="tag">{{item.stageText}}</text>
+      <text wx:if="{{item.builtin}}" class="tag grey">系统种子 · 只读</text></view>
+      <text class="m-time">来源：{{item.source || '院内知识库'}}{{item.createdBy ? ' · 创建：' + item.createdBy : ''}}{{item.reviewedBy ? ' · 审核：' + item.reviewedBy : ''}}</text>
     </view>
     <view wx:if="{{item.reviewCommentText}}" class="notice" style="margin:14rpx 0 0">审核意见：{{item.reviewCommentText}}{{item.reviewedBy ? '（' + item.reviewedBy + '）' : ''}}</view>
-    <view wx:if="{{item.updatedText}}" class="muted small" style="margin-top:8rpx">更新时间：{{item.updatedText}}{{item.version ? ' · 版本 ' + item.version : ''}}</view>
+    <view wx:if="{{item.updatedText}}" class="info-line"><text class="i-k">更新时间</text>
+      <text class="i-v">{{item.updatedText}}{{item.version ? ' · 版本 ' + item.version : ''}}</text></view>
     <block wx:if="{{!item.builtin && item.statusText === '待审核'}}">
-      <view class="field" style="margin-top:18rpx">
+      <view class="field" style="margin-top:20rpx">
+        <label>审核意见</label>
         <input class="input" placeholder="审核意见（退回时必填）" data-id="{{item.id}}" bindinput="onComment" />
       </view>
       <view class="btn-row">

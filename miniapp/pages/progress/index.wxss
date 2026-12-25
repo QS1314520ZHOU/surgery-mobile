@@ -1,1 +1,2 @@
-.foot { margin-top: 20rpx; }
+.node-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16rpx; }
+.foot { margin-top: 20rpx; padding-top: 16rpx; border-top: 2rpx solid var(--line-soft); }
