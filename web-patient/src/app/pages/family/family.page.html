@@ -7,7 +7,7 @@
     }
   </header>
   <main class="family-content">
-    @if (loading) { <div class="state-view family-state" role="status">正在加载手术进度…</div> }
+    @if (loading && !data) { <div class="state-view family-state" role="status">正在加载手术进度…</div> }
     @else if (invalidTitle) {
       <section class="invalid-card" role="alert">
         <span class="invalid-icon"><ui-icon name="users" /></span>
@@ -21,23 +21,23 @@
       @if (data; as f) {
       <section class="family-hero">
         <span class="hero-status"><i></i>{{ scopeLabel() }} · 脱敏信息</span>
-        <p class="family-name">{{ f.patientNameMasked }}</p>
-        <h1>{{ f.phaseLabel }}</h1>
+        <p class="family-name">{{ f.patientNameMasked || '—' }}</p>
+        <h1>{{ f.phaseLabel || '—' }}</h1>
         @if (f.surgeryName) { <p class="family-surgery">{{ f.surgeryName }}</p> }
         @if (f.roomName || f.planTime) {
           <div class="family-meta meta-chips num">
-            @if (f.roomName) { <span class="meta-chip">{{ f.roomName }}</span> }
-            @if (f.planTime) { <span class="meta-chip">计划 {{ f.planTime | date:'MM月dd日 HH:mm' }}</span> }
+            @if (f.roomName) { <span class="meta-chip">{{ f.roomName | operRoom }}</span> }
+            @if (f.planTime) { <span class="meta-chip">计划 {{ f.planTime | fmtDate:'list' }}</span> }
           </div>
         }
         @if (f.estimatedEndTime) {
-          <p class="family-eta num">预计结束 {{ f.estimatedEndTime | date:'MM月dd日 HH:mm' }}
+          <p class="family-eta num">预计结束 {{ f.estimatedEndTime | fmtDate:'list' }}
             <span>预计时间可能随手术情况变化</span></p>
         }
       </section>
       @if (error) { <p class="family-refresh-error" role="alert">{{ error }}</p> }
       <div class="family-line num">
-        <span>@if (updatedAt) { 更新于 {{ updatedAt | date:'MM-dd HH:mm:ss' }} }</span>
+        <span>@if (updatedAt) { 更新于 {{ updatedAt | fmtDate:'detail' }} }</span>
         <button type="button" class="refresh-btn" (click)="load()" [disabled]="refreshing">
           <ui-icon name="refresh" />{{ refreshing ? '刷新中…' : '刷新' }}</button>
       </div>
@@ -48,7 +48,7 @@
             <div class="node" [class.done]="n.done">
               <span class="dot"></span>
               <span class="lb">{{ n.label }}<small>{{ n.done ? '已完成' : '待完成' }}</small></span>
-              <span class="tm num">{{ n.time ? (n.time | date:'HH:mm') : '—' }}</span>
+              <span class="tm num">{{ n.time ? (n.time | fmtDate:'timeline') : '—' }}</span>
             </div>
           }
         </section>
@@ -56,7 +56,7 @@
         <div class="empty">暂无进度节点</div>
       }
       @if (f.expiresAt) {
-        <p class="family-expires num">本链接授权到期时间：{{ f.expiresAt | date:'yyyy-MM-dd HH:mm' }}</p>
+        <p class="family-expires num">本链接授权到期时间：{{ f.expiresAt | fmtDate:'detail' }}</p>
       }
       }
     } @else {

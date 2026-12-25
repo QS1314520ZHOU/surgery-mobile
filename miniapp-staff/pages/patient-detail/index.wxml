@@ -35,7 +35,7 @@
         <button class="btn sm ghost" bindtap="loadCompleteness" hover-class="is-hover" hover-stay-time="80">重试</button></view>
       <block wx:elif="{{completeness}}">
         <view class="row quote" style="margin-top:0"><text style="font-size:29rpx;font-weight:600">{{completeness.ok}}/{{completeness.total}} 项齐全</text>
-          <text style="font-size:36rpx;font-weight:700">{{completeness.percent}}%</text></view>
+          <text style="font-size:36rpx;font-weight:700">{{completeness.percentText}}</text></view>
         <view class="bar"><view class="fill" style="width:{{completeness.percent}}%"></view></view>
         <view wx:if="{{missingText}}" class="notice">缺项：{{missingText}}（缺失不推断，请人工核对）</view>
         <view wx:for="{{completeness.items}}" wx:key="key" class="kv">
@@ -96,8 +96,9 @@
         <view class="group-label">问卷审核</view>
         <view class="form-block">
         <view class="field">
-          <label>审核意见（退回补充时必填）</label>
-          <input placeholder-class="ph" class="input" placeholder="审核意见" value="{{qComment}}" bindinput="onQComment" maxlength="500" />
+          <label>审核意见（退回补充时必填） <text class="req">*</text></label>
+          <input placeholder-class="ph" class="input {{qCommentInvalid ? 'invalid' : ''}}" placeholder="审核意见" value="{{qComment}}" bindinput="onQComment" maxlength="500" />
+          <view class="len-hint">{{qComment.length}}/500</view>
         </view>
         <view class="btn-row">
           <button class="btn sm mint" loading="{{qBusy === 'reviewed'}}" disabled="{{!!qBusy}}" data-status="reviewed" bindtap="reviewQuestionnaire" hover-class="is-hover" hover-stay-time="80">审核通过</button>
@@ -123,7 +124,7 @@
         <block wx:if="{{prepHistory.length}}">
           <view class="sub-h">历史版本（共 {{prep.historyTotal || prepHistory.length}} 版）</view>
           <view wx:for="{{prepHistory}}" wx:key="version" class="kv">
-            <text class="k">v{{item.version}} · {{item.publishedBy || '发布人未记录'}} {{item.publishedText}}</text>
+            <text class="k">{{item.versionText}} · {{item.publishedBy || '发布人未记录'}} {{item.publishedText}}</text>
             <text class="v">{{item.ackText}}{{item.itemsText ? ' · ' + item.itemsText : ''}}</text></view>
         </block>
       </block>
@@ -131,10 +132,11 @@
       <view class="group-label">编辑待发布事项</view>
       <view wx:for="{{prepItems}}" wx:key="index" class="form-block">
         <view class="search-row" style="gap:14rpx;margin-bottom:16rpx"><view class="ico ico-sm b">{{index + 1}}</view><view style="font-weight:600">事项 {{index + 1}}</view></view>
-        <view class="field"><label>事项标题</label><input placeholder-class="ph" class="input" placeholder="事项标题" value="{{item.title}}"
+        <view class="field"><label>事项标题 <text class="req">*</text></label><input placeholder-class="ph" class="input {{prepTitleInvalid && index === 0 ? 'invalid' : ''}}" placeholder="事项标题" value="{{item.title}}"
           data-index="{{index}}" data-field="title" bindinput="onPrepItem" /></view>
         <view class="field"><label>说明（可选）</label><input placeholder-class="ph" class="input" placeholder="说明（可选）" value="{{item.detail}}"
-          data-index="{{index}}" data-field="detail" bindinput="onPrepItem" maxlength="500" /></view>
+          data-index="{{index}}" data-field="detail" bindinput="onPrepItem" maxlength="500" />
+          <view class="len-hint">{{item.detail.length}}/500</view></view>
       </view>
       <view class="btn-row">
         <button class="btn sm ghost" disabled="{{prepBusy}}" bindtap="addPrepItem" hover-class="is-hover" hover-stay-time="80">添加事项</button>
@@ -155,8 +157,9 @@
       </view>
       <view class="group-label">草稿编辑</view>
       <view class="form-block">
-      <textarea placeholder-class="ph" class="textarea" placeholder="点击生成草稿，或在此编辑已保存草稿" value="{{summary}}"
+      <textarea placeholder-class="ph" class="textarea {{summaryInvalid ? 'invalid' : ''}}" placeholder="点击生成草稿，或在此编辑已保存草稿" value="{{summary}}"
         maxlength="4000" bindinput="onSummaryInput" />
+      <view class="len-hint {{summary.length > 4000 ? 'over' : ''}}">{{summary.length}}/4000</view>
       <view wx:if="{{summaryMeta}}" class="note-block" style="margin:12rpx 0 0">{{summaryMeta}}</view>
       <view wx:if="{{summarySources.length}}" style="margin-top:16rpx">
         <view class="sub-h">来源字段</view>
@@ -167,8 +170,9 @@
       </view>
       <view class="group-label">草稿审核</view>
       <view class="field">
-        <label>审核意见（退回时必填）</label>
-        <input placeholder-class="ph" class="input" placeholder="审核意见" value="{{reviewComment}}" bindinput="onReviewComment" maxlength="500" />
+        <label>审核意见（退回时必填） <text class="req">*</text></label>
+        <input placeholder-class="ph" class="input {{reviewCommentInvalid ? 'invalid' : ''}}" placeholder="审核意见" value="{{reviewComment}}" bindinput="onReviewComment" maxlength="500" />
+        <view class="len-hint">{{reviewComment.length}}/500</view>
       </view>
       <view class="btn-row">
         <button class="btn sm ghost" loading="{{summaryBusy === \'gen\'}}" disabled="{{!!summaryBusy}}" bindtap="generateSummary" hover-class="is-hover" hover-stay-time="80">生成草稿</button>

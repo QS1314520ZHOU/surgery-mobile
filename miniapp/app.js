@@ -1,5 +1,6 @@
 // 手术麻醉患者端小程序入口
 const api = require('./utils/api');
+const fmt = require('./utils/format');
 
 App({
   globalData: { userInfo: null, eventsSince: 0 },
@@ -17,7 +18,7 @@ App({
       api.events(this.globalData.eventsSince || undefined).then(d => {
         if (d && d.serverTime) this.globalData.eventsSince = d.serverTime;
         const n = d && d.unreadCount;
-        if (n > 0) wx.setTabBarBadge({ index: 2, text: String(Math.min(n, 99)) });
+        if (n > 0) wx.setTabBarBadge({ index: 2, text: fmt.fmtBadge(n) }) // 角标封顶 99+;
         else if (n === 0) wx.removeTabBarBadge({ index: 2 });
       }).catch(() => {});
     };

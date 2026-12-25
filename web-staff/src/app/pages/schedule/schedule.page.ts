@@ -1,15 +1,17 @@
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { AfterViewInit, Component, OnDestroy, OnInit, inject } from '@angular/core';
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, ScheduleRow, TodaySummary } from '../../core/api.service';
 import { TokenService } from '../../core/token.service';
+import { DayLabelPipe, ListDatePipe, RoomLabelPipe, TimeLabelPipe } from '../../core/format';
+import { cacheGet, cacheSet } from '../../core/page-cache';
 
 @Component({
   selector: 'app-schedule',
-  imports: [DatePipe, NgTemplateOutlet, FormsModule, RouterLink, IconComponent, BottomNavComponent],
+  imports: [DayLabelPipe, ListDatePipe, RoomLabelPipe, TimeLabelPipe, NgTemplateOutlet, FormsModule, RouterLink, IconComponent, BottomNavComponent],
   templateUrl: './schedule.page.html',
   styleUrl: './schedule.page.scss',
 })
@@ -225,6 +227,10 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
     return ticks;
   }
 
+  tickLabel(hour: number): string {
+    return `${String(hour).padStart(2, '0')}:00`;
+  }
+
   tickLeft(hour: number): number {
     const { startHour, endHour } = this.timelineRange;
     return ((hour - startHour) / (endHour - startHour)) * 100;
@@ -252,6 +258,8 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
     const viewParam = qp.get('view');
     if (viewParam === 'room' || viewParam === 'timeline') this.view = viewParam;
     this.query = qp.get('q') || '';
+    const cached = cacheGet<{ list: ScheduleRow[]; total: number; summary: TodaySummary | null }>(`schedule:${this.date}`);
+    if (cached) { this.list = cached.list; this.total = cached.total; this.summary = cached.summary; }
     this.load();
   }
 
@@ -330,6 +338,8 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
   load(): void {
     const seq = ++this.loadSeq;
     const selected = this.date;
+    const cached = cacheGet<{ list: ScheduleRow[]; total: number; summary: TodaySummary | null }>(`schedule:${selected}`);
+    if (cached) { this.list = cached.list; this.total = cached.total; this.summary = cached.summary; }
     this.loading = true;
     this.error = '';
     if (selected !== this.todayStr) {
@@ -341,6 +351,7 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
           if (res.code === 0) {
             this.list = res.data.list || [];
             this.total = res.data.total ?? this.list.length;
+            cacheSet(`schedule:${selected}`, { list: this.list, total: this.total, summary: null });
           } else {
             this.error = res.message || '加载失败';
           }
@@ -361,6 +372,7 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
           this.summary = res.data;
           this.list = res.data.list || [];
           this.total = res.data.total;
+          cacheSet(`schedule:${selected}`, { list: this.list, total: this.total, summary: this.summary });
         } else {
           this.error = res.message || '加载失败';
         }
@@ -371,6 +383,16 @@ export class SchedulePage implements OnInit, AfterViewInit, OnDestroy {
         this.error = err?.error?.message || '加载失败，请检查网络后重试';
       },
     });
+  }
+
+  /** completionRate 后端即百分比数值（0-100），只收一位小数，不再放大。 */
+  completionLabel(rate: number | null | undefined): string {
+    return typeof rate === 'number' && Number.isFinite(rate) ? `${rate.toFixed(1)}%` : '—';
+  }
+
+  percentWidth(rate: number): number {
+    return typeof rate === 'number' && Number.isFinite(rate)
+      ? Math.min(100, Math.max(0, rate)) : 0;
   }
 
   logout(): void {

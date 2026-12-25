@@ -4,13 +4,14 @@
     <div class="sub"><a [routerLink]="['/progress', operId]" class="back">← 返回进度</a></div>
   </div>
   <div class="content">
-    @if (loading) { <div class="state-view" role="status">正在加载访视摘要…</div> }
-    @if (error) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
+    @if (loading && !data) { <div class="state-view" role="status">正在加载访视摘要…</div> }
+    @if (error && !data) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
       <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
     @if (!loading && !error && !data) {
       <div class="empty">暂无访视摘要<br><span class="muted">术前访视完成后，摘要会显示在这里</span>
         <br><button type="button" class="retry-btn empty-retry" (click)="load()">刷新</button></div>
     }
+    @if (error && data) { <p class="error" role="alert">刷新失败，显示的是上次摘要</p> }
     @if (data; as d) {
       <div class="panel">
         <div class="card-head"><span class="ico-block blue" aria-hidden="true"><ui-icon name="clipboard" /></span><span class="card-head-main"><strong>手术信息</strong></span></div>
@@ -39,7 +40,7 @@
         @for (row of d.labs; track row.label) {
           <div class="row">
             <span class="k">{{ row.label }}</span>
-            <span class="v num">{{ row.value }}</span>
+            <span class="v num">{{ row.value || '—' }}</span>
           </div>
         } @empty {
           <p class="empty-inline">暂无结构化检验数据</p>

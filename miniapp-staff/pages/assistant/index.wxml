@@ -9,7 +9,7 @@
       <button class="btn sm" loading="{{searching}}" disabled="{{searching}}" bindtap="search" hover-class="is-hover" hover-stay-time="80">检索</button>
     </view>
     <view wx:if="{{searchError}}" class="notice danger" style="margin-top:16rpx">{{searchError}}</view>
-    <view wx:elif="{{searching}}" class="empty-inline" style="margin-top:16rpx">
+    <view wx:elif="{{searching && !results.length}}" class="empty-inline" style="margin-top:16rpx">
       <text class="e-ico">◎</text><text>检索中…</text></view>
     <view wx:elif="{{searched && !results.length}}" class="empty-inline" style="margin-top:16rpx">
       <text class="e-ico">○</text><text>未检索到相关条目，请换关键词或联系相关科室确认。</text></view>
@@ -22,7 +22,7 @@
         <view class="meta-row">
           <view><text wx:if="{{item.stageText}}" class="tag">{{item.stageText}}</text>
           <text class="tag {{item.reviewText === '已审核' ? 'mint' : 'amber'}}">{{item.reviewText}}</text></view>
-          <text class="m-time">来源：{{item.source || '院内知识库'}}{{item.version ? ' · ' + item.version : ''}}</text>
+          <text class="m-time">来源：{{item.source || '院内知识库'}}{{item.versionText ? ' · ' + item.versionText : ''}}</text>
         </view>
       </view>
     </view>
@@ -42,8 +42,8 @@
   <view wx:if="{{showForm}}" class="card card-accent">
     <view class="sec-head"><view class="ico g">✎</view><view class="sec-main"><view class="h2">新建条目</view></view></view>
     <view class="group-label">条目信息</view>
-    <view class="field"><label>标题（必填）</label>
-      <input placeholder-class="ph" class="input" placeholder="条目标题" value="{{form.title}}" data-field="title" bindinput="onForm" /></view>
+    <view class="field"><label>标题 <text class="req">*</text></label>
+      <input placeholder-class="ph" class="input {{invalid.title ? 'invalid' : ''}}" placeholder="条目标题" value="{{form.title}}" data-field="title" bindinput="onForm" /></view>
     <view class="field"><label>阶段</label>
       <view class="chips">
         <view wx:for="{{stages}}" wx:key="key" class="chip {{form.stage === item.key ? 'on' : ''}}"
@@ -52,8 +52,9 @@
     <view class="field"><label>来源（可选）</label>
       <input placeholder-class="ph" class="input" placeholder="如：麻醉科宣教资料" value="{{form.source}}" data-field="source" bindinput="onForm" /></view>
     <view class="group-label">条目正文</view>
-    <view class="field"><label>正文（必填）</label>
-      <textarea placeholder-class="ph" class="textarea" placeholder="条目正文" value="{{form.body}}" data-field="body" bindinput="onForm" maxlength="4000" /></view>
+    <view class="field"><label>正文 <text class="req">*</text></label>
+      <textarea placeholder-class="ph" class="textarea {{invalid.body ? 'invalid' : ''}}" placeholder="条目正文" value="{{form.body}}" data-field="body" bindinput="onForm" maxlength="4000" />
+      <view class="len-hint">{{form.body.length}}/4000</view></view>
     <button class="btn mint btn-block" loading="{{creating}}" disabled="{{creating}}" bindtap="createEntry" hover-class="is-hover" hover-stay-time="80">提交审核</button>
     <view class="note-block" style="margin:14rpx 0 0">新建条目为待审核状态，审核通过后才参与患者端检索。</view>
   </view>
@@ -88,12 +89,13 @@
     </view>
     <view wx:if="{{item.reviewCommentText}}" class="notice" style="margin:14rpx 0 0">审核意见：{{item.reviewCommentText}}{{item.reviewedBy ? '（' + item.reviewedBy + '）' : ''}}</view>
     <view wx:if="{{item.updatedText}}" class="info-line"><text class="i-k">更新时间</text>
-      <text class="i-v">{{item.updatedText}}{{item.version ? ' · 版本 ' + item.version : ''}}</text></view>
+      <text class="i-v">{{item.updatedText}}{{item.versionText ? ' · ' + item.versionText : ''}}</text></view>
     <block wx:if="{{!item.builtin && item.statusText === '待审核'}}">
       <view class="form-block" style="margin-top:20rpx">
       <view class="field">
-        <label>审核意见</label>
-        <input placeholder-class="ph" class="input" placeholder="审核意见（退回时必填）" data-id="{{item.id}}" bindinput="onComment" maxlength="500" />
+        <label>审核意见（退回时必填） <text class="req">*</text></label>
+        <input placeholder-class="ph" class="input {{commentInvalidId === item.id ? 'invalid' : ''}}" placeholder="审核意见（退回时必填）" data-id="{{item.id}}" bindinput="onComment" maxlength="500" />
+        <view class="len-hint">{{(comments[item.id] || '').length}}/500</view>
       </view>
       <view class="btn-row">
         <button class="btn sm mint" loading="{{item.busy}}" disabled="{{item.busy}}" data-index="{{index}}" data-result="approved" bindtap="reviewEntry" hover-class="is-hover" hover-stay-time="80">审核通过</button>

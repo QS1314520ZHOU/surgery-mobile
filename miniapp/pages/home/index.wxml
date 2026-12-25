@@ -42,7 +42,7 @@
         <view class="info-rows">
           <view class="info-row"><text class="k">计划时间</text><text class="v strong">{{planTimeText}}</text></view>
           <view wx:if="{{surgery.srcDeptName}}" class="info-row"><text class="k">科室</text><text class="v">{{surgery.srcDeptName}}</text></view>
-          <view wx:if="{{surgery.operRoom}}" class="info-row"><text class="k">手术间</text><text class="v">{{surgery.operRoom}}</text></view>
+          <view wx:if="{{surgery.roomText}}" class="info-row"><text class="k">手术间</text><text class="v">{{surgery.roomText}}</text></view>
           <view wx:if="{{surgery.operIndex}}" class="info-row"><text class="k">台次</text><text class="v">第 {{surgery.operIndex}} 台</text></view>
         </view>
         <view wx:if="{{cancelled}}" class="cancelled-note"><text class="ico ico-sm">!</text><text class="cancelled-text">该手术已取消，如有疑问请联系病房医护。</text></view>
@@ -73,7 +73,6 @@
         <view hover-class="tap-hover" hover-stay-time="80" wx:for="{{shortcuts}}" wx:key="key" class="grid-item" data-index="{{index}}" bindtap="goShortcut">
           <view class="ico">{{item.icon}}</view>
           <view class="grid-label">{{item.label}}</view>
-          <text wx:if="{{item.key==='messages' && unread>0}}" class="badge">{{unread}}</text>
         </view>
       </view>
     </view>
@@ -86,7 +85,7 @@
           <view wx:if="{{item.detail}}" class="muted">{{item.detail}}</view>
         </view>
       </view>
-      <view class="muted prep-foot">发布：{{prep.publishedBy || '医护'}} {{prep.publishedAt || ''}}</view>
+      <view class="muted prep-foot">发布：{{prep.publishedBy || '医护'}}<text wx:if="{{prepPublishedText}}"> {{prepPublishedText}}</text></view>
     </view>
   </block>
 </view>

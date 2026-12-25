@@ -1,5 +1,4 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
@@ -17,10 +16,12 @@ import {
 } from '../../core/api.service';
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
+import { DetailDatePipe, InitialLabelPipe, RoomLabelPipe, VersionLabelPipe, formatDetailDate, lengthError, painLabel, percentLabel, roomLabel, versionLabel } from '../../core/format';
+import { cacheGet, cacheSet } from '../../core/page-cache';
 
 @Component({
   selector: 'app-patient-detail',
-  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
+  imports: [DetailDatePipe, InitialLabelPipe, RoomLabelPipe, VersionLabelPipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './patient-detail.page.html',
   styleUrl: './patient-detail.page.scss',
 })
@@ -68,6 +69,17 @@ export class PatientDetailPage implements OnInit {
   summaryReviewedAt = '';
   summaryReviewDraft = '';
   summaryReviewing = '';
+  summaryInvalid = false;
+  summaryReviewInvalid = false;
+  reviewInvalid = false;
+  prepInvalidIndex = -1;
+  prepInvalidDetailIndex = -1;
+  private detailSeq = 0;
+  private checksSeq = 0;
+  private summarySeq = 0;
+  private completenessSeq = 0;
+  private questionnaireSeq = 0;
+  private prepSeq = 0;
 
   // 资料完整性 / 术前问卷审核 / 准备事项发布（失败不阻断详情）
   completeness: CompletenessData | null = null;
@@ -107,6 +119,17 @@ export class PatientDetailPage implements OnInit {
 
   ngOnInit(): void {
     this.operId = this.route.snapshot.paramMap.get('operId') || '';
+    const cached = cacheGet<{
+      detail: PatientDetail | null; checks: CheckItem[]; completeness: CompletenessData | null;
+      questionnaire: PreopQuestionnaire | null; prepPublished: PrepPublishData | null;
+      summaryContent: string; summarySavedBy: string; summarySavedAt: string;
+    }>(`patient-detail:${this.operId}`);
+    if (cached) {
+      this.detail = cached.detail; this.checks = cached.checks;
+      this.completeness = cached.completeness; this.questionnaire = cached.questionnaire;
+      this.prepPublished = cached.prepPublished; this.summaryContent = cached.summaryContent;
+      this.summarySavedBy = cached.summarySavedBy; this.summarySavedAt = cached.summarySavedAt;
+    }
     this.load();
     this.loadChecks();
     this.loadSummaryDraft();
@@ -116,16 +139,28 @@ export class PatientDetailPage implements OnInit {
   }
 
 
+  private saveCache(): void {
+    cacheSet(`patient-detail:${this.operId}`, {
+      detail: this.detail, checks: this.checks, completeness: this.completeness,
+      questionnaire: this.questionnaire, prepPublished: this.prepPublished,
+      summaryContent: this.summaryContent, summarySavedBy: this.summarySavedBy,
+      summarySavedAt: this.summarySavedAt,
+    });
+  }
+
   loadCompleteness(): void {
+    const seq = ++this.completenessSeq;
     this.completenessLoading = true;
     this.completenessError = '';
     this.api.completeness(this.operId).subscribe({
       next: (res) => {
+        if (seq !== this.completenessSeq) return;
         this.completenessLoading = false;
-        if (res.code === 0) this.completeness = res.data;
+        if (res.code === 0) { this.completeness = res.data; this.saveCache(); }
         else this.completenessError = res.message || '资料完整性加载失败';
       },
       error: (err) => {
+        if (seq !== this.completenessSeq) return;
         this.completenessLoading = false;
         this.completenessError = err?.error?.message || '资料完整性加载失败，请重试';
       },
@@ -144,6 +179,11 @@ export class PatientDetailPage implements OnInit {
   completenessPercent(): number {
     const total = this.completenessTotal();
     return total ? Math.round((this.completenessOk() / total) * 100) : 0;
+  }
+
+  completenessRateLabel(): string {
+    const total = this.completenessTotal();
+    return total ? percentLabel(this.completenessOk() / total) : '—';
   }
 
   completenessStatus(status?: string): 'ok' | 'missing' | 'pending' {
@@ -169,19 +209,23 @@ export class PatientDetailPage implements OnInit {
   }
 
   loadQuestionnaire(): void {
+    const seq = ++this.questionnaireSeq;
     this.questionnaireLoading = true;
     this.questionnaireError = '';
     this.api.preopQuestionnaire(this.operId).subscribe({
       next: (res) => {
+        if (seq !== this.questionnaireSeq) return;
         this.questionnaireLoading = false;
         if (res.code === 0) {
           this.questionnaire = res.data;
           this.reviewComment = res.data?.comment || res.data?.reviewComment || '';
+          this.saveCache();
         } else {
           this.questionnaireError = res.message || '术前问卷加载失败';
         }
       },
       error: (err) => {
+        if (seq !== this.questionnaireSeq) return;
         this.questionnaireLoading = false;
         this.questionnaireError = err?.error?.message || '术前问卷加载失败，请重试';
       },
@@ -218,7 +262,35 @@ export class PatientDetailPage implements OnInit {
   answerText(a: QuestionnaireAnswer): string {
     if (a.value == null || a.value === '') return '未填写';
     if (typeof a.value === 'boolean') return a.value ? '是' : '否';
+    if (/pain|疼痛/i.test(`${a.key || ''} ${a.label || ''}`)) return painLabel(a.value);
+    if (typeof a.value === 'string' && /^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(a.value.trim())) {
+      return formatDetailDate(a.value);
+    }
     return String(a.value);
+  }
+
+  /** 摘要来源值/文书行值：日期、手术间、疼痛、版本、比率统一格式化，不直出原始串。 */
+  sourceValue(s: SummaryDraftSource): string {
+    return this.displayValue(s.label, s.value);
+  }
+
+  docValue(row: { label: string; value: string }): string {
+    return this.displayValue(row.label, row.value);
+  }
+
+  private displayValue(label: string, value: unknown): string {
+    if (value == null || String(value).trim() === '') return '—';
+    const raw = String(value).trim();
+    if (/手术间|room/i.test(label)) return roomLabel(raw);
+    if (/疼痛|pain/i.test(label)) return painLabel(raw);
+    if (/版本|version/i.test(label)) return versionLabel(raw);
+    if (/率|占比|percent|rate/i.test(label) && /^-?\d+(\.\d+)?%?$/.test(raw)) return percentLabel(raw);
+    if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?$/.test(raw) ||
+        /时间|日期|time|date/i.test(label)) {
+      const formatted = formatDetailDate(raw, '');
+      if (formatted) return formatted;
+    }
+    return raw;
   }
 
   questionnaireStatusLabel(): string {
@@ -231,7 +303,10 @@ export class PatientDetailPage implements OnInit {
 
   reviewQuestionnaire(status: 'reviewed' | 'need_more'): void {
     if (this.reviewing) return;
+    const over = lengthError(this.reviewComment, 1000, '审核留言');
+    if (over) { this.reviewInvalid = true; this.reviewError = over; return; }
     if (status === 'need_more' && !this.reviewComment.trim()) {
+      this.reviewInvalid = true;
       this.reviewError = '请填写需补充的内容说明后再提交。';
       return;
     }
@@ -260,13 +335,16 @@ export class PatientDetailPage implements OnInit {
   }
 
   loadPrepPublish(): void {
+    const seq = ++this.prepSeq;
     this.prepLoading = true;
     this.prepError = '';
     this.api.prepPublish(this.operId).subscribe({
       next: (res) => {
+        if (seq !== this.prepSeq) return;
         this.prepLoading = false;
         if (res.code === 0) {
           this.prepPublished = res.data;
+          this.saveCache();
           if (res.data?.items?.length) {
             this.prepItems = res.data.items.map((i) => ({ title: i.title || '', detail: i.detail || '' }));
           }
@@ -275,6 +353,7 @@ export class PatientDetailPage implements OnInit {
         }
       },
       error: (err) => {
+        if (seq !== this.prepSeq) return;
         this.prepLoading = false;
         this.prepError = err?.error?.message || '准备事项加载失败，请重试';
       },
@@ -290,10 +369,17 @@ export class PatientDetailPage implements OnInit {
   }
 
   publishPrep(): void {
+    for (let i = 0; i < this.prepItems.length; i++) {
+      const overTitle = lengthError(this.prepItems[i].title, 100, `事项 ${i + 1} 标题`);
+      if (overTitle) { this.prepInvalidIndex = i; this.prepError = overTitle; return; }
+      const overDetail = lengthError(this.prepItems[i].detail, 500, `事项 ${i + 1} 说明`);
+      if (overDetail) { this.prepInvalidDetailIndex = i; this.prepError = overDetail; return; }
+    }
     const items = this.prepItems
       .map((i) => ({ title: i.title.trim(), detail: (i.detail || '').trim() }))
       .filter((i) => i.title);
     if (!items.length) {
+      this.prepInvalidIndex = 0;
       this.prepError = '请至少填写一条准备事项标题后再发布。';
       return;
     }
@@ -320,9 +406,11 @@ export class PatientDetailPage implements OnInit {
   }
 
   loadSummaryDraft(): void {
+    const seq = ++this.summarySeq;
     this.summaryLoading = true;
     this.api.summaryDraft(this.operId).subscribe({
       next: (res) => {
+        if (seq !== this.summarySeq) return;
         this.summaryLoading = false;
         if (res.code === 0 && res.data) {
           if (res.data.content) this.summaryContent = res.data.content;
@@ -339,6 +427,7 @@ export class PatientDetailPage implements OnInit {
         }
       },
       error: () => {
+        if (seq !== this.summarySeq) return;
         // 已保存草稿加载失败不阻断详情，生成/保存时再提示
         this.summaryLoading = false;
       },
@@ -386,8 +475,15 @@ export class PatientDetailPage implements OnInit {
   }
 
   saveSummary(): void {
+    if (this.summarySaving || this.summaryGenerating) return;
+    const over = lengthError(this.summaryContent, 4000, '草稿内容');
+    if (over) { this.summaryInvalid = true; this.summaryError = over; return; }
     const content = this.summaryContent.trim();
-    if (!content || this.summarySaving || this.summaryGenerating) return;
+    if (!content) {
+      this.summaryInvalid = true;
+      this.summaryError = '请先填写草稿内容后再保存。';
+      return;
+    }
     this.summarySaving = true;
     this.summaryError = '';
     this.summaryFeedback = '';
@@ -423,8 +519,11 @@ export class PatientDetailPage implements OnInit {
       this.summaryError = '请先保存草稿后再审核。';
       return;
     }
+    const over = lengthError(this.summaryReviewDraft, 1000, '审核留言');
+    if (over) { this.summaryReviewInvalid = true; this.summaryError = over; return; }
     const comment = this.summaryReviewDraft.trim();
     if (result === 'returned' && !comment) {
+      this.summaryReviewInvalid = true;
       this.summaryError = '退回时请填写审核留言。';
       return;
     }
@@ -455,15 +554,18 @@ export class PatientDetailPage implements OnInit {
   }
 
   load(): void {
+    const seq = ++this.detailSeq;
     this.loading = true;
     this.error = '';
     this.api.patientDetail(this.operId).subscribe({
       next: (res) => {
+        if (seq !== this.detailSeq) return;
         this.loading = false;
-        if (res.code === 0) this.detail = res.data;
+        if (res.code === 0) { this.detail = res.data; this.saveCache(); }
         else this.error = res.message || '加载失败';
       },
       error: (err) => {
+        if (seq !== this.detailSeq) return;
         this.loading = false;
         this.error = err?.error?.message || '加载失败，请检查网络后重试';
       },
@@ -471,18 +573,22 @@ export class PatientDetailPage implements OnInit {
   }
 
   loadChecks(): void {
+    const seq = ++this.checksSeq;
     this.checksLoading = true;
     this.checksError = '';
     this.api.listChecks(this.operId).subscribe({
       next: (res) => {
+        if (seq !== this.checksSeq) return;
         this.checksLoading = false;
         if (res.code === 0) {
           this.checks = (res.data.list || []).map((c) => ({ ...c, checked: !!c.checked }));
+          this.saveCache();
         } else {
           this.checksError = res.message || '核查记录加载失败';
         }
       },
       error: (err) => {
+        if (seq !== this.checksSeq) return;
         this.checksLoading = false;
         this.checksError = err?.error?.message || '核查记录加载失败，请重试';
       },
@@ -544,8 +650,10 @@ export class PatientDetailPage implements OnInit {
   }
 
   private refreshCheckMeta(): void {
+    const seq = ++this.checksSeq;
     this.api.listChecks(this.operId).subscribe({
       next: (res) => {
+        if (seq !== this.checksSeq) return;
         if (res.code === 0 && res.data.list?.length) {
           this.checks = res.data.list.map((c) => ({ ...c, checked: !!c.checked }));
         }
@@ -554,8 +662,7 @@ export class PatientDetailPage implements OnInit {
   }
 
   loadDoc(type: string): void {
-    if (this.docLoading) return;
-    if (this.docType === type && (this.doc || this.docError)) {
+    if (this.docType === type && (this.doc || this.docError) && !this.docLoading) {
       this.docType = '';
       this.doc = null;
       this.docError = '';
@@ -563,7 +670,6 @@ export class PatientDetailPage implements OnInit {
     }
     const seq = ++this.docSeq;
     this.docType = type;
-    this.doc = null;
     this.docError = '';
     this.docLoading = true;
     this.api.document(this.operId, type).subscribe({

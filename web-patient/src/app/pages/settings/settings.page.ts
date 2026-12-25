@@ -1,5 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { FmtDatePipe, NameInitialPipe } from '../../core/format.pipe';
 import { RouterLink, Router } from '@angular/router';
 import { ApiService, PlatformConfig, Profile } from '../../core/api.service';
 import { PlatformService } from '../../core/platform.service';
@@ -8,18 +8,24 @@ import { UnreadService } from '../../core/unread.service';
 import { PreferencesService } from '../../core/preferences.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { IconComponent } from '../../core/icon.component';
+import { PageCacheService } from '../../core/page-cache.service';
 
-@Component({selector:'app-settings',imports:[DatePipe,RouterLink,BottomNavComponent,IconComponent],
+@Component({selector:'app-settings',imports:[FmtDatePipe, NameInitialPipe,RouterLink,BottomNavComponent,IconComponent],
 templateUrl:'./settings.page.html',styleUrl:'./settings.page.scss'})
 export class SettingsPage implements OnInit {
   private api=inject(ApiService); private tokens=inject(TokenService);
   private unread=inject(UnreadService); private router=inject(Router);
   prefs=inject(PreferencesService); private platform=inject(PlatformService);
+  private pageCache=inject(PageCacheService);
+  private loadSeq=0;
   profile:Profile|null=null; loading=true; error='';
   confirmUnbind=false; unbinding=false; unbindError='';
   platformConfig:PlatformConfig|null=null;
   subscribing=false; subscribeMessage='';
-  ngOnInit(){ this.load(); this.loadPlatformConfig(); }
+  ngOnInit(){
+    this.profile=this.pageCache.get<Profile>('profile');
+    this.load(); this.loadPlatformConfig();
+  }
   private loadPlatformConfig(){
     // 平台配置接口可能尚未上线：失败静默，按未开通展示，不阻断个人中心。
     this.api.platformConfig().subscribe({
@@ -53,15 +59,15 @@ export class SettingsPage implements OnInit {
     }finally{ this.subscribing=false; }
   }
   load(){
-    this.loading=true; this.error='';
+    if(!this.profile) this.loading=true;
+    this.error='';
+    const seq=++this.loadSeq;
     this.api.profile().subscribe({
-      next:res=>{ this.loading=false; if(res.code===0) this.profile=res.data; else this.error=res.message||'加载失败'; },
-      error:err=>{ this.loading=false; this.error=err?.error?.message||'加载失败，请检查网络后重试'; }
+      next:res=>{ if(seq!==this.loadSeq) return; this.loading=false;
+        if(res.code===0){ this.profile=res.data; this.pageCache.set('profile',this.profile); }
+        else this.error=res.message||'加载失败'; },
+      error:err=>{ if(seq!==this.loadSeq) return; this.loading=false; this.error=err?.error?.message||'加载失败，请检查网络后重试'; }
     });
-  }
-  avatarInitial(){
-    const name=(this.profile?.name||'').trim();
-    return name ? Array.from(name)[0] : '患';
   }
   bindingLabel(){
     const s=this.profile?.bindingStatus;
@@ -76,7 +82,7 @@ export class SettingsPage implements OnInit {
     this.api.unbind().subscribe({
       next:res=>{
         this.unbinding=false;
-        if(res.code===0){ this.tokens.clear(); this.unread.clear(); void this.router.navigateByUrl('/bind'); }
+        if(res.code===0){ this.pageCache.clear(); this.tokens.clear(); this.unread.clear(); void this.router.navigateByUrl('/bind'); }
         else this.unbindError=res.message||'解绑失败，请重试';
       },
       error:err=>{ this.unbinding=false; this.unbindError=err?.error?.message||'解绑失败，请重试'; }

@@ -1,38 +1,47 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { IconComponent } from '../../core/icon.component';
-import { DatePipe } from '@angular/common';
+import { FmtDatePipe } from '../../core/format.pipe';
 import { ApiService, EducationItem, EducationStage } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { SpeechService } from '../../core/speech.service';
+import { PageCacheService } from '../../core/page-cache.service';
 
-@Component({selector:'app-education',imports:[IconComponent,DatePipe,BottomNavComponent],
+@Component({selector:'app-education',imports:[IconComponent,FmtDatePipe,BottomNavComponent],
 templateUrl:'./education.page.html',styleUrl:'./education.page.scss'})
 export class EducationPage implements OnInit {
   private api=inject(ApiService);
   speech=inject(SpeechService);
+  private pageCache=inject(PageCacheService);
   items:EducationItem[]=[]; openId=''; loading=true; error='';
   stage:EducationStage='all';
   private loadSeq=0;
   stages:{value:EducationStage;label:string}[]=[
     {value:'all',label:'全部'},{value:'preop',label:'术前'},
     {value:'day',label:'手术当天'},{value:'postop',label:'术后'}];
-  ngOnInit(){ this.load(); }
+  ngOnInit(){
+    // 返回保留上次阶段与列表，后台刷新不整页闪 loading。
+    const cached=this.pageCache.get<{stage:EducationStage;items:EducationItem[]}>('education');
+    if(cached){ this.stage=cached.stage; this.items=cached.items||[]; this.openId=this.items[0]?.id||''; }
+    this.load();
+  }
   setStage(s:EducationStage){ if(this.stage===s) return; this.stage=s; this.load(); }
   load(){
-    this.loading=true; this.error='';
+    if(!this.items.length) this.loading=true;
+    this.error='';
     const seq=++this.loadSeq;
     this.api.education(this.stage).subscribe({
       next:res=>{
         if(seq!==this.loadSeq) return;
         this.loading=false;
-        if(res.code!==0){ this.error=res.message||'加载失败'; this.items=[]; return; }
+        if(res.code!==0){ this.error=res.message||'加载失败'; return; }
         let items=res.data.items||[];
         // 兼容旧后端未返回 stage 时不误过滤
         if(this.stage!=='all' && items.some(i=>i.stage)) items=items.filter(i=>i.stage===this.stage);
         this.items=items;
         this.openId=this.items[0]?.id||'';
+        this.pageCache.set('education',{stage:this.stage,items:this.items});
       },
-      error:err=>{ if(seq!==this.loadSeq) return; this.loading=false; this.items=[]; this.error=err?.error?.message||'加载失败，请检查网络后重试'; }
+      error:err=>{ if(seq!==this.loadSeq) return; this.loading=false; this.error=err?.error?.message||'加载失败，请检查网络后重试'; }
     });
   }
   toggle(id:string){ this.openId=this.openId===id?'':id; if(this.openId!==id) this.speech.stop(); }

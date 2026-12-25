@@ -1,10 +1,10 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { FmtDatePipe, OperRoomPipe } from '../../core/format.pipe';
 import { ActivatedRoute } from '@angular/router';
 import { ApiService, FamilyView } from '../../core/api.service';
 import { IconComponent } from '../../core/icon.component';
 
-@Component({selector:'app-family',imports:[DatePipe,IconComponent],
+@Component({selector:'app-family',imports:[FmtDatePipe, OperRoomPipe,IconComponent],
 templateUrl:'./family.page.html',styleUrl:'./family.page.scss'})
 export class FamilyPage implements OnInit, OnDestroy {
   private api=inject(ApiService); private route=inject(ActivatedRoute);
@@ -13,6 +13,7 @@ export class FamilyPage implements OnInit, OnDestroy {
   invalidTitle=''; invalidBody=''; error='';
   updatedAt:Date|null=null;
   private token=''; private timer?:ReturnType<typeof setInterval>;
+  private loadSeq=0;
 
   ngOnInit(){
     this.token=this.route.snapshot.paramMap.get('token')||'';
@@ -24,8 +25,10 @@ export class FamilyPage implements OnInit, OnDestroy {
     if(this.invalidTitle && auto) return;
     if(this.data) this.refreshing=true; else if(!auto) this.loading=true;
     if(!auto) this.error='';
+    const seq=++this.loadSeq;
     this.api.familyView(this.token).subscribe({
       next:res=>{
+        if(seq!==this.loadSeq) return;
         this.loading=false; this.refreshing=false;
         if(res.code===0 && res.data){
           this.data={...res.data,nodes:res.data.nodes||[]};
@@ -36,6 +39,7 @@ export class FamilyPage implements OnInit, OnDestroy {
         }
       },
       error:err=>{
+        if(seq!==this.loadSeq) return;
         this.loading=false; this.refreshing=false;
         const status=err?.status as number|undefined;
         const message=err?.error?.message as string|undefined;

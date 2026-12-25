@@ -3,12 +3,13 @@
     <div class="sub">{{ unreadCount>0 ? unreadCount + ' 条未读' : '暂无未读消息' }}</div></div>
     <button type="button" class="refresh-btn" (click)="load()" [disabled]="loading" aria-label="刷新消息"><ui-icon name="refresh" />刷新</button></div>
   <div class="content">
-    @if (loading) { <div class="state-view" role="status">正在加载消息…</div> }
-    @else if (error) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
+    @if (loading && !list.length) { <div class="state-view" role="status">正在加载消息…</div> }
+    @else if (error && !list.length) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
       <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
     @else if (!list.length) { <div class="empty">暂无消息</div> }
     @else {
       <div class="section-title">最近消息</div>
+      @if (error) { <p class="error" role="alert">刷新失败，显示的是上次消息</p> }
       @if (ackError) { <p class="error ack-error" role="alert">{{ ackError }}</p> }
       @for (m of list; track m.id) {
         <article class="msg-row" [class.unread]="!m.read" [class.read]="m.read" [class.need-ack]="m.needAck && !m.ackedAt">
@@ -20,7 +21,7 @@
               <span class="msg-tags"><span class="type-tag">{{ typeLabel(m.type) }}</span>
                 <span class="read-tag" [class.is-unread]="!m.read">{{ m.read ? '已读' : '未读' }}</span>
                 @if (m.needAck && !m.ackedAt) { <span class="ack-tag">需确认收到</span> }</span>
-              <span class="time num">{{ m.time | date:'MM-dd HH:mm' }}</span>
+              <span class="time num">{{ m.time | fmtDate:'list' }}</span>
             </span>
             <span class="title">{{ m.title }}</span>
             <span class="body">{{ m.content }}</span>
@@ -30,7 +31,7 @@
           @if (m.needAck) {
             <div class="msg-ack">
               @if (m.ackedAt) {
-                <p class="ack-receipt">✓ 已确认收到 · {{ m.ackedAt | date:'MM-dd HH:mm' }}</p>
+                <p class="ack-receipt">✓ 已确认收到 · {{ m.ackedAt | fmtDate:'list' }}</p>
               } @else {
                 <p class="ack-hint">这是重要变更通知，请确认收到，医护端可查看回执。</p>
                 <button type="button" class="btn ack-confirm-btn" [disabled]="!!ackingId" (click)="ack(m)">

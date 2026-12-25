@@ -1,9 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component, OnDestroy, inject } from '@angular/core';
 import { IconComponent } from '../../core/icon.component';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { TokenService } from '../../core/token.service';
+import { PageCacheService } from '../../core/page-cache.service';
 
 @Component({
   selector: 'app-bind',
@@ -11,10 +12,11 @@ import { TokenService } from '../../core/token.service';
   templateUrl: './bind.page.html',
   styleUrl: './bind.page.scss',
 })
-export class BindPage {
+export class BindPage implements OnDestroy {
   private api = inject(ApiService);
   private tokens = inject(TokenService);
   private router = inject(Router);
+  private pageCache = inject(PageCacheService);
 
   visitID = '';
   name = '';
@@ -24,9 +26,32 @@ export class BindPage {
   error = '';
   loading = false;
   smsSending = false;
+  /** 验证码重发倒计时（秒），>0 时禁止重复发送。 */
+  countdown = 0;
+  private countdownTimer?: ReturnType<typeof setInterval>;
+
+  ngOnDestroy(): void { this.stopCountdown(); }
+
+  /** 验证码已填写时须为 6 位数字（必填与否保持现状：可不填）。 */
+  get smsCodeValid(): boolean { return /^\d{6}$/.test(this.smsCode.trim()); }
+
+  private startCountdown(): void {
+    this.stopCountdown();
+    this.countdown = 60;
+    this.countdownTimer = setInterval(() => {
+      this.countdown--;
+      if (this.countdown <= 0) this.stopCountdown();
+    }, 1000);
+  }
+
+  private stopCountdown(): void {
+    if (this.countdownTimer) clearInterval(this.countdownTimer);
+    this.countdownTimer = undefined;
+    this.countdown = 0;
+  }
 
   sendSms(): void {
-    if (this.smsSending || this.loading) return;
+    if (this.smsSending || this.loading || this.countdown > 0) return;
     this.error = '';
     if (!this.visitID.trim() || !this.name.trim()) {
       this.error = '请先填写住院号和姓名';
@@ -39,6 +64,7 @@ export class BindPage {
         if (res.code === 0) {
           this.demoCode = res.data.demoCode;
           this.smsCode = res.data.demoCode;
+          this.startCountdown();
         } else {
           this.error = res.message;
         }
@@ -56,6 +82,14 @@ export class BindPage {
       this.error = '请输入住院号和姓名';
       return;
     }
+    if (this.idCardLast4.trim().length > 4) {
+      this.error = '身份证后四位不能超过 4 位';
+      return;
+    }
+    if (this.smsCode.trim() && !this.smsCodeValid) {
+      this.error = '验证码须为 6 位数字';
+      return;
+    }
     this.loading = true;
     this.api
       .bind({
@@ -68,6 +102,7 @@ export class BindPage {
         next: (res) => {
           this.loading = false;
           if (res.code === 0) {
+            this.pageCache.clear();
             this.tokens.token = res.data.token;
             this.router.navigateByUrl('/');
           } else {

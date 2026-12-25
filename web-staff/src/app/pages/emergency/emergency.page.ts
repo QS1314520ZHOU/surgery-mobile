@@ -1,13 +1,14 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ApiService, ScheduleRow } from '../../core/api.service';
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
+import { ListDatePipe, RoomShortPipe } from '../../core/format';
+import { cacheGet, cacheSet } from '../../core/page-cache';
 
 @Component({
   selector: 'app-emergency',
-  imports: [DatePipe, RouterLink, BottomNavComponent, IconComponent],
+  imports: [ListDatePipe, RoomShortPipe, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './emergency.page.html',
   styleUrl: './emergency.page.scss',
 })
@@ -20,7 +21,11 @@ export class EmergencyPage implements OnInit {
   error = '';
   private seq = 0;
 
-  ngOnInit(): void { this.load(); }
+  ngOnInit(): void {
+    const cached = cacheGet<{ list: ScheduleRow[]; total: number }>('emergency');
+    if (cached) { this.list = cached.list; this.total = cached.total; }
+    this.load();
+  }
 
   load(): void {
     const seq = ++this.seq;
@@ -33,6 +38,7 @@ export class EmergencyPage implements OnInit {
         if (res.code === 0) {
           this.list = res.data.list || [];
           this.total = res.data.total ?? this.list.length;
+          cacheSet('emergency', { list: this.list, total: this.total });
 
         } else this.error = res.message || '加载失败';
       },

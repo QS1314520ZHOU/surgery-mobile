@@ -1,5 +1,5 @@
 <view class="page {{fontClass}}">
-  <view wx:if="{{loading}}" class="state loading">加载中…</view>
+  <view wx:if="{{loading && !list.length}}" class="state loading">加载中…</view>
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!list.length}}" class="empty">
     <view class="ico lg b">◷</view>
@@ -22,7 +22,7 @@
         <view class="info-row"><text class="k">计划时间</text><text class="v strong">{{item.planTimeText}}</text></view>
         <view wx:if="{{item.actualStartTimeText}}" class="info-row"><text class="k">实际开始</text><text class="v">{{item.actualStartTimeText}}</text></view>
         <view wx:if="{{item.srcDeptName}}" class="info-row"><text class="k">科室</text><text class="v">{{item.srcDeptName}}</text></view>
-        <view wx:if="{{item.operRoom}}" class="info-row"><text class="k">手术间</text><text class="v">{{item.operRoom}}</text></view>
+        <view wx:if="{{item.roomText}}" class="info-row"><text class="k">手术间</text><text class="v">{{item.roomText}}</text></view>
         <view wx:if="{{item.operIndex}}" class="info-row"><text class="k">台次</text><text class="v">第 {{item.operIndex}} 台</text></view>
       </view>
     </view>

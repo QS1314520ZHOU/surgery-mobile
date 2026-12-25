@@ -1,7 +1,7 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 Page({
-  data: { loading: true, error: '', date: fmt.todayStr(), rooms: [], roomFilter: '全部', shownRooms: [], total: 0, deptFilter: '全部科室', depts: ['全部科室'], statusFilter: '', keyword: '', missingRows: [] },
+  data: { loading: true, error: '', date: fmt.todayStr(), rooms: [], roomFilter: '全部', shownRooms: [], total: 0, totalText: '—', deptFilter: '全部科室', depts: ['全部科室'], statusFilter: '', keyword: '', missingRows: [] },
   onLoad(o) {
     const saved = wx.getStorageSync('schedule_filters') || {};
     this.setData({ roomFilter: saved.roomFilter || '全部', deptFilter: saved.deptFilter || '全部科室',
@@ -11,9 +11,14 @@ Page({
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   onDateChange(e) { this.setData({ date: e.detail.value }); this.load(); },
   async load() {
-    this.setData({ loading: true, error: '' });
+    const seq = (this._seq = (this._seq || 0) + 1);
+    const date = this.data.date;
+    // 同日期返回时保留旧数据后台刷新；切换日期则整页加载，避免旧日期排班误读
+    const hasOld = this.data.rooms.length > 0 && this._loadedDate === date;
+    this.setData({ loading: !hasOld, error: '' });
     try {
-      const data = await api.schedule(this.data.date);
+      const data = await api.schedule(date);
+      if (seq !== this._seq) return; // 后发先至不覆盖
       const list = ((data && data.list) || []).slice().sort((a, b) =>
         String(a.operRoom || '').localeCompare(String(b.operRoom || '')) ||
         (fmt.parse(a.planTime) || 0) - (fmt.parse(b.planTime) || 0));
@@ -26,7 +31,7 @@ Page({
       const rooms = Object.keys(byRoom).sort().map(room => {
         let last = null;
         const rows = byRoom[room].map(s => {
-          const row = Object.assign({}, s, { clockText: fmt.fmtClock(s.planTime), conflict: '', overlap: false });
+          const row = Object.assign({}, s, { clockText: fmt.fmtClock(s.planTime), roomText: fmt.roomLabel(s.operRoom), conflict: '', overlap: false });
           const t = fmt.parse(s.planTime);
           if (last && t) {
             const gap = Math.round((t - last) / 60000);
@@ -38,12 +43,20 @@ Page({
           if (t && !done) last = t;
           return row;
         });
-        return { room, rows };
+        return { room, roomText: fmt.roomLabel(room), rows };
       });
       const depts = ['全部科室'].concat(Array.from(new Set(list.map(x => x.srcDeptName).filter(Boolean))));
-      this.setData({ loading: false, rooms, depts, total: data && data.total != null ? data.total : list.length });
+      this._loadedDate = date;
+      this.setData({ loading: false, rooms, depts,
+        total: data && data.total != null ? data.total : list.length,
+        totalText: fmt.fmtCount(data && data.total != null ? data.total : list.length) });
       this.applyRoom();
-    } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
+    } catch (e) {
+      if (seq !== this._seq) return;
+      if (hasOld) { this.setData({ loading: false });
+        wx.showToast({ title: '刷新失败，显示上次数据', icon: 'none', duration: 2500 }); }
+      else this.setData({ loading: false, error: e.message || '加载失败' });
+    }
   },
   applyRoom() {
     const { roomFilter, deptFilter, statusFilter, keyword } = this.data;
@@ -52,10 +65,10 @@ Page({
     const match = r => (deptFilter === '全部科室' || r.srcDeptName === deptFilter)
       && (!statusFilter || (r.phaseLabel || r.scheduleFlag || '').includes(statusFilter)
         || (statusFilter === '急诊' && r.urgent) || (statusFilter === '待接' && !r.phaseLabel))
-      && (!kw || [r.name, r.operName, r.srcDeptName, r.operRoom].join(' ').includes(kw));
+      && (!kw || [r.name, r.operName, r.srcDeptName, r.operRoom, r.roomText].join(' ').includes(kw));
     const shownRooms = this.data.rooms
       .filter(g => roomFilter === '全部' || g.room === roomFilter)
-      .map(g => ({ room: g.room, rows: g.rows.filter(r => match(r) && fmt.parse(r.planTime)) }))
+      .map(g => ({ room: g.room, roomText: g.roomText, rows: g.rows.filter(r => match(r) && fmt.parse(r.planTime)) }))
       .filter(g => g.rows.length);
     const missingRows = this.data.rooms.reduce((acc, g) =>
       acc.concat(g.rows.filter(r => match(r) && !fmt.parse(r.planTime))), []);

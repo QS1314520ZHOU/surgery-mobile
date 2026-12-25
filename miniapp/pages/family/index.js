@@ -7,16 +7,24 @@ Page({
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
+    const seq = (this._seq = (this._seq || 0) + 1);
     if (!this.data.token) { this.setData({ loading: false, invalid: '链接缺少授权信息' }); return; }
-    this.setData({ loading: true, error: '', invalid: '' });
+    if (!this._loaded) this.setData({ loading: true, error: '', invalid: '' }); // loading 仅首载
     try {
       const v = await api.familyView(this.data.token);
-      v.planTimeText = fmt.fmtTime(v.planTime);
-      v.estimatedText = v.estimatedEndTime ? fmt.fmtTime(v.estimatedEndTime) : '';
-      v.updatedText = v.updatedAt ? fmt.fmtTime(v.updatedAt) : '';
-      (v.nodes || []).forEach(n => { n.timeText = n.time ? fmt.fmtTime(n.time) : ''; });
-      this.setData({ loading: false, view: v });
+      if (seq !== this._seq) return;
+      // 详情口径；节点时间线今日 HH:mm；roomName 已含「手术间」不重复拼接
+      v.planTimeText = fmt.fmtDetail(v.planTime, '待定');
+      v.roomText = fmt.fmtRoom(v.roomName);
+      v.estimatedText = v.estimatedEndTime ? fmt.fmtDetail(v.estimatedEndTime, '') : '';
+      v.updatedText = v.updatedAt ? fmt.fmtTimeline(v.updatedAt, '') : '';
+      (v.nodes || []).forEach(n => { n.timeText = n.time ? fmt.fmtTimeline(n.time, '') : ''; });
+      this._loaded = true;
+      this.setData({ loading: false, error: '', invalid: '', view: v });
     } catch (e) {
+      if (seq !== this._seq) return;
+      if (this._loaded && !(e.code === 410 || e.code === 404)) {
+        this.setData({ loading: false }); return; } // 刷新失败保留旧进度（失效/无效仍提示）
       const msg = e.message || '';
       if (e.code === 410 || /过期|撤销|失效/.test(msg)) this.setData({ loading: false, invalid: '授权已过期或被撤销，请联系患者重新分享' });
       else if (e.code === 404) this.setData({ loading: false, invalid: '链接无效，请确认分享链接完整' });

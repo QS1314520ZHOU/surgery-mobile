@@ -1,6 +1,6 @@
 
 <view class="page {{fontClass}}">
-  <view wx:if="{{loading}}" class="state loading">加载中…</view>
+  <view wx:if="{{loading && !prep}}" class="state loading">加载中…</view>
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!prep}}"><view class="empty"><view class="ico lg b">✓</view><view class="et">暂无手术安排</view><view class="ed">排班确定后，禁食提醒与准备清单会显示在这里。</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" data-url="/pages/education/index" bindtap="goPage">先看健康宣教</button></view></view>
   <block wx:else>
@@ -9,14 +9,14 @@
       <view class="title">{{prep.stageTitle}}</view>
       <view class="sub">{{prep.stageBody}}</view>
     </view>
-    <view wx:if="{{prep.fasting && (prep.fasting.noFoodBy || prep.fasting.noWaterBy)}}" class="card fasting">
+    <view wx:if="{{noFoodText || noWaterText}}" class="card fasting">
       <view class="card-head"><text class="ico a">◷</text><view class="h2">禁食提醒</view>
         <text class="tag amber">请留意时间</text></view>
       <view class="info-rows">
-        <view wx:if="{{prep.fasting.noFoodBy}}" class="info-row"><text class="k">禁食</text>
-          <text class="v"><text class="strong">{{prep.fasting.noFoodBy}}</text> 前完成（固体食物）</text></view>
-        <view wx:if="{{prep.fasting.noWaterBy}}" class="info-row"><text class="k">禁饮</text>
-          <text class="v"><text class="strong">{{prep.fasting.noWaterBy}}</text> 前完成</text></view>
+        <view wx:if="{{noFoodText}}" class="info-row"><text class="k">禁食</text>
+          <text class="v"><text class="strong">{{noFoodText}}</text> 前完成（固体食物）</text></view>
+        <view wx:if="{{noWaterText}}" class="info-row"><text class="k">禁饮</text>
+          <text class="v"><text class="strong">{{noWaterText}}</text> 前完成</text></view>
       </view>
       <view class="desc-box fasting-note with-ico"><text class="ico ico-sm a">◷</text><text class="with-ico-text">具体以医护通知为准，如有变化会通过消息提醒。</text></view>
     </view>
@@ -45,14 +45,16 @@
     <view class="card">
       <view class="card-head flush"><text class="ico g">✓</text><view class="h2">阅读确认</view></view>
       <view wx:if="{{versionChanged}}" class="stale ack-stale"><text class="stale-text">准备事项已更新版本，请重新阅读后再次确认。</text></view>
-      <view wx:if="{{ackText}}" class="ok-line"><text class="ok-ico">✓</text><text>您已于 {{ackText}} 确认阅读<text wx:if="{{prep.contentVersion}}">（版本 {{prep.contentVersion}}）</text></text></view>
+      <view wx:if="{{ackText}}" class="ok-line"><text class="ok-ico">✓</text><text>您已于 {{ackText}} 确认阅读<text wx:if="{{versionText}}">（{{versionText}}）</text></text></view>
       <view wx:if="{{verifiedText}}" class="ok-line"><text class="ok-ico">✓</text><text>医护已于 {{verifiedText}} 完成核查</text></view>
       <button hover-class="btn-hover" hover-stay-time="80" wx:if="{{!ackText || versionChanged}}" class="btn submit" loading="{{acking}}" disabled="{{acking}}"
         bindtap="ack">我已阅读并确认</button>
       <view class="desc-box note with-ico"><text class="ico ico-sm b">✓</text><text class="with-ico-text">阅读确认与医护核查分别记录。</text></view>
       <view class="group-title gt memo-title"><text class="ico ico-sm p">✎</text><text>我的备忘（仅自己可见）</text></view>
-      <textarea class="input area" value="{{memo}}" bindinput="memoInput" maxlength="300"
-        placeholder="个人备忘保存在本机，与正式阅读回执分开，不发送给医护" placeholder-class="ph" />
+      <textarea class="input area {{errMemo ? 'err' : ''}}" value="{{memo}}" bindinput="memoInput" maxlength="600"
+        placeholder="个人备忘保存在本机，与正式阅读回执分开，不发送给医护（300字以内）" placeholder-class="ph" />
+      <view class="len-hint {{memo.length > 300 ? 'over' : ''}}">{{memo.length}}/300</view>
+      <view wx:if="{{errMemo}}" class="field-err">备忘不能超过 300 字，超长内容未保存</view>
     </view>
   </block>
 </view>

@@ -6,7 +6,7 @@
         <ui-icon name="refresh" />{{ refreshing ? '刷新中…' : '刷新' }}</button></div>
   </div>
   <div class="content">
-    @if (loading) { <div class="state-view" role="status">正在加载等候进度…</div> }
+    @if (loading && !data) { <div class="state-view" role="status">正在加载等候进度…</div> }
     @if (error && !data) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
       <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
     @if (error && data) { <div class="state-view error-view" role="alert"><p>刷新失败，显示的是上次更新的进度</p>
@@ -15,20 +15,20 @@
       <div class="empty">暂无等候进度<br><span class="muted">手术安排确定后，进度会显示在这里</span>
         <br><button type="button" class="retry-btn empty-retry" (click)="load()">刷新</button></div>
     }
-    @if (updatedAt) { <p class="updated-line num">更新于 {{ updatedAt | date:'MM-dd HH:mm:ss' }}</p> }
+    @if (updatedAt) { <p class="updated-line num">更新于 {{ updatedAt | fmtDate:'detail' }}</p> }
     @if (data; as w) {
       <div class="wait-hero">
-        <span class="ico-block blue lg wait-ava" aria-hidden="true"><ui-icon name="users" /></span>
-        <div class="wait-name">{{ w.maskedName }}</div>
-        <div class="wait-phase">{{ w.phaseLabel }}</div>
+        <span class="ico-block blue lg wait-ava" aria-hidden="true">{{ w.maskedName | nameInitial }}</span>
+        <div class="wait-name">{{ w.maskedName || '—' }}</div>
+        <div class="wait-phase">{{ w.phaseLabel || '—' }}</div>
         @if (w.operRoom || w.planTime) {
           <div class="wait-meta meta-chips num">
-            @if (w.operRoom) { <span class="meta-chip">手术间 {{ w.operRoom }}</span> }
-            @if (w.planTime) { <span class="meta-chip">计划 {{ w.planTime | date: 'MM-dd HH:mm' }}</span> }
+            @if (w.operRoom) { <span class="meta-chip">{{ w.operRoom | operRoom }}</span> }
+            @if (w.planTime) { <span class="meta-chip">计划 {{ w.planTime | fmtDate:'list' }}</span> }
           </div>
         }
         @if (w.estimatedEndTime) {
-          <div class="wait-eta num">预计结束 {{ w.estimatedEndTime | date: 'MM-dd HH:mm' }}（可能变化）</div>
+          <div class="wait-eta num">预计结束 {{ w.estimatedEndTime | fmtDate:'list' }}（可能变化）</div>
         }
         @if (w.urgent) {
           <div class="wait-tag">急诊通道</div>
@@ -43,7 +43,7 @@
             <span class="lb">{{ n.label }}</span>
             <span class="tm num">
               @if (n.time) {
-                {{ n.time | date: 'HH:mm' }}
+                {{ n.time | fmtDate:'timeline' }}
               } @else {
                 —
               }

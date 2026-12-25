@@ -7,11 +7,12 @@
           (click)="setStage(s.value)">{{ s.label }}</button>
       }
     </div>
-    @if (loading) { <div class="state-view" role="status">正在加载宣教内容…</div> }
-    @else if (error) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
+    @if (loading && !items.length) { <div class="state-view" role="status">正在加载宣教内容…</div> }
+    @else if (error && !items.length) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
       <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
     @else if (!items.length) { <div class="empty">该阶段暂无宣教内容</div> }
     @else {
+      @if (error) { <p class="error" role="alert">刷新失败，显示的是上次内容</p> }
       @for (item of items; track item.id) {
         <div class="edu-row">
           <button class="edu-head" type="button" (click)="toggle(item.id)" [attr.aria-expanded]="openId===item.id">
@@ -30,7 +31,7 @@
               @if (item.source || item.updatedAt || item.reviewed) {
                 <p class="source-line">来源：{{ item.source || '院方宣教资料' }}
                   @if (item.reviewed) { · 已审核 }
-                  @if (item.updatedAt) { · 更新于 {{ item.updatedAt | date:'yyyy-MM-dd' }} }</p>
+                  @if (item.updatedAt) { · 更新于 {{ item.updatedAt | fmtDate:'list' }} }</p>
               }
             </div>
           }

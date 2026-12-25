@@ -1,5 +1,5 @@
 <view class="page {{fontClass}}">
-  <view wx:if="{{loading}}" class="state loading">加载中…</view>
+  <view wx:if="{{loading && !view}}" class="state loading">加载中…</view>
   <view wx:elif="{{invalid}}"><view class="empty"><view class="ico lg p">♡</view><view class="et">链接不可用</view><view class="ed">{{invalid}}</view></view></view>
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <block wx:elif="{{view}}">
@@ -8,7 +8,7 @@
       <view class="title">{{view.patientNameMasked || '患者'}} 的手术进度</view>
       <view class="info-rows">
         <view class="info-row"><text class="k">计划时间</text><text class="v strong">{{view.planTimeText}}</text></view>
-        <view wx:if="{{view.roomName}}" class="info-row"><text class="k">手术间</text><text class="v">{{view.roomName}}</text></view>
+        <view wx:if="{{view.roomText}}" class="info-row"><text class="k">手术间</text><text class="v">{{view.roomText}}</text></view>
         <view wx:if="{{view.estimatedText}}" class="info-row"><text class="k">预计结束</text>
           <text class="v">{{view.estimatedText}}<text class="muted">（可能随手术情况变化）</text></text></view>
       </view>

@@ -24,7 +24,7 @@
     </div>
 
 
-    @if (!loading && !error && pendingVisible().length) {
+    @if (pendingVisible().length) {
       <section class="batch-bar" aria-label="批量分配待访视">
         <div class="batch-head"><span class="ico-block ico-sm tone-amber"><ui-icon name="clipboard" /></span><strong>批量分配</strong><span class="tag-chip">待访视 {{ pendingVisible().length }}</span></div>
         <label class="batch-check">
@@ -33,9 +33,12 @@
           全选待访视（已选 {{ selectedCount() }} / {{ pendingVisible().length }}）
         </label>
         <div class="batch-actions">
-          <input class="batch-input" [(ngModel)]="batchAssignee" name="batchAssignee"
-            placeholder="指定责任人姓名（可选）" autocomplete="off" [disabled]="batchSubmitting"
-            aria-label="指定责任人姓名" />
+          <span class="required-mark" aria-hidden="true">*</span>
+          <input class="batch-input" [(ngModel)]="batchAssignee" name="batchAssignee" maxlength="50"
+            placeholder="指定责任人姓名（分配给指定人时必填）" autocomplete="off" [disabled]="batchSubmitting"
+            aria-label="指定责任人姓名" [attr.aria-invalid]="batchInvalid ? true : null"
+            (ngModelChange)="batchInvalid = false" />
+          <span class="char-count">{{ batchAssignee.length }}/50</span>
           <button type="button" class="process-btn" (click)="batchAssign(true)"
             [disabled]="batchSubmitting || !selectedCount()">
             {{ batchSubmitting ? '分配中…' : '批量分配给我' }}
@@ -48,24 +51,26 @@
       </section>
     }
 
-    @if (!loading && !error && !pendingVisible().length && !expandedId && (actionError || actionDone)) {
+    @if (!pendingVisible().length && !expandedId && (actionError || actionDone)) {
       @if (actionError) { <p class="error handover-banner" role="alert">{{ actionError }}</p> }
       @if (actionDone) { <p class="visit-feedback is-ok handover-banner" role="status">{{ actionDone }}</p> }
     }
-    @if (loading) {
+    @if (loading && !list.length) {
       <div class="state-view" role="status">正在加载术后访视…</div>
-    } @else if (error) {
+    } @else if (error && !list.length) {
       <div class="state-view is-error" role="alert">
         <p>{{ error }}</p>
         <button type="button" class="retry-btn" (click)="load()">重试</button>
       </div>
     } @else {
+      @if (loading) { <p class="refreshing-note" role="status">正在更新访视列表…</p> }
+      @if (error) { <p class="error" role="alert">{{ error }}</p> }
       @for (v of list; track v.operId) {
         <article class="visit-card" [class.is-done]="isDone(v)">
           <button type="button" class="visit-head" (click)="toggle(v)"
             [attr.aria-expanded]="expandedId === v.operId"
             [attr.aria-label]="(expandedId === v.operId ? '收起' : '展开') + (v.patientName || '患者') + '的访视详情'">
-            <span class="ava tone-green"><ui-icon name="user" /></span>
+            <span class="ava tone-green" aria-hidden="true">{{ v.patientName | initialLabel }}</span>
             <span class="visit-main">
               <span class="visit-name">{{ v.patientName || '—' }}
                 @if (v.sex) { <small>{{ v.sex }}</small> }
@@ -73,8 +78,8 @@
               </span>
               <span class="visit-surgery">{{ v.surgeryName || '手术安排' }}</span>
               <span class="visit-meta num">
-                {{ v.planTime ? (v.planTime | date: 'MM-dd HH:mm') : '计划时间待定' }}
-                @if (v.roomName) { · {{ v.roomName }} 间 }
+                {{ v.planTime | listDate: '计划时间待定' }}
+                @if (v.roomName) { · {{ v.roomName | roomLabel }} }
                 @if (v.phaseLabel) { · {{ v.phaseLabel }} }
               </span>
             </span>
@@ -100,7 +105,7 @@
               <h2>患者问卷 <small>患者自报</small></h2>
               @if (v.surveySubmitted && v.survey; as s) {
                 <dl class="survey-grid">
-                  <div><dt>疼痛</dt><dd>{{ s.pain ?? '—' }}</dd></div>
+                  <div><dt>疼痛</dt><dd>{{ s.pain | painLabel }}</dd></div>
                   <div><dt>恶心</dt><dd>{{ s.nausea || '—' }}</dd></div>
                   <div><dt>活动</dt><dd>{{ s.activity || '—' }}</dd></div>
                   <div><dt>睡眠</dt><dd>{{ s.sleep || '—' }}</dd></div>
@@ -109,7 +114,7 @@
                   }
                 </dl>
                 @if (v.surveyAt) {
-                  <p class="visit-time num">提交于 {{ v.surveyAt | date: 'MM-dd HH:mm' }}</p>
+                  <p class="visit-time num">提交于 {{ v.surveyAt | detailDate }}</p>
                 }
               } @else if (v.surveySubmitted) {
                 <p class="visit-empty">问卷已回收，暂无可展示内容。</p>
@@ -121,14 +126,17 @@
               @if (isDone(v) && (v.visitedBy || v.visitedAt)) {
                 <p class="visit-time">
                   @if (v.visitedBy) { 访视人：{{ v.visitedBy }} }
-                  @if (v.visitedAt) { <span class="num">· {{ v.visitedAt | date: 'MM-dd HH:mm' }}</span> }
+                  @if (v.visitedAt) { <span class="num">· {{ v.visitedAt | detailDate }}</span> }
                 </p>
               }
-              <label class="visit-note-label" [attr.for]="'visit-note-' + v.operId">访视记录</label>
-              <textarea class="visit-note" [id]="'visit-note-' + v.operId" rows="3"
+              <label class="visit-note-label" [attr.for]="'visit-note-' + v.operId">访视记录 <span class="required-mark" aria-hidden="true">*</span>（标记已访视时必填）</label>
+              <textarea class="visit-note" [id]="'visit-note-' + v.operId" rows="3" maxlength="1000"
                 [(ngModel)]="drafts[v.operId]"
                 placeholder="记录访视情况、处理与后续跟进…"
-                [disabled]="submittingId === v.operId"></textarea>
+                [disabled]="submittingId === v.operId"
+                [attr.aria-invalid]="noteInvalidId === v.operId ? true : null"
+                (ngModelChange)="noteInvalidId = ''"></textarea>
+              <p class="char-count">{{ (drafts[v.operId] || '').length }}/1000</p>
 
               @if (actionError) {
                 <p class="error visit-feedback" role="alert">{{ actionError }}</p>
@@ -149,12 +157,21 @@
                     {{ submittingId === v.operId ? '保存中…' : '标记已访视' }}
                   </button>
                 } @else {
-                  <button type="button" class="note-link visit-btn" (click)="record(v, 'pending')"
+                  <button type="button" class="note-link visit-btn" (click)="askReturn(v)"
                     [disabled]="!!submittingId">
                     {{ submittingId === v.operId ? '保存中…' : '退回待访视' }}
                   </button>
                 }
               </div>
+              @if (confirmingReturnId === v.operId) {
+                <div class="handover-confirm-bar" role="group" aria-label="确认退回待访视">
+                  <span>确认将{{ v.patientName || '该患者' }}退回待访视？</span>
+                  <button type="button" class="process-btn" [disabled]="!!submittingId" (click)="record(v, 'pending')">
+                    {{ submittingId === v.operId ? '保存中…' : '确认退回' }}
+                  </button>
+                  <button type="button" class="note-link" [disabled]="!!submittingId" (click)="cancelReturn()">取消</button>
+                </div>
+              }
             </div>
           }
         </article>

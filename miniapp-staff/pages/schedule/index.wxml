@@ -4,7 +4,7 @@
       <view class="ico b">日</view>
       <view>
         <view style="font-size:29rpx;font-weight:600">排班日期</view>
-        <view class="muted small">共 {{total}} 台</view>
+        <view class="muted small">共 {{totalText}} 台</view>
       </view>
     </view>
     <picker mode="date" value="{{date}}" bindchange="onDateChange">
@@ -53,11 +53,11 @@
     <view class="chips">
       <view class="chip {{roomFilter === '全部' ? 'on' : ''}}" data-room="全部" bindtap="setRoom" hover-class="is-hover" hover-stay-time="80">全部</view>
       <view wx:for="{{rooms}}" wx:key="room" class="chip {{roomFilter === item.room ? 'on' : ''}}"
-        data-room="{{item.room}}" bindtap="setRoom" hover-class="is-hover" hover-stay-time="80">{{item.room}}</view>
+        data-room="{{item.room}}" bindtap="setRoom" hover-class="is-hover" hover-stay-time="80">{{item.roomText}}</view>
     </view>
     </view>
     <view wx:for="{{shownRooms}}" wx:for-item="group" wx:key="room" class="card">
-      <view class="row tbl-head"><view class="search-row" style="gap:16rpx"><view class="ico ico-sm b">▦</view><view class="h2" style="margin:0">{{group.room}}</view></view>
+      <view class="row tbl-head"><view class="search-row" style="gap:16rpx"><view class="ico ico-sm b">▦</view><view class="h2" style="margin:0">{{group.roomText}}</view></view>
         <text class="tag">{{group.rows.length}} 台</text></view>
       <view class="timeline" style="margin-top:10rpx">
         <view wx:for="{{group.rows}}" wx:key="operId" class="node {{item.phaseLabel ? 'done' : 'pending'}}"
@@ -81,7 +81,7 @@
         <view class="ava a">○</view>
         <view class="lr-main">
           <view class="lr-title">{{item.name || '患者'}} · {{item.operName || '手术未记录'}}</view>
-          <view class="lr-sub">{{item.operRoom || '手术间待定'}} · 时间未记录</view>
+          <view class="lr-sub">{{item.roomText}} · 时间未记录</view>
         </view>
         <view class="arrow">›</view>
       </view>

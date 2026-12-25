@@ -1,5 +1,5 @@
 <view class="page {{fontClass}}">
-  <view wx:if="{{loading}}" class="state loading">加载中…</view>
+  <view wx:if="{{loading && !profile}}" class="state loading">加载中…</view>
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!profile}}" class="empty">
     <view class="ico lg b">☰</view>
@@ -17,8 +17,8 @@
         </view>
       </view>
       <view class="kpi-row">
-        <view class="kpi-cell"><view class="kpi-num">{{profile.surgeryCount || 0}}<text class="kpi-unit">台</text></view><view class="kpi-lab">手术</view></view>
-        <view class="kpi-cell"><view class="kpi-num">{{profile.unreadCount || 0}}<text class="kpi-unit">条</text></view><view class="kpi-lab">未读消息</view></view>
+        <view class="kpi-cell"><view class="kpi-num">{{surgeryCountText}}<text class="kpi-unit">台</text></view><view class="kpi-lab">手术</view></view>
+        <view class="kpi-cell"><view class="kpi-num">{{unreadCountText}}<text class="kpi-unit">条</text></view><view class="kpi-lab">未读消息</view></view>
       </view>
     </view>
     <view class="card">
@@ -50,6 +50,7 @@
       <view hover-class="tap-hover" hover-stay-time="80" class="list-row" data-url="/pages/assistant/index" bindtap="goPage"><text class="ico b">?</text><view class="main"><view class="t">智能问答</view><view class="s">院内知识库问答与来源</view></view><text class="chev">›</text></view>
       <view hover-class="tap-hover" hover-stay-time="80" class="list-row" data-url="/pages/consult/index" bindtap="goPage"><text class="ico a">✉</text><view class="main"><view class="t">咨询留言</view><view class="s">给医护留言并查看回复</view></view><text class="chev">›</text></view>
       <view hover-class="tap-hover" hover-stay-time="80" class="list-row" data-url="/pages/family-manage/index" bindtap="goPage"><text class="ico p">♡</text><view class="main"><view class="t">家属授权管理</view><view class="s">授权范围、有效期与撤销</view></view><text class="chev">›</text></view>
+      <view hover-class="tap-hover" hover-stay-time="80" class="list-row" bindtap="showHelp"><text class="ico b">?</text><view class="main"><view class="t">使用说明</view><view class="s">手术安排、消息与家属授权说明</view></view><text class="chev">›</text></view>
     </view>
     <view class="card">
       <view class="card-head"><text class="ico a">A</text>

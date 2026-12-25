@@ -2,22 +2,22 @@
   <header class="staff-header">
     <div class="staff-brand"><span><ui-icon name="pulse" /></span><span class="head-text"><h1 class="head-title">手术工作台</h1><span class="head-sub">{{ user?.trueName || '医护人员' }} · {{ user?.role || '工作账号' }}</span></span></div>
     <div class="head-actions">
-      <button type="button" class="refresh" (click)="load()" [disabled]="loading" aria-label="刷新排班"><ui-icon name="refresh" /></button>
+      <button type="button" class="refresh" (click)="load()" aria-label="刷新排班"><ui-icon name="refresh" /></button>
       <button type="button" (click)="logout()">退出</button>
     </div>
   </header>
   <main class="staff-content">
     @if (isToday && summary; as s) {
       <section class="overview" aria-label="今日概览">
-        <div class="overview-head"><span class="ov-title"><span class="sec-ico tone-blue"><ui-icon name="chart" /></span>今日概览</span><span>{{ s.date }}</span></div>
+        <div class="overview-head"><span class="ov-title"><span class="sec-ico tone-blue"><ui-icon name="chart" /></span>今日概览</span><span>{{ s.date | dayLabel }}</span></div>
         <button type="button" class="total-num total-btn" (click)="setFilter('全部', true)"
           [attr.aria-pressed]="filter === '全部'" aria-label="查看全部台次">
           {{ s.total }} <small>台手术</small>
         </button>
-        <div class="progress-track"><div [style.width.%]="s.completionRate"></div></div>
+        <div class="progress-track"><div [style.width.%]="percentWidth(s.completionRate)"></div></div>
         <button type="button" class="done-btn" (click)="setFilter('已完成', true)"
           [attr.aria-pressed]="filter === '已完成'" aria-label="查看已完成台次">
-          已完成 {{ s.done }} 台 · {{ s.completionRate }}%
+          已完成 {{ s.done }} 台 · {{ completionLabel(s.completionRate) }}
         </button>
         <div class="overview-metrics">
           <button type="button" (click)="setFilter('进行中', true)" [attr.aria-pressed]="filter === '进行中'"><strong>{{ s.inProgress }}</strong>进行中</button>
@@ -35,7 +35,7 @@
                 @else if (n.phaseLabel) { <span class="next-phase">{{ n.phaseLabel }}</span> }
               </span>
               <strong>{{ n.operName || '手术安排' }}</strong>
-              <p class="num">{{ n.name || '—' }} · {{ n.operRoom || '—' }} 间@if (n.planTime) { · {{ n.planTime | date:'HH:mm' }} }</p>
+              <p class="num">{{ n.name || '—' }} · {{ n.operRoom | roomLabel }}@if (n.planTime) { · {{ n.planTime | timeLabel: '时间待定' }} }</p>
             </span>
             <ui-icon class="arrow" name="arrow" />
           </a>
@@ -47,7 +47,7 @@
                 @else if (n.phaseLabel) { <span class="next-phase">{{ n.phaseLabel }}</span> }
               </span>
               <strong>{{ n.operName || '手术安排' }}</strong>
-              <p class="num">{{ n.name || '—' }} · {{ n.operRoom || '—' }} 间@if (n.planTime) { · {{ n.planTime | date:'HH:mm' }} }</p>
+              <p class="num">{{ n.name || '—' }} · {{ n.operRoom | roomLabel }}@if (n.planTime) { · {{ n.planTime | timeLabel: '时间待定' }} }</p>
             </div>
           </section>
         }
@@ -60,8 +60,8 @@
       <section class="scope-note" role="note">
         <span class="ico-block ico-sm tone-amber"><ui-icon name="calendar" /></span>
         <div class="scope-note-main">
-          <strong>当前查看 {{ date }} 的排班</strong>
-          <p>上方概览口径仅统计今日（{{ todayStr }}），非今日日期不展示今日概览与下一台。</p>
+          <strong>当前查看 {{ date | dayLabel }} 的排班</strong>
+          <p>上方概览口径仅统计今日（{{ todayStr | dayLabel }}），非今日日期不展示今日概览与下一台。</p>
         </div>
         <button type="button" class="retry-btn" (click)="goToday()">回到今天</button>
       </section>
@@ -91,8 +91,9 @@
       </div>
       <div class="controls">
         <input type="date" aria-label="排班日期" [(ngModel)]="date" (change)="onDateChange()" />
-        <label class="search"><ui-icon name="search" /><input [(ngModel)]="query" (ngModelChange)="onQueryChange()" placeholder="患者、手术、手术间或科室" aria-label="筛选排班" /></label>
+        <label class="search"><ui-icon name="search" /><input [(ngModel)]="query" (ngModelChange)="onQueryChange()" maxlength="100" placeholder="患者、手术、手术间或科室" aria-label="筛选排班" /></label>
       </div>
+      <p class="char-count">{{ query.length }}/100</p>
       <div class="filters" role="group" aria-label="按状态筛选">
         @for (f of filters; track f) {
           <button type="button" [class.active]="filter === f" [attr.aria-pressed]="filter === f" (click)="setFilter(f)">{{ f }}</button>
@@ -102,14 +103,16 @@
         <div class="filters room-filters" role="group" aria-label="按手术间筛选">
           <button type="button" [class.active]="!room" [attr.aria-pressed]="!room" (click)="setRoom('')">全部手术间</button>
           @for (r of rooms; track r) {
-            <button type="button" [class.active]="room === r" [attr.aria-pressed]="room === r" (click)="setRoom(r)">{{ r }} 间</button>
+            <button type="button" [class.active]="room === r" [attr.aria-pressed]="room === r" (click)="setRoom(r)">{{ r | roomLabel }}</button>
           }
         </div>
       }
 
-      @if (loading) {
+      @if (loading && list.length) { <p class="refreshing-note" role="status">正在更新排班…</p> }
+      @if (error && list.length) { <p class="error" role="alert">{{ error }}</p> }
+      @if (loading && !list.length) {
         <div class="state-view" role="status">正在加载排班…</div>
-      } @else if (error) {
+      } @else if (error && !list.length) {
         <div class="state-view is-error" role="alert">
           <p>{{ error }}</p>
           <button type="button" class="retry-btn" (click)="load()">重试</button>
@@ -120,7 +123,7 @@
           <div class="filters room-filters timeline-focus" role="group" aria-label="聚焦手术间">
             <button type="button" [class.active]="!room" [attr.aria-pressed]="!room" (click)="setRoom('')">全部手术间</button>
             @for (r of rooms; track r) {
-              <button type="button" [class.active]="room === r" [attr.aria-pressed]="room === r" (click)="setRoom(r)">聚焦 {{ r }} 间</button>
+              <button type="button" [class.active]="room === r" [attr.aria-pressed]="room === r" (click)="setRoom(r)">聚焦 {{ r | roomLabel }}</button>
             }
           </div>
         }
@@ -131,7 +134,7 @@
                 <span class="timeline-room-label"></span>
                 <span class="timeline-track axis-track">
                   @for (h of timelineTicks; track h) {
-                    <span class="timeline-tick num" [style.left.%]="tickLeft(h)">{{ h }}:00</span>
+                    <span class="timeline-tick num" [style.left.%]="tickLeft(h)">{{ tickLabel(h) }}</span>
                   }
                   @if (nowLeft !== null) {
                     <span class="timeline-now-label num" [style.left.%]="nowLeft">现在 {{ nowLabel }}</span>
@@ -140,7 +143,7 @@
               </div>
               @for (g of grouped; track g.room) {
                 <div class="timeline-row">
-                  <span class="timeline-room-label">{{ g.room === '未分配' ? '未分配' : g.room + ' 间' }}<small>{{ g.rows.length }} 台</small></span>
+                  <span class="timeline-room-label">{{ g.room | roomLabel }}<small>{{ g.rows.length }} 台</small></span>
                   <span class="timeline-track">
                     @for (h of timelineTicks; track h) {
                       <span class="timeline-gridline" [style.left.%]="tickLeft(h)" aria-hidden="true"></span>
@@ -153,8 +156,8 @@
                         <a class="timeline-bar" [class.is-urgent]="s.urgent" [class.has-conflict]="!!conflictNote(s)"
                           [class.is-overlap]="isOverlap(s)"
                           [style.left.%]="barLeft(s)" [routerLink]="['/patients', s.operId]"
-                          [attr.aria-label]="(s.planTime | date:'HH:mm') + ' ' + (s.name || '') + ' ' + (s.operName || '手术安排') + (conflictNote(s) ? '，' + conflictNote(s) : '')">
-                          <strong class="num">{{ s.planTime | date:'HH:mm' }}</strong>
+                          [attr.aria-label]="(s.planTime | timeLabel: '时间待定') + ' ' + (s.name || '') + ' ' + (s.operName || '手术安排') + (conflictNote(s) ? '，' + conflictNote(s) : '')">
+                          <strong class="num">{{ s.planTime | timeLabel: '时间待定' }}</strong>
                           <span>{{ s.name || '—' }} · {{ s.phaseLabel || s.scheduleFlag || '待确认' }}</span>
                           @if (isOverlap(s)) { <em class="overlap-em">{{ overlapLabel(s) }}</em> } @else if (conflictNote(s)) { <em>间隔提示</em> }
                         </a>
@@ -168,7 +171,7 @@
           @if (unscheduled.length) {
             <p class="timeline-unscheduled">时间待定 {{ unscheduled.length }} 台（未排入时间轴）：
               @for (s of unscheduled; track s.operId) {
-                <a [routerLink]="['/patients', s.operId]">{{ s.name || '—' }} · {{ s.operRoom || '未分配' }} 间</a>
+                <a [routerLink]="['/patients', s.operId]">{{ s.name || '—' }} · {{ s.operRoom | roomLabel: '未分配' }}</a>
               }
             </p>
           }
@@ -178,23 +181,23 @@
               <p>当前台次均未定计划时间，无法排入时间轴。</p>
               <p class="timeline-unscheduled">
                 @for (s of unscheduled; track s.operId) {
-                  <a [routerLink]="['/patients', s.operId]">{{ s.name || '—' }} · {{ s.operRoom || '未分配' }} 间</a>
+                  <a [routerLink]="['/patients', s.operId]">{{ s.name || '—' }} · {{ s.operRoom | roomLabel: '未分配' }}</a>
                 }
               </p>
             } @else if (list.length) {
               <p>没有符合当前筛选条件的排班。</p>
               <button type="button" class="retry-btn" (click)="clearFilters()">清除筛选</button>
             } @else {
-              <p>{{ date }} 暂无排班记录。</p>
+              <p>{{ date | dayLabel }} 暂无排班记录。</p>
             }
           </div>
         }
       } @else if (view === 'room') {
         <p class="conflict-note" role="note">冲突提示按计划时间推算（同手术间与上一台未完成手术间隔不足 30 分钟），请人工核对，不代表实际占用冲突。</p>
         @for (g of grouped; track g.room) {
-          <section class="room-group" [attr.aria-label]="g.room + ' 手术间排班'">
+          <section class="room-group" [attr.aria-label]="(g.room | roomLabel) + '排班'">
             <div class="room-group-head">
-              <strong>{{ g.room === '未分配' ? '未分配手术间' : g.room + ' 间' }}</strong>
+              <strong>{{ g.room | roomLabel: '未分配手术间' }}</strong>
               <span>{{ g.rows.length }} 台 · 进行中 {{ g.inProgress }} 台</span>
               @if (g.conflicts) { <span class="conflict-tag">{{ g.conflicts }} 处间隔提示</span> }
             </div>
@@ -210,7 +213,7 @@
               <p>没有符合当前筛选条件的排班。</p>
               <button type="button" class="retry-btn" (click)="clearFilters()">清除筛选</button>
             } @else {
-              <p>{{ date }} 暂无排班记录。</p>
+              <p>{{ date | dayLabel }} 暂无排班记录。</p>
             }
           </div>
         }
@@ -223,7 +226,7 @@
               <p>没有符合当前筛选条件的排班。</p>
               <button type="button" class="retry-btn" (click)="clearFilters()">清除筛选</button>
             } @else {
-              <p>{{ date }} 暂无排班记录。</p>
+              <p>{{ date | dayLabel }} 暂无排班记录。</p>
             }
           </div>
         }
@@ -231,11 +234,11 @@
 
       <ng-template #caseCard let-s let-showConflict="showConflict">
         <a class="case-card" [class.has-conflict]="showConflict && conflictNote(s)" [routerLink]="['/patients', s.operId]">
-          <div class="case-top"><span><ui-icon name="calendar" /> {{ s.planTime ? (s.planTime | date:'HH:mm') : '时间待定' }}</span>
+          <div class="case-top"><span><ui-icon name="calendar" /> {{ isToday ? (s.planTime | timeLabel: '时间待定') : (s.planTime | listDate: '时间待定') }}</span>
             <span class="phase-tag" [class.is-done]="s.phaseLabel === '已完成'">{{ s.phaseLabel || s.scheduleFlag || '待确认' }}</span>
           </div>
           <h3>{{ s.operName || '手术安排' }}</h3>
-          <div class="case-info"><strong>{{ s.name || '—' }}</strong>@if (s.strAge) {<span>{{ s.strAge }}</span>}<span>{{ s.operRoom || '—' }} 间</span>
+          <div class="case-info"><strong>{{ s.name || '—' }}</strong>@if (s.strAge) {<span>{{ s.strAge }}</span>}<span>{{ s.operRoom | roomLabel }}</span>
             @if (s.urgent) { <span class="urgent-tag">急诊</span> }
             <ui-icon class="arrow" name="arrow" />
           </div>

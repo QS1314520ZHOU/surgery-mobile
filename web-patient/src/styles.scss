@@ -2480,3 +2480,28 @@ html.large-text .important-main small { display: block; -webkit-line-clamp: unse
   .hist-top { flex-wrap: wrap; }
   .review-top { flex-wrap: wrap; }
 }
+
+/* 必填红星（全站一致）：必填字段标签后加 .req */
+.req { color: var(--alert); font-weight: 700; margin-left: 2px; }
+
+/* 字段红框全站一致：input/textarea/select 及分段/选项组校验未通过同款 */
+.field input.field-invalid, .field textarea.field-invalid,
+.field select.field-invalid, .sel.field-invalid,
+input.field-invalid, textarea.field-invalid {
+  border-color: var(--alert); background: #fff8f7;
+}
+.field input.field-invalid:focus, .field textarea.field-invalid:focus,
+.field select.field-invalid:focus, .sel.field-invalid:focus,
+input.field-invalid:focus, textarea.field-invalid:focus {
+  border-color: var(--alert); box-shadow: 0 0 0 3px rgba(217,48,37,.15); outline: none;
+}
+.seg.field-invalid, .option-list.field-invalid, .pain-row.field-invalid {
+  outline: 1.5px solid var(--alert); outline-offset: 2px; border-radius: 10px;
+}
+
+/* maxlength 字数提示（提交前可见，超限变红） */
+.char-count { text-align: right; font-size: 12px; color: var(--ink-3); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.char-count.over { color: var(--alert); font-weight: 700; }
+
+/* 等候页头像：姓名首字 */
+.wait-ava { font-size: 19px; font-weight: 600; }

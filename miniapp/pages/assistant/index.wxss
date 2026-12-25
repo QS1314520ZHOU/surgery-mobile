@@ -49,3 +49,7 @@
 .page.font-xlarge .bubble { font-size: 34rpx; }
 .page.font-large .src { font-size: 30rpx; }
 .page.font-xlarge .src { font-size: 33rpx; }
+
+/* 长度计数提示随吸底提问栏一起，不另占页尾 */
+.askbar { flex-wrap: wrap; }
+.ask-len { width: 100%; margin-top: 0; }

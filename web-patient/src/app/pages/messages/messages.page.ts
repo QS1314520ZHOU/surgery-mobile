@@ -1,36 +1,44 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { IconComponent } from '../../core/icon.component';
+import { PageCacheService } from '../../core/page-cache.service';
 import { Subscription } from 'rxjs';
 import { RealtimeService } from '../../core/realtime.service';
-import { DatePipe } from '@angular/common';
+import { FmtDatePipe } from '../../core/format.pipe';
 import { Router } from '@angular/router';
 import { ApiService, MessageItem } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 
-@Component({selector:'app-messages',imports:[IconComponent,DatePipe,BottomNavComponent],
+@Component({selector:'app-messages',imports:[IconComponent,FmtDatePipe,BottomNavComponent],
 templateUrl:'./messages.page.html',styleUrl:'./messages.page.scss'})
 export class MessagesPage implements OnInit, OnDestroy {
   private api=inject(ApiService); private router=inject(Router);
   private realtime=inject(RealtimeService); private subs=new Subscription();
   list:MessageItem[]=[]; unreadCount=0; loading=true; error=''; markingId='';
   ackingId=''; ackError='';
+  private pageCache=inject(PageCacheService);
+  private loadSeq=0;
   ngOnInit(){
+    const cached=this.pageCache.get<{list:MessageItem[];unreadCount:number}>('messages');
+    if(cached){ this.list=cached.list||[]; this.unreadCount=cached.unreadCount||0; }
     this.load();
     // 实时事件到达时静默刷新列表（不闪加载态）。
     this.subs.add(this.realtime.events$.subscribe(()=>this.load(true)));
   }
   ngOnDestroy(){ this.subs.unsubscribe(); }
   load(silent=false){
-    if(!silent) this.loading=true;
+    if(!silent && !this.list.length) this.loading=true;
     this.error='';
+    const seq=++this.loadSeq;
     this.api.messages().subscribe({
       next:res=>{
+        if(seq!==this.loadSeq) return;
         this.loading=false;
         if(res.code!==0){ this.error=res.message||'加载失败'; return; }
         this.list=res.data.list||[];
         this.unreadCount=res.data.unreadCount ?? this.list.filter(m=>!m.read).length;
+        this.pageCache.set('messages',{list:this.list,unreadCount:this.unreadCount});
       },
-      error:err=>{ this.loading=false; this.error=err?.error?.message||'加载失败，请检查网络后重试'; }
+      error:err=>{ if(seq!==this.loadSeq) return; this.loading=false; this.error=err?.error?.message||'加载失败，请检查网络后重试'; }
     });
   }
   typeLabel(t?:string){

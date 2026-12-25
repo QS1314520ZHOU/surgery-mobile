@@ -1,5 +1,4 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -11,6 +10,8 @@ import {
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { TokenService } from '../../core/token.service';
+import { ListDatePipe, formatDay, lengthError } from '../../core/format';
+import { cacheGet, cacheSet } from '../../core/page-cache';
 
 interface DraftItem {
   title: string;
@@ -32,7 +33,7 @@ const emptyItem = (): DraftItem => ({
  */
 @Component({
   selector: 'app-handover',
-  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
+  imports: [ListDatePipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './handover.page.html',
   styleUrl: './handover.page.scss',
 })
@@ -72,6 +73,7 @@ export class HandoverPage implements OnInit {
     items: [emptyItem()] as DraftItem[],
   };
   formError = '';
+  invalidField = '';
   creating = false;
 
   private seq = 0;
@@ -90,6 +92,8 @@ export class HandoverPage implements OnInit {
     if (box === 'in' || box === 'out' || box === 'all') {
       this.box = box;
     }
+    const cached = cacheGet<{ list: Handover[]; pendingInCount: number | null }>(`handover:${this.box}`);
+    if (cached) { this.list = cached.list; this.pendingInCount = cached.pendingInCount; }
     this.load();
   }
 
@@ -101,6 +105,8 @@ export class HandoverPage implements OnInit {
 
   load(): void {
     const seq = ++this.seq;
+    const cached = cacheGet<{ list: Handover[]; pendingInCount: number | null }>(`handover:${this.box}`);
+    if (cached) { this.list = cached.list; this.pendingInCount = cached.pendingInCount; }
     this.loading = true;
     this.error = '';
     this.api.handovers(this.box).subscribe({
@@ -114,6 +120,7 @@ export class HandoverPage implements OnInit {
             (this.box === 'in'
               ? this.list.filter((h) => !this.isConfirmed(h)).length
               : this.pendingInCount);
+          cacheSet(`handover:${this.box}`, { list: this.list, pendingInCount: this.pendingInCount });
         } else {
           this.error = res.message || '加载失败';
         }
@@ -162,7 +169,7 @@ export class HandoverPage implements OnInit {
   }
 
   shiftLabel(h: Handover): string {
-    return h.shiftDate ? h.shiftDate.slice(0, 10) : '未注明日期';
+    return formatDay(h.shiftDate, '未注明日期');
   }
 
   askConfirm(h: Handover): void {
@@ -222,6 +229,21 @@ export class HandoverPage implements OnInit {
 
   create(): void {
     if (this.creating) return;
+    const lengthChecks: [string, string, number, string][] = [
+      ['toStaff', this.form.toStaff, 50, '接收人姓名'],
+      ['toStaffId', this.form.toStaffId, 50, '接收人工号'],
+      ['note', this.form.note, 1000, '备注'],
+      ...this.form.items.flatMap((it, i): [string, string, number, string][] => [
+        [`itemTitle${i}`, it.title, 200, `第 ${i + 1} 条事项标题`],
+        [`itemDetail${i}`, it.detail, 1000, `第 ${i + 1} 条事项详情`],
+        [`itemOper${i}`, it.operId, 100, `第 ${i + 1} 条关联手术编号`],
+      ]),
+    ];
+    for (const [field, value, max, label] of lengthChecks) {
+      const over = lengthError(value, max, label);
+      if (over) { this.invalidField = field; this.formError = over; return; }
+    }
+    this.invalidField = '';
     const toStaff = this.form.toStaff.trim();
     if (!toStaff) {
       this.formError = '请填写接收人姓名。';

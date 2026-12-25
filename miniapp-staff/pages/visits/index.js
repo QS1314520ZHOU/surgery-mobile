@@ -3,28 +3,41 @@ const fmt = require('../../utils/format');
 const FILTERS = [{ key: 'all', label: '全部' }, { key: 'pending', label: '待访视' }, { key: 'done', label: '已完成' }];
 Page({
   data: { loading: true, error: '', list: [], filters: FILTERS, filter: 'all',
-    pendingCount: 0, surveyPendingCount: 0, notes: {}, selected: {}, batchBusy: false, assigneeFilter: '全部负责人', assignees: ['全部负责人'], shownList: [] },
+    pendingCount: null, surveyPendingCount: null, notes: {}, selected: {}, batchBusy: false, assigneeFilter: '全部负责人', assignees: ['全部负责人'], shownList: [] },
   onLoad(o) { if (o && o.filter) this.setData({ filter: o.filter }); },
   onShow() { if (api.ensureLogin()) this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   setFilter(e) { this.setData({ filter: e.currentTarget.dataset.key }); this.load(); },
   async load() {
-    this.setData({ loading: true, error: '' });
+    const seq = (this._seq = (this._seq || 0) + 1);
+    const filter = this.data.filter;
+    // 同筛选返回时保留旧数据后台刷新；换筛选整页加载
+    const hasOld = this._loadedFilter === filter && this.data.list.length > 0;
+    this.setData({ loading: !hasOld, error: '' });
     try {
-      const data = await api.visits(this.data.filter);
+      const data = await api.visits(filter);
+      if (seq !== this._seq) return; // 后发先至不覆盖
       const list = ((data && data.list) || []).map(v => Object.assign({}, v, {
         timeText: fmt.fmtTime(v.planTime),
+        roomText: fmt.roomLabel(v.roomName),
+        avatarText: fmt.firstChar(v.patientName),
         sex: fmt.sexLabel(v.sex),
         done: v.visitStatus === 'done',
-        surveyText: v.survey ? ['疼痛 ' + fmt.orDash(v.survey.pain), '恶心 ' + fmt.orDash(v.survey.nausea),
+        surveyText: v.survey ? ['疼痛 ' + fmt.fmtPain(v.survey.pain), '恶心 ' + fmt.orDash(v.survey.nausea),
           '活动 ' + fmt.orDash(v.survey.activity), '睡眠 ' + fmt.orDash(v.survey.sleep)].join(' · ') : ''
       }));
       const assignees = ['全部负责人', '未分配'].concat(Array.from(new Set(list.map(v => v.assignee).filter(Boolean))));
+      this._loadedFilter = filter;
       this.setData({ loading: false, list, assignees,
-        pendingCount: (data && data.pendingCount) || 0,
-        surveyPendingCount: (data && data.surveyPendingCount) || 0 });
+        pendingCount: data && data.pendingCount != null ? data.pendingCount : null,
+        surveyPendingCount: data && data.surveyPendingCount != null ? data.surveyPendingCount : null });
       this.applyAssignee();
-    } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
+    } catch (e) {
+      if (seq !== this._seq) return;
+      if (hasOld) { this.setData({ loading: false });
+        wx.showToast({ title: '刷新失败，显示上次数据', icon: 'none', duration: 2500 }); }
+      else this.setData({ loading: false, error: e.message || '加载失败' });
+    }
   },
   setAssignee(e) { this.setData({ assigneeFilter: e.currentTarget.dataset.name }); this.applyAssignee(); },
   applyAssignee() {
@@ -43,6 +56,18 @@ Page({
     const { index, action } = e.currentTarget.dataset;
     const v = this.data.list.find(x => x.operId === e.currentTarget.dataset.operId) || this.data.list[index];
     if (!v || v.busy) return;
+    // 访视退回二次确认
+    if (action === 'pending') {
+      const ok = await new Promise(r => wx.showModal({
+        title: '退回待访视', content: '确认将该访视退回待访视状态？',
+        confirmText: '确认退回', confirmColor: '#d93025', cancelText: '取消',
+        success: res => r(!!res.confirm), fail: () => r(false)
+      }));
+      if (!ok) return;
+    }
+    const noteLenErr = action !== 'assign'
+      ? fmt.lenError((this.data.notes[v.operId] != null ? this.data.notes[v.operId] : (v.visitNote || '')).trim(), 500, '访视记录') : '';
+    if (noteLenErr) { wx.showToast({ title: noteLenErr, icon: 'none', duration: 2500 }); return; }
     v.busy = true; this.setData({ list: this.data.list });
     try {
       if (action === 'assign') { await api.assignVisit(v.operId); wx.showToast({ title: '已分配给我' }); }

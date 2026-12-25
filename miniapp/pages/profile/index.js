@@ -3,32 +3,51 @@ const fmt = require('../../utils/format');
 const prefs = require('../../utils/prefs');
 Page({
   data: { loading: true, error: '', profile: null, initial: '患', shares: [], creating: false,
+    surgeryCountText: '—', unreadCountText: '—',
     subscribeNote: '', sharePath: '', fontClass: '', revoking: '', subscribing: false, unbinding: false, fontScale: prefs.getFontScale(),
     fontOpts: [{ k: 'standard', label: '标准' }, { k: 'large', label: '大字' }, { k: 'xlarge', label: '特大字' }] },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
+    const seq = (this._seq = (this._seq || 0) + 1);
     if (!api.getToken()) { this.setData({ loading: false, profile: null }); return; }
-    this.setData({ loading: true, error: '' });
+    if (!this._loaded) this.setData({ loading: true, error: '' }); // loading 仅首载
     try {
       const profile = await api.profile();
       let shares = [];
       try {
         const s = await api.familyShares();
         shares = ((s && s.list) || []).map(x => Object.assign({}, x, {
-          expiresText: x.expiresAt ? fmt.fmtTime(x.expiresAt) : '',
+          expiresText: x.expiresAt ? fmt.fmtList(x.expiresAt, '') : '',
           statusLabel: { active: '生效中', expired: '已过期', revoked: '已撤销' }[x.status] || x.status,
           scopeLabel: x.scope === 'progress' ? '仅进度' : '进度+等候提示'
         }));
       } catch (e) {}
-      this.setData({ loading: false, profile, shares,
-        initial: (Array.from(String((profile && profile.name) || '').trim())[0] || '患') });
-    } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
+      if (seq !== this._seq) return;
+      this._loaded = true;
+      this.setData({ loading: false, error: '', profile, shares,
+        // 头像姓名首字；缺失计数显示「—」（0 照常显示）
+        initial: fmt.initial(profile && profile.name, '患'),
+        surgeryCountText: fmt.fmtCount(profile && profile.surgeryCount),
+        unreadCountText: fmt.fmtCount(profile && profile.unreadCount) });
+    } catch (e) { if (seq !== this._seq) return;
+      if (this._loaded) this.setData({ loading: false }); // 保留旧数据
+      else this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
   setFont(e) { const k = e.currentTarget.dataset.k; prefs.setFontScale(k);
     this.setData({ fontScale: k, fontClass: prefs.fontClass() });
     wx.showToast({ title: '字号已保存' }); },
   goBind() { wx.navigateTo({ url: '/pages/bind/index' }); },
+  // 使用说明真入口：文案全部取自现有页面说明，不新增承诺
+  showHelp() {
+    wx.showModal({ title: '使用说明', showCancel: false, confirmText: '知道了',
+      confirmColor: '#1e6fd9',
+      content: '绑定住院信息后，可查看手术安排、进度与术前准备。\n'
+        + '排班、进度与术后提醒会显示在消息中。\n'
+        + '家属免登录看脱敏进度，到期失效，可随时撤销。\n'
+        + '回答来自院内知识库并标注来源，仅供参考，不构成医疗建议；紧急情况请联系医护或急诊。\n'
+        + '这里不是急诊通道：如有紧急情况请立即联系病房医护或急诊，不要等待留言回复。' });
+  },
   goPage(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); },
   async createShare() {
     if (this.data.creating) return;

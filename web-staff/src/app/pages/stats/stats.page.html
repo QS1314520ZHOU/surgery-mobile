@@ -7,20 +7,22 @@
     <div class="stats-days" role="group" aria-label="统计周期">
       @for (opt of dayOptions; track opt.value) {
         <button type="button" class="stats-day" [class.active]="days === opt.value"
-          [attr.aria-pressed]="days === opt.value" [disabled]="loading" (click)="setDays(opt.value)">
+          [attr.aria-pressed]="days === opt.value" (click)="setDays(opt.value)">
           {{ opt.label }}
         </button>
       }
     </div>
 
-    @if (loading) {
+    @if (loading && !data) {
       <div class="state-view" role="status">正在加载质控数据…</div>
-    } @else if (error) {
+    } @else if (error && !data) {
       <div class="state-view is-error" role="alert">
         <p>{{ error }}</p>
         <button type="button" class="retry-btn" (click)="load()">重试</button>
       </div>
     } @else if (data) { @if (data; as d) {
+      @if (loading) { <p class="refreshing-note" role="status">正在更新质控数据…</p> }
+      @if (error) { <p class="error" role="alert">{{ error }}</p> }
       <section class="stats-meta" aria-label="统计口径">
         <div><span>统计周期</span><strong class="num">{{ periodLabel() }}</strong></div>
         <div><span>数据来源</span><strong>{{ d.meta?.source || '手术麻醉系统（只读聚合）' }}</strong></div>
@@ -28,16 +30,16 @@
           <div><span>时区</span><strong>{{ d.meta?.timezone }}</strong></div>
         }
         @if (d.meta?.generatedAt) {
-          <div><span>生成时间</span><strong class="num">{{ d.meta?.generatedAt | date: 'yyyy-MM-dd HH:mm' }}</strong></div>
+          <div><span>生成时间</span><strong class="num">{{ d.meta?.generatedAt | detailDate }}</strong></div>
         }
       </section>
 
       <div class="section-title"><span class="sec-ico tone-blue"><ui-icon name="chart" /></span>总量</div>
       <div class="metrics">
-        <div class="metric"><div class="n num">{{ d.operationTotal | number }}</div><div class="l">手术总数</div></div>
-        <div class="metric"><div class="n num">{{ d.mazuiDanTotal | number }}</div><div class="l">麻醉单</div></div>
-        <div class="metric"><div class="n warn num">{{ d.urgentCount | number }}</div><div class="l">急诊手术</div></div>
-        <div class="metric"><div class="n ok num">{{ d.todaySchedule }}</div><div class="l">今日排班</div></div>
+        <div class="metric"><div class="n num">{{ d.operationTotal != null ? (d.operationTotal | number) : '—' }}</div><div class="l">手术总数</div></div>
+        <div class="metric"><div class="n num">{{ d.mazuiDanTotal != null ? (d.mazuiDanTotal | number) : '—' }}</div><div class="l">麻醉单</div></div>
+        <div class="metric"><div class="n warn num">{{ d.urgentCount != null ? (d.urgentCount | number) : '—' }}</div><div class="l">急诊手术</div></div>
+        <div class="metric"><div class="n ok num">{{ countLabel(d.todaySchedule) }}</div><div class="l">今日排班</div></div>
       </div>
 
       @if (d.metrics?.length) {
@@ -77,8 +79,8 @@
           @for (row of d.deptVolume; track row.dept) {
             <div class="bar-row dept-row">
               <span class="dept-name">{{ row.dept || '（未填写科室）' }}</span>
-              <div class="bar-track"><div class="bar dept-bar" [style.width.%]="(row.count / maxDept()) * 100"></div></div>
-              <span class="cnt num">{{ row.count }}</span>
+              <div class="bar-track"><div class="bar dept-bar" [style.width.%]="(countValue(row.count) / maxDept()) * 100"></div></div>
+              <span class="cnt num">{{ countLabel(row.count) }}</span>
             </div>
           }
         </div>
@@ -91,9 +93,9 @@
       <div class="chart">
         @for (row of d.dailyVolume || []; track row.date) {
           <div class="bar-row">
-            <span class="date num">{{ row.date.slice(5) }}</span>
-            <div class="bar-track"><div class="bar" [style.width.%]="(row.count / maxDaily()) * 100"></div></div>
-            <span class="cnt num">{{ row.count }}</span>
+            <span class="date num">{{ row.date | dayLabel }}</span>
+            <div class="bar-track"><div class="bar" [style.width.%]="(countValue(row.count) / maxDaily()) * 100"></div></div>
+            <span class="cnt num">{{ countLabel(row.count) }}</span>
           </div>
         } @empty {
           <p class="inline-empty">暂无该周期手术量数据。</p>
@@ -109,7 +111,7 @@
           </div>
           @for (r of d.roomUtilization; track r.room) {
             <div class="room-row" role="row">
-              <span>{{ r.room || '未分配' }}</span>
+              <span>{{ r.room | roomLabel: '未分配' }}</span>
               <span class="num">{{ r.count ?? '—' }}</span>
               <span class="num">{{ turnoverLabel(r.avgTurnoverMinutes) }}</span>
               <span class="num">{{ r.turnoverSamples ?? '—' }}</span>
@@ -128,7 +130,7 @@
         <div class="chart room-table workload-table" role="table" aria-label="人员工作量">
           @for (p of d.workload!.byPerson!.list; track p.staffName) {
             <div class="room-row" role="row">
-              <span>{{ p.staffName }}</span>
+              <span><span class="ava ava-sm" aria-hidden="true">{{ p.staffName | initialLabel }}</span> {{ p.staffName || '—' }}</span>
               <span class="num">共 {{ p.total ?? 0 }}</span>
               <small class="room-def">访视分配 {{ p.visitAssigned ?? 0 }} · 访视完成 {{ p.visitCompleted ?? 0 }} · 待办认领 {{ p.taskClaimed ?? 0 }} · 待办处理 {{ p.taskProcessed ?? 0 }} · 核查 {{ p.checkConfirmed ?? 0 }} · 交接确认 {{ p.handoverConfirmed ?? 0 }} · 咨询回复 {{ p.consultReplied ?? 0 }} · 准备发布 {{ p.prepPublished ?? 0 }}</small>
             </div>
@@ -161,8 +163,8 @@
             }
           </svg>
           <div class="trend-dates num">
-            <span>{{ d.trend![0].date.slice(5) }}</span>
-            <span>{{ d.trend![d.trend!.length - 1].date.slice(5) }}</span>
+            <span>{{ d.trend![0].date | dayLabel }}</span>
+            <span>{{ d.trend![d.trend!.length - 1].date | dayLabel }}</span>
           </div>
           <div class="trend-latest num">
             最新：急诊 {{ trendPointLabel(d.trend![d.trend!.length - 1].urgentRate) }} ·
@@ -178,7 +180,7 @@
       @for (c of d.cancelReasons || []; track c.reason) {
         <div class="reason-row">
           <span>{{ c.reason || '（未填写原因）' }}</span>
-          <span class="c num">{{ c.count }} · {{ cancelPercent(c.rate, c.count) }}</span>
+          <span class="c num">{{ countLabel(c.count) }} · {{ cancelPercent(c.rate, c.count) }}</span>
         </div>
       } @empty {
         <p class="inline-empty inline-empty--card">暂无质控取消记录。</p>
@@ -191,26 +193,32 @@
     <form class="handover-form quality-form" (ngSubmit)="createIssue()" aria-label="登记质控问题">
       <h2>登记质控问题</h2>
       <div class="handover-field">
-        <label for="qi-title">问题标题 *</label>
+        <label for="qi-title">问题标题 <span class="required-mark" aria-hidden="true">*</span></label>
         <input id="qi-title" [(ngModel)]="newIssue.title" name="qiTitle" maxlength="200"
           placeholder="如：术前核查记录不完整" autocomplete="off" [disabled]="creatingIssue" aria-required="true"
-          [attr.aria-invalid]="issueActionError && !newIssue.title.trim() ? true : null" />
+          [attr.aria-invalid]="(issueActionError && !newIssue.title.trim()) || invalidField === 'title' ? true : null" (ngModelChange)="invalidField = ''" />
+        <p class="char-count">{{ newIssue.title.length }}/200</p>
       </div>
       <div class="handover-field">
-        <label for="qi-assignee">整改责任人 *</label>
+        <label for="qi-assignee">整改责任人 <span class="required-mark" aria-hidden="true">*</span></label>
         <input id="qi-assignee" [(ngModel)]="newIssue.assignee" name="qiAssignee" maxlength="50"
           placeholder="责任人姓名" autocomplete="off" [disabled]="creatingIssue" aria-required="true"
-          [attr.aria-invalid]="issueActionError && !newIssue.assignee.trim() ? true : null" />
+          [attr.aria-invalid]="(issueActionError && !newIssue.assignee.trim()) || invalidField === 'assignee' ? true : null" (ngModelChange)="invalidField = ''" />
+        <p class="char-count">{{ newIssue.assignee.length }}/50</p>
       </div>
       <div class="handover-field">
         <label for="qi-category">关联指标/分类（可选）</label>
         <input id="qi-category" [(ngModel)]="newIssue.category" name="qiCategory" maxlength="50"
-          placeholder="如：文书 / 核查 / 排班" autocomplete="off" [disabled]="creatingIssue" />
+          placeholder="如：文书 / 核查 / 排班" autocomplete="off" [disabled]="creatingIssue"
+          [attr.aria-invalid]="invalidField === 'category' ? true : null" (ngModelChange)="invalidField = ''" />
+        <p class="char-count">{{ newIssue.category.length }}/50</p>
       </div>
       <div class="handover-field">
         <label for="qi-desc">问题描述（可选）</label>
         <textarea id="qi-desc" rows="2" maxlength="1000" [(ngModel)]="newIssue.description"
-          name="qiDesc" placeholder="问题现象与影响范围…" [disabled]="creatingIssue"></textarea>
+          name="qiDesc" placeholder="问题现象与影响范围…" [disabled]="creatingIssue"
+          [attr.aria-invalid]="invalidField === 'description' ? true : null" (ngModelChange)="invalidField = ''"></textarea>
+        <p class="char-count">{{ newIssue.description.length }}/1000</p>
       </div>
       <div class="note-actions">
         <button type="submit" class="process-btn" [disabled]="creatingIssue || !newIssue.title.trim() || !newIssue.assignee.trim()">
@@ -228,14 +236,16 @@
     @if (issueActionError) { <p class="error handover-banner" role="alert">{{ issueActionError }}</p> }
     @if (issueFeedback) { <p class="visit-feedback is-ok handover-banner" role="status">{{ issueFeedback }}</p> }
 
-    @if (issuesLoading) {
+    @if (issuesLoading && !issues.length) {
       <div class="state-view" role="status">正在加载整改问题…</div>
-    } @else if (issuesError) {
+    } @else if (issuesError && !issues.length) {
       <div class="state-view is-error" role="alert">
         <p>{{ issuesError }}</p>
         <button type="button" class="retry-btn" (click)="loadIssues()">重试</button>
       </div>
     } @else {
+      @if (issuesLoading) { <p class="refreshing-note" role="status">正在更新整改问题…</p> }
+      @if (issuesError) { <p class="error" role="alert">{{ issuesError }}</p> }
       @for (issue of issues; track issue.id) {
         <article class="handover-card quality-card">
           <div class="handover-top">
@@ -248,7 +258,7 @@
           <div class="note-meta">
             @if (issue.metricKey || issue.category) { <span>{{ issue.metricKey || issue.category }}</span> } @if (issue.assignee) { <span>责任人：{{ issue.assignee }}</span> }
             @if (issue.createdBy) { <span>登记：{{ issue.createdBy }}</span> }
-            @if (issue.createdAt) { <span class="num">{{ issue.createdAt | date: 'MM-dd HH:mm' }}</span> }
+            @if (issue.createdAt) { <span class="num">{{ issue.createdAt | listDate }}</span> }
           </div>
           @if (issue.detail || issue.description) { <p class="consult-content">{{ issue.detail || issue.description }}</p> }
           @if (issue.rectifyNote) {
@@ -257,24 +267,27 @@
               <p>{{ issue.rectifyNote }}</p>
               <div class="note-meta">
                 @if (issue.rectifiedBy) { <span>{{ issue.rectifiedBy }}</span> }
-                @if (issue.rectifiedAt) { <span class="num">{{ issue.rectifiedAt | date: 'MM-dd HH:mm' }}</span> }
+                @if (issue.rectifiedAt) { <span class="num">{{ issue.rectifiedAt | listDate }}</span> }
               </div>
             </div>
           }
           @if (issue.reviewComment) {
             <p class="handover-note">复核意见：{{ issue.reviewComment }}
               @if (issue.reviewedBy) { · {{ issue.reviewedBy }} }
-              @if (issue.reviewedAt) { · <span class="num">{{ issue.reviewedAt | date: 'MM-dd HH:mm' }}</span> }
+              @if (issue.reviewedAt) { · <span class="num">{{ issue.reviewedAt | listDate }}</span> }
             </p>
           }
           @if (!isIssueClosed(issue)) {
             <label class="visit-note-label" [attr.for]="'qi-note-' + issue.id">
-              {{ canReview(issue) ? '复核意见（退回时必填）' : '整改说明' }}
+              {{ canReview(issue) ? '复核意见（退回时必填）' : '整改说明' }} <span class="required-mark" aria-hidden="true">*</span>
             </label>
             <textarea class="visit-note" [id]="'qi-note-' + issue.id" rows="2" maxlength="1000"
               [(ngModel)]="issueDrafts[issue.id]" [name]="'qiNote' + issue.id"
               [placeholder]="canReview(issue) ? '复核意见…' : '整改措施与完成情况…'"
-              [disabled]="issueSubmittingId === issue.id"></textarea>
+              [disabled]="issueSubmittingId === issue.id"
+              [attr.aria-invalid]="issueInvalidId === issue.id ? true : null"
+              (ngModelChange)="issueInvalidId = ''"></textarea>
+            <p class="char-count">{{ (issueDrafts[issue.id] || '').length }}/1000</p>
             <div class="note-actions">
               @if (canReview(issue)) {
                 <button type="button" class="process-btn" (click)="reviewIssue(issue, 'closed')"

@@ -2869,3 +2869,11 @@ input[aria-invalid="true"], textarea[aria-invalid="true"], select[aria-invalid="
 /* 时间轴条固定宽 132 且 left 最高 96%，靠右台次会溢出轨道被滚动区裁切；
    给画板预留条宽的右侧滚动空间（各行轨道等宽，刻度对齐不变）。 */
 .timeline-board { padding-right: 136px; }
+
+/* 统一口径：必填红星、字数提示、旧数据刷新提示、登录功能说明、头像首字 */
+.required-mark { color: #b42318; font-weight: 700; }
+.char-count { margin: 2px 0 6px; text-align: right; font-size: 12px; color: var(--ink-2); }
+.refreshing-note { margin: 0 0 10px; font-size: 12px; color: var(--ink-2); }
+.login-scope { margin: 14px 12px 0; text-align: center; font-size: 12px; color: var(--ink-2); }
+.ava { font-size: 18px; font-weight: 700; }
+.ava-sm { display: inline-flex; width: 24px; height: 24px; font-size: 12px; vertical-align: middle; }

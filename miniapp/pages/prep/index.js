@@ -4,12 +4,14 @@ const fmt = require('../../utils/format');
 const prefs = require('../../utils/prefs');
 Page({
   data: { loading: true, error: '', prep: null, operId: '', acking: false,
-    publishedText: '', ackText: '', verifiedText: '', memo: '', versionChanged: false, fontClass: '' },
+    publishedText: '', ackText: '', verifiedText: '', memo: '', versionChanged: false, fontClass: '',
+    noFoodText: '', noWaterText: '', versionText: '', errMemo: false },
   onLoad(opts) { this.setData({ operId: (opts && opts.operId) || '' }); },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
-    this.setData({ loading: true, error: '' });
+    const seq = (this._seq = (this._seq || 0) + 1);
+    if (!this._loaded) this.setData({ loading: true, error: '' }); // loading 仅首载
     try {
       let operId = this.data.operId;
       if (!operId) {
@@ -18,24 +20,42 @@ Page({
         const s = surgeries.find(x => x.phase !== 'done') || surgeries[0];
         operId = s ? s.operId : '';
       }
-      if (!operId) { this.setData({ loading: false, prep: null }); return; }
+      if (!operId) { if (seq !== this._seq) return;
+        this._loaded = true; this.setData({ loading: false, prep: null }); return; }
       const prep = await api.prep(operId);
       let memo = '', versionChanged = false;
       try { memo = wx.getStorageSync('prep_memo_' + operId) || '';
         const ackedVersion = wx.getStorageSync('prep_acked_version_' + operId);
         versionChanged = !!(prep.acknowledgedAt && ackedVersion && prep.contentVersion
           && String(ackedVersion) !== String(prep.contentVersion)); } catch (e) {}
-      this.setData({ loading: false, operId, prep,
-        publishedText: prep.publishedAt ? fmt.fmtTime(prep.publishedAt) : '',
-        ackText: prep.acknowledgedAt ? fmt.fmtTime(prep.acknowledgedAt) : '',
-        verifiedText: prep.staffVerifiedAt ? fmt.fmtTime(prep.staffVerifiedAt) : '', memo, versionChanged });
-    } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
+      if (seq !== this._seq) return;
+      this._loaded = true;
+      // 详情/记录口径 yyyy-MM-dd HH:mm；禁食时间为后端原始串，前端格式化不直出
+      const fasting = prep.fasting || {};
+      this.setData({ loading: false, error: '', operId, prep,
+        noFoodText: fasting.noFoodBy ? fmt.fmtDetail(fasting.noFoodBy, '') : '',
+        noWaterText: fasting.noWaterBy ? fmt.fmtDetail(fasting.noWaterBy, '') : '',
+        versionText: fmt.fmtVersion(prep.contentVersion),
+        publishedText: prep.publishedAt ? fmt.fmtDetail(prep.publishedAt, '') : '',
+        ackText: prep.acknowledgedAt ? fmt.fmtDetail(prep.acknowledgedAt, '') : '',
+        verifiedText: prep.staffVerifiedAt ? fmt.fmtDetail(prep.staffVerifiedAt, '') : '', memo, versionChanged });
+    } catch (e) { if (seq !== this._seq) return;
+      if (this._loaded) this.setData({ loading: false }); // 保留旧准备事项
+      else this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
   goPage(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); },
-  memoInput(e) { const v = e.detail.value; this.setData({ memo: v });
+  memoInput(e) { const v = e.detail.value;
+    const over = v.length > 300; // 超限明确提示且不保存超长备忘
+    this.setData({ memo: v, errMemo: over });
+    if (over) return;
     try { wx.setStorageSync('prep_memo_' + this.data.operId, v); } catch (err) {} },
   async ack() {
     if (this.data.acking || !this.data.prep) return;
+    // 阅读回执二次确认
+    const ok = await new Promise(res => wx.showModal({ title: '阅读确认',
+      content: '确认已阅读准备事项？', confirmText: '确认', confirmColor: '#1e6fd9',
+      success: r => res(r.confirm) }));
+    if (!ok) return;
     this.setData({ acking: true });
     try {
       await api.ackPrep(this.data.operId, this.data.prep.contentVersion);

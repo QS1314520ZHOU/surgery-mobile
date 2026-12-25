@@ -23,15 +23,17 @@
           <select id="cm-surgery" [(ngModel)]="operId" class="sel" [disabled]="submitting">
             <option value="">不关联具体手术</option>
             @for (s of surgeries; track s.operId) {
-              <option [value]="s.operId">{{ s.operName || '手术' }}（{{ s.planTime ? (s.planTime | date:'yyyy-MM-dd HH:mm') : '时间待确认' }}）</option>
+              <option [value]="s.operId">{{ s.operName || '手术' }}（{{ s.planTime ? (s.planTime | fmtDate:'detail') : '时间待确认' }}）</option>
             }
           </select>
         </div>
       }
       <div class="field">
-        <label for="cm-content">留言内容</label>
+        <label for="cm-content">留言内容<span class="req" aria-hidden="true">*</span></label>
         <textarea id="cm-content" [(ngModel)]="content" rows="4" [maxlength]="maxLength"
-          [disabled]="submitting" placeholder="如：手术当天家属在哪里等候？术后多久可以下床？"></textarea>
+          [disabled]="submitting" placeholder="如：手术当天家属在哪里等候？术后多久可以下床？"
+          [class.field-invalid]="!!error && (!content.trim() || content.trim().length > maxLength)"
+          [attr.aria-invalid]="!!error && (!content.trim() || content.trim().length > maxLength) ? true : null"></textarea>
         <div class="char-count" [class.over]="content.trim().length > maxLength">
           {{ content.trim().length }} / {{ maxLength }} 字</div>
       </div>
@@ -44,23 +46,24 @@
 
     <div class="section-head-row">
       <div class="section-title inline">我的留言
-        @if (pendingCount) { <span class="pending-badge">{{ pendingCount }} 条待回复</span> }
+        @if (pendingCount) { <span class="pending-badge">{{ pendingCount | badgeCount }} 条待回复</span> }
       </div>
       <button type="button" class="refresh-btn" [disabled]="loading" (click)="load()">
         <ui-icon name="refresh" aria-hidden="true" />{{ loading ? '刷新中…' : '刷新' }}</button>
     </div>
-    @if (loading) { <div class="state-view" role="status">正在加载留言…</div> }
-    @else if (loadError) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
+    @if (loading && !messages.length) { <div class="state-view" role="status">正在加载留言…</div> }
+    @else if (loadError && !messages.length) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
       <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
     @else if (!messages.length) {
       <div class="empty">暂无留言</div>
     } @else {
+      @if (loadError) { <p class="error" role="alert">刷新失败，显示的是上次留言</p> }
       @for (m of messages; track m.id || $index) {
         <article class="msg-card" [class.replied]="isReplied(m)">
           <div class="msg-top">
             <span class="ico-block blue" aria-hidden="true"><ui-icon name="message" /></span>
             <span class="status-tag" [class.done]="isReplied(m)">{{ statusLabel(m) }}</span>
-            <span class="muted num">{{ (m.createdAt || m.submittedAt) | date:'yyyy-MM-dd HH:mm' }}</span>
+            <span class="muted num">{{ (m.createdAt || m.submittedAt) | fmtDate:'detail' }}</span>
           </div>
           <div class="surgery-line"><span class="meta-chip">{{ surgeryName(m) }}</span></div>
           <p class="msg-content">{{ m.content }}</p>
@@ -68,7 +71,7 @@
             <div class="reply-box">
               <p class="reply-title">医护回复
                 @if (m.repliedBy) { · {{ m.repliedBy }} }
-                @if (m.repliedAt) { <span class="num">{{ m.repliedAt | date:'MM-dd HH:mm' }}</span> }
+                @if (m.repliedAt) { <span class="num">{{ m.repliedAt | fmtDate:'detail' }}</span> }
               </p>
               <p>{{ m.reply }}</p>
             </div>

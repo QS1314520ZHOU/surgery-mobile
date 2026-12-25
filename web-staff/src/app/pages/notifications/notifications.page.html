@@ -11,14 +11,15 @@
     @if (processError) {
       <p class="error handover-banner" role="alert">{{ processError }}</p>
     }
-    @if (loading) {
+    @if (loading && !list.length) {
       <div class="state-view" role="status">正在加载消息…</div>
-    } @else if (error) {
+    } @else if (error && !list.length) {
       <div class="state-view is-error" role="alert">
         <p>{{ error }}</p>
         <button type="button" class="retry-btn" (click)="load()">重试</button>
       </div>
     } @else {
+      @if (loading) { <p class="refreshing-note" role="status">正在更新待办…</p> }
       <section class="todo-stats" aria-label="待办统计">
         <button type="button" class="todo-stat" (click)="setStatusFilter('pending')"
           [attr.aria-pressed]="statusFilter === 'pending'" aria-label="只看待处理">
@@ -82,7 +83,7 @@
           <div class="note-top">
             <span class="ico-block ico-sm" [class.tone-amber]="isHigh(n)"><ui-icon name="message" /></span>
             <span class="lb">{{ n.title }}</span>
-            <span class="tm num">{{ n.time ? (n.time | date: 'MM-dd HH:mm') : '' }}</span>
+            <span class="tm num">{{ n.time ? (n.time | listDate) : '' }}</span>
           </div>
           <div class="note-tags">
             <span class="tag-chip" [class.is-pending]="statusOf(n) === 'pending'"
@@ -96,12 +97,12 @@
           @if (n.body) { <div class="body">{{ n.body }}</div> }
           <div class="note-meta">
             <span>责任人：{{ assigneeOf(n) || '未分配' }}</span>
-            @if (n.claimedBy) { <span>认领人：{{ n.claimedBy }}@if (n.claimedAt) { · <span class="num">{{ n.claimedAt | date: 'MM-dd HH:mm' }}</span> }</span> }
+            @if (n.claimedBy) { <span>认领人：{{ n.claimedBy }}@if (n.claimedAt) { · <span class="num">{{ n.claimedAt | listDate }}</span> }</span> }
             @if (n.transferredFrom) { <span>转交自：{{ n.transferredFrom }}</span> }
-            @if (n.dueAt) { <span [class.due-overdue]="isOverdue(n)">到期：<span class="num">{{ n.dueAt | date: 'MM-dd HH:mm' }}</span></span> }
+            @if (n.dueAt) { <span [class.due-overdue]="isOverdue(n)">到期：<span class="num">{{ n.dueAt | listDate }}</span></span> }
             @if (!isPending(n)) {
               <span>处理人：{{ n.processedBy || '未记录' }}</span>
-              @if (n.processedAt) { <span class="num">处理时间：{{ n.processedAt | date: 'MM-dd HH:mm' }}</span> }
+              @if (n.processedAt) { <span class="num">处理时间：{{ n.processedAt | listDate }}</span> }
             }
           </div>
           @if (isHandover(n) || isVisit(n) || n.operId || isPending(n)) {
@@ -123,17 +124,29 @@
               }
               <button type="button" class="note-link todo-action" [disabled]="!!actingId || !!processingId"
                 [attr.aria-expanded]="transferOpenId === n.id" (click)="toggleTransfer(n)">转交</button>
-              <button type="button" class="process-btn" [disabled]="!!processingId || !!actingId" (click)="process(n)">
+              <button type="button" class="process-btn" [disabled]="!!processingId || !!actingId" (click)="askProcess(n)">
                 {{ processingId === n.id ? '处理中…' : '标记已处理' }}
               </button>
             }
           </div>
           }
+          @if (isPending(n) && confirmingProcessId === n.id) {
+            <div class="handover-confirm-bar" role="group" aria-label="确认标记已处理">
+              <span>确认将「{{ n.title }}」标记为已处理？</span>
+              <button type="button" class="process-btn" [disabled]="!!processingId" (click)="process(n)">
+                {{ processingId === n.id ? '处理中…' : '确认已处理' }}
+              </button>
+              <button type="button" class="note-link" [disabled]="!!processingId" (click)="cancelProcess()">取消</button>
+            </div>
+          }
           @if (isPending(n) && transferOpenId === n.id) {
             <form class="transfer-form" (ngSubmit)="transfer(n)">
-              <label [attr.for]="'transfer-' + n.id">转交接收人</label>
+              <label [attr.for]="'transfer-' + n.id">转交接收人 <span class="required-mark" aria-hidden="true">*</span></label>
               <input [id]="'transfer-' + n.id" name="transferTo" [(ngModel)]="transferTo[n.id]"
-                placeholder="接收人姓名" autocomplete="off" [disabled]="actingId === n.id" />
+                maxlength="50" placeholder="接收人姓名" autocomplete="off" [disabled]="actingId === n.id"
+                aria-required="true" [attr.aria-invalid]="transferInvalidId === n.id ? true : null"
+                (ngModelChange)="transferInvalidId = ''" />
+              <p class="char-count">{{ (transferTo[n.id] || '').length }}/50</p>
               <button type="submit" class="process-btn" [disabled]="actingId === n.id || !(transferTo[n.id] || '').trim()">
                 {{ actingId === n.id ? '转交中…' : '确认转交' }}
               </button>

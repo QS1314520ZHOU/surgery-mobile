@@ -1,19 +1,20 @@
 <div class="page">
   <div class="page-header"><h1>我的</h1><div class="sub">个人信息与服务设置</div></div>
   <div class="content">
-    @if (loading) { <div class="state-view" role="status">正在加载个人信息…</div> }
-    @else if (error) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
+    @if (loading && !profile) { <div class="state-view" role="status">正在加载个人信息…</div> }
+    @else if (error && !profile) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
       <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
     @else if (profile) {
+      @if (error) { <p class="error" role="alert">刷新失败，显示的是上次信息</p> }
       <div class="panel profile-panel">
         <div class="profile-head">
-          <span class="avatar" aria-hidden="true">{{ avatarInitial() }}</span>
+          <span class="avatar" aria-hidden="true">{{ profile.name | nameInitial }}</span>
           <span class="profile-main">
             <strong class="profile-name">{{ profile.name || '患者' }}</strong>
             <span class="binding-tag">{{ bindingLabel() }}</span>
           </span>
         </div>
-        <p class="profile-meta meta-chips"><span class="meta-chip num">住院号 {{ profile.visitID || '—' }}</span>@if (profile.boundAt) { <span class="meta-chip num">绑定于 {{ profile.boundAt | date:'yyyy-MM-dd HH:mm' }}</span> }</p>
+        <p class="profile-meta meta-chips"><span class="meta-chip num">住院号 {{ profile.visitID || '—' }}</span>@if (profile.boundAt) { <span class="meta-chip num">绑定于 {{ profile.boundAt | fmtDate:'detail' }}</span> }</p>
         <div class="kpi-row" aria-label="我的记录概览">
           <a routerLink="/surgeries"><strong>{{ profile.surgeryCount || 0 }}<small>台</small></strong><span>手术</span></a>
           <a routerLink="/survey"><strong>{{ profile.surveyCount || 0 }}<small>条</small></strong><span>随访记录</span></a>
@@ -34,6 +35,7 @@
       <a routerLink="/family-shares"><span class="service-icon mint"><ui-icon name="users" /></span>家属授权</a>
       <a routerLink="/education"><span class="service-icon sand"><ui-icon name="book" /></span>健康宣教</a>
       <a routerLink="/assistant"><span class="service-icon violet"><ui-icon name="spark" /></span>应用助手</a>
+      <a routerLink="/assistant"><span class="service-icon blue"><ui-icon name="book" /></span>使用说明</a>
       <a routerLink="/messages"><span class="service-icon blue"><ui-icon name="bell" /></span>消息中心</a>
     </div>
     <div class="section-title">消息提醒</div>

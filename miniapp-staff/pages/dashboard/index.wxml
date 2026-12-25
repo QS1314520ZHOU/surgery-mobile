@@ -1,11 +1,11 @@
 <view class="page">
   <view class="hero">
     <view class="row">
-      <view class="phase">{{today.date || '今日'}}</view>
+      <view class="phase">{{dateText}}</view>
       <view class="muted small">手术麻醉协同 · 医护端</view>
     </view>
     <view class="search-row" style="gap:20rpx;margin-top:14rpx">
-      <view class="hero-ava">◉</view>
+      <view class="hero-ava">{{avatarText}}</view>
       <view><view class="title" style="margin:0">{{user.trueName || user.loginName || '医护工作台'}}</view>
       <view class="sub">{{user.officeName || user.role || '手术麻醉协同'}}</view></view>
     </view>
@@ -23,11 +23,11 @@
   </view>
   <block wx:else>
     <view class="grid">
-      <view class="stat" bindtap="goSchedule" hover-class="is-hover" hover-stay-time="80" data-status=""><view class="num">{{today.total || 0}}</view><view class="lab">今日手术</view></view>
-      <view class="stat" bindtap="goSchedule" hover-class="is-hover" hover-stay-time="80" data-status="进行中"><view class="num">{{today.inProgress || 0}}</view><view class="lab">进行中</view></view>
-      <view class="stat" bindtap="goSchedule" hover-class="is-hover" hover-stay-time="80" data-status="已完成"><view class="num">{{today.done || 0}}</view><view class="lab">已完成</view></view>
-      <view class="stat {{today.urgent ? 'danger' : ''}}" bindtap="goSchedule" hover-class="is-hover" hover-stay-time="80" data-status="急诊"><view class="num {{today.urgent ? 'danger' : ''}}">{{today.urgent || 0}}</view><view class="lab">急诊</view></view>
-      <view class="stat" bindtap="goSchedule" hover-class="is-hover" hover-stay-time="80" data-status="待接"><view class="num">{{today.pending || 0}}</view><view class="lab">待接台</view></view>
+      <view class="stat" bindtap="goSchedule" hover-class="is-hover" hover-stay-time="80" data-status=""><view class="num">{{todayCounts.total}}</view><view class="lab">今日手术</view></view>
+      <view class="stat" bindtap="goSchedule" hover-class="is-hover" hover-stay-time="80" data-status="进行中"><view class="num">{{todayCounts.inProgress}}</view><view class="lab">进行中</view></view>
+      <view class="stat" bindtap="goSchedule" hover-class="is-hover" hover-stay-time="80" data-status="已完成"><view class="num">{{todayCounts.done}}</view><view class="lab">已完成</view></view>
+      <view class="stat {{today.urgent ? 'danger' : ''}}" bindtap="goSchedule" hover-class="is-hover" hover-stay-time="80" data-status="急诊"><view class="num {{today.urgent ? 'danger' : ''}}">{{todayCounts.urgent}}</view><view class="lab">急诊</view></view>
+      <view class="stat" bindtap="goSchedule" hover-class="is-hover" hover-stay-time="80" data-status="待接"><view class="num">{{todayCounts.pending}}</view><view class="lab">待接台</view></view>
       <view class="stat" bindtap="go" hover-class="is-hover" hover-stay-time="80" data-url="/pages/visits/index?filter=pending">
         <view class="num">{{visitPending == null ? '—' : visitPending}}</view><view class="lab">待访视</view></view>
       <view class="stat" bindtap="go" hover-class="is-hover" hover-stay-time="80" data-url="/pages/consult/index?filter=pending">
@@ -42,17 +42,17 @@
     <view class="card">
       <view class="sec-head"><view class="ico p">☰</view>
         <view class="sec-main"><view class="h2">今日工作汇总</view></view>
-        <text wx:if="{{workSummary}}" class="tag mint">待处理 {{workSummary.pendingCount || 0}}</text></view>
+        <text wx:if="{{workSummary}}" class="tag mint">待处理 {{workSummary.pendingText}}</text></view>
       <block wx:if="{{workSummary}}">
         <view><text class="tag {{workSummary.mode==='llm' ? 'mint' : ''}}">{{workSummary.modeLabel}}</text><text wx:if="{{workSummary.model}}" class="muted small"> {{workSummary.model}}</text></view>
         <view class="quote">{{workSummary.summaryText}}</view>
         <view class="note-block" style="margin-top:12rpx">
-          {{workSummary.date || ''}} · 高优先级 {{workSummary.highPriorityCount || 0}} · 已超时 {{workSummary.overdueCount || 0}} · 仅辅助导航，处理状态以业务记录为准</view>
+          {{workSummary.dateText}} · 高优先级 {{workSummary.highText}} · 已超时 {{workSummary.overdueText}} · 仅辅助导航，处理状态以业务记录为准</view>
         <view>
           <view wx:for="{{workSummary.sections}}" wx:key="key" class="list-row" data-entry="{{item.entry}}" bindtap="goSummarySection" hover-class="is-hover" hover-stay-time="80">
             <view class="ico ico-sm {{index % 4 === 1 ? 'g' : index % 4 === 2 ? 'a' : index % 4 === 3 ? 'p' : 'b'}}">✓</view>
             <view class="lr-main"><view class="lr-title" style="font-size:27rpx">{{item.label}}</view></view>
-            <view class="lr-side"><text class="tag">{{item.pendingCount}} 待处理</text><view class="lr-time">共 {{item.count}}</view></view>
+            <view class="lr-side"><text class="tag">{{item.pendingText}} 待处理</text><view class="lr-time">共 {{item.countText}}</view></view>
             <view class="arrow">›</view>
           </view>
         </view>
@@ -69,10 +69,10 @@
         <view class="sec-main"><view class="h2">下一台</view></view>
         <view class="sec-side"><text wx:if="{{next.urgent}}" class="tag danger">急诊</text><text class="tag mint">{{next.phaseLabel || '待接台'}}</text></view></view>
       <view class="list-row" style="border-bottom:none;padding-bottom:0">
-        <view class="ava {{next.urgent ? 'danger' : 'b'}}">◉</view>
+        <view class="ava {{next.urgent ? 'danger' : 'b'}}">{{next.avatarText}}</view>
         <view class="lr-main">
           <view class="lr-title" style="font-size:31rpx">{{next.name || '患者'}} · {{next.operName || '手术名称未记录'}}</view>
-          <view class="info-line"><text class="i-k">手术间</text><text class="i-v">{{next.operRoom || '手术间待定'}}</text></view>
+          <view class="info-line"><text class="i-k">手术间</text><text class="i-v">{{next.roomText}}</text></view>
           <view class="info-line"><text class="i-k">计划时间</text><text class="i-v">{{next.timeText}}<text class="muted small">（可能调整）</text></text></view>
         </view>
         <view class="arrow">›</view>
@@ -83,10 +83,10 @@
         <view class="sec-main"><view class="h2">急诊看板</view></view>
         <text class="tag danger">{{emergency.length}} 台</text></view>
       <view wx:for="{{emergency}}" wx:key="operId" class="list-row" data-oper-id="{{item.operId}}" bindtap="openCase" hover-class="is-hover" hover-stay-time="80">
-        <view class="ava danger">!</view>
+        <view class="ava danger">{{item.avatarText}}</view>
         <view class="lr-main">
           <view class="lr-title">{{item.name || '患者'}} · {{item.operName || '手术未记录'}}</view>
-          <view class="lr-sub">{{item.operRoom || '手术间待定'}}</view>
+          <view class="lr-sub">{{item.roomText}}</view>
         </view>
         <view class="lr-side"><text class="tag danger">急诊</text><view class="lr-time">{{item.timeText}}</view></view>
         <view class="arrow">›</view>
@@ -97,10 +97,10 @@
         <view class="sec-main"><view class="h2">我的病例</view></view>
         <text class="tag">{{myCases.length}} 台</text></view>
       <view wx:for="{{myCases}}" wx:key="operId" class="list-row" data-oper-id="{{item.operId}}" bindtap="openCase" hover-class="is-hover" hover-stay-time="80">
-        <view class="ava b">◉</view>
+        <view class="ava b">{{item.avatarText}}</view>
         <view class="lr-main">
           <view class="lr-title">{{item.name || '患者'}} · {{item.operName || '手术未记录'}}</view>
-          <view class="lr-sub">{{item.operRoom || '手术间待定'}}</view>
+          <view class="lr-sub">{{item.roomText}}</view>
         </view>
         <view class="lr-side"><view class="lr-time" style="margin-top:0">{{item.timeText}}</view></view>
         <view class="arrow">›</view>

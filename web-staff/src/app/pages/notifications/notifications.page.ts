@@ -1,13 +1,14 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { RealtimeService } from '../../core/realtime.service';
-import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, NotificationItem } from '../../core/api.service';
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { TokenService } from '../../core/token.service';
+import { ListDatePipe, lengthError } from '../../core/format';
+import { cacheGet, cacheSet } from '../../core/page-cache';
 
 export type TodoStatus = 'pending' | 'processing' | 'processed';
 type StatusFilter = 'all' | TodoStatus;
@@ -17,7 +18,7 @@ type SortMode = 'newest' | 'oldest';
 
 @Component({
   selector: 'app-notifications',
-  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
+  imports: [ListDatePipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './notifications.page.html',
   styleUrl: './notifications.page.scss',
 })
@@ -38,6 +39,8 @@ export class NotificationsPage implements OnInit, OnDestroy {
   processingId = '';
   actingId = '';
   transferOpenId = '';
+  confirmingProcessId = '';
+  transferInvalidId = '';
   transferTo: Record<string, string> = {};
   overdueOnly = false;
   private seq = 0;
@@ -85,6 +88,8 @@ export class NotificationsPage implements OnInit, OnDestroy {
     if (qp.get('sort') === 'oldest') this.sortMode = 'oldest';
     if (qp.get('pin') === '0') this.pinHigh = false;
     this.overdueOnly = qp.get('overdue') === '1';
+    const cached = cacheGet<{ list: NotificationItem[]; pendingCount: number | null }>('notifications');
+    if (cached) { this.list = cached.list; this.pendingCount = cached.pendingCount; }
     this.load();
     // 实时事件：无正在进行的操作时静默刷新，否则提示点击刷新，避免打断转交输入。
     this.subs.add(this.realtime.events$.subscribe(() => {
@@ -118,6 +123,7 @@ export class NotificationsPage implements OnInit, OnDestroy {
           this.pendingCount =
             res.data.pendingCount ??
             this.list.filter((n) => this.isPending(n)).length;
+          cacheSet('notifications', { list: this.list, pendingCount: this.pendingCount });
         } else {
           this.error = res.message || '加载失败';
         }
@@ -329,8 +335,17 @@ export class NotificationsPage implements OnInit, OnDestroy {
     return this.sourceCategory(n) === 'handover';
   }
 
+  askProcess(n: NotificationItem): void {
+    this.confirmingProcessId = n.id;
+    this.transferOpenId = '';
+    this.processError = '';
+  }
+
+  cancelProcess(): void { this.confirmingProcessId = ''; }
+
   process(n: NotificationItem): void {
     if (!this.isPending(n) || this.processingId) return;
+    this.confirmingProcessId = '';
     this.processingId = n.id;
     this.processError = '';
     this.api.processNotification(n.id).subscribe({
@@ -379,12 +394,17 @@ export class NotificationsPage implements OnInit, OnDestroy {
 
   toggleTransfer(n: NotificationItem): void {
     this.transferOpenId = this.transferOpenId === n.id ? '' : n.id;
+    this.confirmingProcessId = '';
+    this.transferInvalidId = '';
     this.processError = '';
   }
 
   transfer(n: NotificationItem): void {
+    const over = lengthError(this.transferTo[n.id], 50, '转交接收人');
+    if (over) { this.transferInvalidId = n.id; this.processError = over; return; }
     const toStaff = (this.transferTo[n.id] || '').trim();
     if (!toStaff) {
+      this.transferInvalidId = n.id;
       this.processError = '请填写接收人姓名后再转交。';
       return;
     }

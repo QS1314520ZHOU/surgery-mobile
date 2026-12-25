@@ -7,13 +7,13 @@
     <form class="form-panel" (ngSubmit)="submit()">
       <div class="login-brand"><span class="ico-block tone-blue"><ui-icon name="pulse" /></span><span><strong>手麻账号登录</strong><small>医护工作台 · 排班 / 患者 / 待办</small></span></div>
       <div class="field">
-        <label for="login-name">工号 / 登录名 / 姓名</label>
+        <label for="login-name">工号 / 登录名 / 姓名 <span class="required-mark" aria-hidden="true">*</span></label>
         <input id="login-name" name="loginName" [(ngModel)]="loginName" placeholder="手麻系统登录名"
           autocomplete="username" autocapitalize="none" aria-required="true"
           [attr.aria-invalid]="error && !loginName.trim() ? true : null" [disabled]="loading" />
       </div>
       <div class="field">
-        <label for="login-password">密码</label>
+        <label for="login-password">密码 <span class="required-mark" aria-hidden="true">*</span></label>
         <input id="login-password" name="password" type="password" [(ngModel)]="password" placeholder="手麻系统密码"
           autocomplete="current-password" aria-required="true"
           [attr.aria-invalid]="error && !password ? true : null" [disabled]="loading" />
@@ -25,10 +25,6 @@
         {{ loading ? '登录中…' : '登录' }}
       </button>
     </form>
-    <div class="login-tiles" aria-hidden="true">
-      <span><span class="ico-block tone-blue"><ui-icon name="calendar" /></span>排班</span>
-      <span><span class="ico-block tone-green"><ui-icon name="user" /></span>患者</span>
-      <span><span class="ico-block tone-violet"><ui-icon name="message" /></span>待办</span>
-    </div>
+    <p class="login-scope">登录后可用：排班 · 患者 · 待办</p>
   </div>
 </div>

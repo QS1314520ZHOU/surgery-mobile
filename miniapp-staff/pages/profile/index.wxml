@@ -17,7 +17,7 @@
       <view class="muted small">手术麻醉协同</view>
     </view>
     <view class="search-row" style="gap:20rpx;margin-top:14rpx">
-      <view class="hero-ava">◉</view>
+      <view class="hero-ava">{{avatarText}}</view>
       <view><view class="title" style="margin:0">{{user.trueName || user.loginName || '医护'}}</view>
       <view class="sub">{{user.officeName || ''}}{{user.role ? ' · ' + user.role : ''}}{{user.loginName ? ' · 工号 ' + user.loginName : ''}}</view></view>
     </view>
@@ -52,10 +52,14 @@
   </view>
   <view class="card">
     <view class="sec-head"><view class="ico g">✓</view><view class="sec-main"><view class="h2">使用说明</view></view></view>
-    <view class="entry"><view class="ico p">☰</view>
-      <view class="e-main"><view class="e-title">AI 辅助</view><view class="e-desc">AI 仅辅助检索与整理，医疗判断由医护负责。</view></view></view>
-    <view class="entry"><view class="ico a">✓</view>
-      <view class="e-main"><view class="e-title">数据安全</view><view class="e-desc">患者数据仅限院内工作使用，请勿外传。</view></view></view>
+    <view class="entry" bindtap="showGuide" hover-class="is-hover" hover-stay-time="80"
+      data-title="AI 辅助" data-content="AI 仅辅助检索与整理，医疗判断由医护负责。"><view class="ico p">☰</view>
+      <view class="e-main"><view class="e-title">AI 辅助</view><view class="e-desc">AI 仅辅助检索与整理，医疗判断由医护负责。</view></view>
+      <view class="arrow">›</view></view>
+    <view class="entry" bindtap="showGuide" hover-class="is-hover" hover-stay-time="80"
+      data-title="数据安全" data-content="患者数据仅限院内工作使用，请勿外传。"><view class="ico a">✓</view>
+      <view class="e-main"><view class="e-title">数据安全</view><view class="e-desc">患者数据仅限院内工作使用，请勿外传。</view></view>
+      <view class="arrow">›</view></view>
   </view>
   <button class="btn danger-ghost btn-block" bindtap="logout" hover-class="is-hover" hover-stay-time="80">退出登录</button>
   </block>

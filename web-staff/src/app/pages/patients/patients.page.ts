@@ -1,14 +1,15 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, PatientRow } from '../../core/api.service';
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
+import { ListDatePipe, RoomShortPipe, lengthError } from '../../core/format';
+import { cacheGet, cacheSet } from '../../core/page-cache';
 
 @Component({
   selector: 'app-patients',
-  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
+  imports: [ListDatePipe, RoomShortPipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './patients.page.html',
   styleUrl: './patients.page.scss',
 })
@@ -27,6 +28,8 @@ export class PatientsPage implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.q = this.route.snapshot.queryParamMap.get('q') || '';
+    const cached = cacheGet<{ list: PatientRow[]; total: number }>(`patients:${this.q.trim()}`);
+    if (cached) { this.list = cached.list; this.total = cached.total; }
     this.load();
   }
 
@@ -49,7 +52,8 @@ export class PatientsPage implements OnInit, OnDestroy {
   }
 
   search(): void {
-    if (this.loading) return;
+    const over = lengthError(this.q, 100, '搜索关键词');
+    if (over) { this.error = over; return; }
     this.syncQuery();
     this.load();
   }
@@ -57,6 +61,8 @@ export class PatientsPage implements OnInit, OnDestroy {
   load(): void {
     const seq = ++this.seq;
     const q = this.q.trim();
+    const cached = cacheGet<{ list: PatientRow[]; total: number }>(`patients:${q}`);
+    if (cached) { this.list = cached.list; this.total = cached.total; }
     this.loading = true;
     this.error = '';
     this.api.patients(q).subscribe({
@@ -66,6 +72,7 @@ export class PatientsPage implements OnInit, OnDestroy {
         if (res.code === 0) {
           this.list = res.data.list || [];
           this.total = res.data.total ?? this.list.length;
+          cacheSet(`patients:${q}`, { list: this.list, total: this.total });
         } else {
           this.error = res.message || '加载失败';
         }

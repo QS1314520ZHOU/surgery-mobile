@@ -4,10 +4,11 @@ import { Subscription, filter } from 'rxjs';
 import { IconComponent } from './icon.component';
 import { ApiService } from './api.service';
 import { UnreadService } from './unread.service';
+import { BadgeCountPipe } from './format.pipe';
 
 @Component({
   selector:'app-bottom-nav',
-  imports:[RouterLink, IconComponent],
+  imports:[RouterLink, IconComponent, BadgeCountPipe],
   template:`
   <nav class="bottom-nav" aria-label="主导航">
     @for (item of items; track item.path) {
@@ -15,7 +16,7 @@ import { UnreadService } from './unread.service';
          [attr.aria-current]="isActive(item.path) ? 'page' : null"
          [attr.aria-label]="item.path==='/messages' && unread>0 ? '消息，'+unread+' 条未读' : item.label">
         <span class="nav-icon"><ui-icon [name]="item.icon" />
-          @if (item.path==='/messages' && unread>0) { <span class="nav-badge" aria-hidden="true">{{ unread>99 ? '99+' : unread }}</span> }
+          @if (item.path==='/messages' && unread>0) { <span class="nav-badge" aria-hidden="true">{{ unread | badgeCount }}</span> }
         </span>{{ item.label }}
       </a>
     }

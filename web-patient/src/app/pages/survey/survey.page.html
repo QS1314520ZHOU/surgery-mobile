@@ -14,7 +14,7 @@
         <div class="task-banner-top">
           <span class="ico-block sand" aria-hidden="true"><ui-icon name="bell" /></span>
           <strong>随访任务</strong>
-          @if (pendingCount) { <span class="task-tag pending">{{ pendingCount }} 项待填写</span> }
+          @if (pendingCount) { <span class="task-tag pending">{{ pendingCount | badgeCount }} 项待填写</span> }
           @else { <span class="task-tag submitted">已全部提交</span> }
         </div>
         @for (t of tasks; track t.operId) {
@@ -22,9 +22,9 @@
             <span class="task-main">{{ t.surgeryName || '术后随访' }}
               <small class="num">
                 @if (t.status === 'pending') {
-                  待填写@if (t.dueAt) { · 截止 {{ t.dueAt | date:'MM-dd HH:mm' }} }
+                  待填写@if (t.dueAt) { · 截止 {{ t.dueAt | fmtDate:'list' }} }
                 } @else {
-                  已提交@if (t.submittedAt) { · {{ t.submittedAt | date:'MM-dd HH:mm' }} }
+                  已提交@if (t.submittedAt) { · {{ t.submittedAt | fmtDate:'list' }} }
                 }
               </small>
             </span>
@@ -34,24 +34,27 @@
         }
       </section>
     }
-    @if (loading) { <div class="state-view" role="status">正在加载随访信息…</div> }
-    @else if (loadError) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
+    @if (loading && !eligible.length) { <div class="state-view" role="status">正在加载随访信息…</div> }
+    @else if (loadError && !eligible.length) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
       <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
     @else if (!eligible.length) { <div class="empty">暂无待填随访</div> }
     @else {
+    @if (loadError) { <p class="error" role="alert">刷新失败，显示的是上次信息</p> }
     <div class="form-panel">
       <div class="card-head"><span class="ico-block mint" aria-hidden="true"><ui-icon name="pulse" /></span><span class="card-head-main"><strong>填写随访问卷</strong><small>疼痛、恶心、活动与睡眠情况</small></span></div>
       <div class="field">
-        <label for="survey-surgery">关联手术</label>
-        <select id="survey-surgery" [(ngModel)]="operId" class="sel" [disabled]="submitting">
+        <label for="survey-surgery">关联手术<span class="req" aria-hidden="true">*</span></label>
+        <select id="survey-surgery" [(ngModel)]="operId" class="sel" [disabled]="submitting"
+          [class.field-invalid]="!!error && !operId"
+          [attr.aria-invalid]="!!error && !operId ? true : null">
           @for (s of eligible; track s.operId) {
-            <option [value]="s.operId">{{ s.operName || '手术' }}（{{ s.planTime ? (s.planTime | date:'yyyy-MM-dd HH:mm') : '时间待确认' }}）</option>
+            <option [value]="s.operId">{{ s.operName || '手术' }}（{{ s.planTime ? (s.planTime | fmtDate:'detail') : '时间待确认' }}）</option>
           }
         </select>
       </div>
 
       <div class="field">
-        <span class="field-label" id="survey-pain-label">疼痛程度（0 不痛 – 10 剧痛）</span>
+        <span class="field-label" id="survey-pain-label">疼痛程度（0 不痛 – 10 剧痛）<span class="req" aria-hidden="true">*</span></span>
         <div class="pain-row" role="group" aria-labelledby="survey-pain-label">
           @for (i of [0,1,2,3,4,5,6,7,8,9,10]; track i) {
             <button type="button" class="pain" [class.on]="painScore === i" [attr.aria-pressed]="painScore === i" [disabled]="submitting" (click)="painScore = i">{{ i }}</button>
@@ -60,7 +63,7 @@
       </div>
 
       <div class="field">
-        <span class="field-label">恶心呕吐</span>
+        <span class="field-label">恶心呕吐<span class="req" aria-hidden="true">*</span></span>
         <div class="seg" role="group" aria-label="恶心呕吐">
           @for (o of ['无','轻微','明显']; track o) {
             <button type="button" [class.on]="nausea === o" [attr.aria-pressed]="nausea === o" [disabled]="submitting" (click)="nausea = o">{{ o }}</button>
@@ -69,7 +72,7 @@
       </div>
 
       <div class="field">
-        <span class="field-label">下床活动</span>
+        <span class="field-label">下床活动<span class="req" aria-hidden="true">*</span></span>
         <div class="seg" role="group" aria-label="下床活动">
           @for (o of ['可自主活动','需搀扶','卧床为主']; track o) {
             <button type="button" [class.on]="mobility === o" [attr.aria-pressed]="mobility === o" [disabled]="submitting" (click)="mobility = o">{{ o }}</button>
@@ -78,7 +81,7 @@
       </div>
 
       <div class="field">
-        <span class="field-label">睡眠</span>
+        <span class="field-label">睡眠<span class="req" aria-hidden="true">*</span></span>
         <div class="seg" role="group" aria-label="睡眠">
           @for (o of ['好','尚可','差']; track o) {
             <button type="button" [class.on]="sleep === o" [attr.aria-pressed]="sleep === o" [disabled]="submitting" (click)="sleep = o">{{ o }}</button>
@@ -98,8 +101,19 @@
       @if (submitted) {
         <p class="ok-tip" role="status">已提交</p>
       }
-      <button class="btn" type="button" [disabled]="submitting || !operId" (click)="submit()">
-        {{ submitting ? '提交中…' : '提交反馈' }}</button>
+      @if (!confirmSubmit) {
+        <button class="btn" type="button" [disabled]="submitting || !operId" (click)="askSubmit()">
+          提交反馈</button>
+      } @else {
+        <div class="confirm-box" role="alert">
+          <p>确认提交随访反馈？提交后医护将查看本次疼痛、活动与睡眠情况。</p>
+          <div class="confirm-actions">
+            <button type="button" class="cancel-btn" [disabled]="submitting" (click)="confirmSubmit=false">取消</button>
+            <button type="button" class="btn" [disabled]="submitting || !operId" (click)="submit()">
+              {{ submitting ? '提交中…' : '确认提交' }}</button>
+          </div>
+        </div>
+      }
     </div>
     }
 
@@ -119,8 +133,8 @@
         @for (h of history; track h.id) {
           <div class="hist">
             <div class="hist-top">
-              <strong class="num">疼痛 {{ h.painScore ?? '—' }}</strong>
-              <span class="muted num">{{ (h.submittedAt || h.createdAt) | date: 'yyyy-MM-dd HH:mm' }}</span>
+              <strong class="num">疼痛 {{ h.painScore | painScore }}</strong>
+              <span class="muted num">{{ (h.submittedAt || h.createdAt) | fmtDate:'detail' }}</span>
             </div>
             <div class="hist-chips meta-chips">
               @if (h.operName) { <span class="meta-chip">{{ h.operName }}</span> }

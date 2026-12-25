@@ -8,20 +8,28 @@ Page({
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
-    this.setData({ loading: true, error: '' });
+    const seq = (this._seq = (this._seq || 0) + 1); // 列表请求序号防竞态覆盖
+    if (!this._loaded) this.setData({ loading: true, error: '' }); // loading 仅首载
     try {
       const data = await api.messages();
+      if (seq !== this._seq) return;
       const list = ((data && data.list) || []).map(m => Object.assign({}, m, {
-        typeLabel: fmt.messageTypeLabel(m.type), timeText: fmt.fmtTime(m.time),
-        ackedText: m.ackedAt ? fmt.fmtTime(m.ackedAt) : ''
+        typeLabel: fmt.messageTypeLabel(m.type), timeText: fmt.fmtList(m.time, ''),
+        ackedText: m.ackedAt ? fmt.fmtDetail(m.ackedAt, '') : '',
+        // 无跳转目标的消息不摆箭头，避免假入口（内容已在卡片内完整展示）
+        tappable: m.type === 'schedule_change' || m.type === 'change'
+          || m.type === 'consult_reply' || m.type === 'consult' || !!m.operId
       }));
       list.sort((a, b) => ((b.needAck && !b.ackedAt) ? 1 : 0) - ((a.needAck && !a.ackedAt) ? 1 : 0)
         || (a.read ? 1 : 0) - (b.read ? 1 : 0));
       const unread = (data && data.unreadCount != null) ? data.unreadCount : list.filter(m => !m.read).length;
-      this.setData({ loading: false, allList: list, unread }); this.applyFilter();
-      if (unread > 0) wx.setTabBarBadge({ index: 2, text: String(Math.min(unread, 99)) });
+      this._loaded = true;
+      this.setData({ loading: false, error: '', allList: list, unread }); this.applyFilter();
+      if (unread > 0) wx.setTabBarBadge({ index: 2, text: fmt.fmtBadge(unread) });
       else wx.removeTabBarBadge({ index: 2 });
-    } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
+    } catch (e) { if (seq !== this._seq) return;
+      if (this._loaded) this.setData({ loading: false }); // 保留旧列表
+      else this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
   setFilter(e) { this.setData({ filter: e.currentTarget.dataset.k }); this.applyFilter(); },
   applyFilter() {
@@ -52,6 +60,11 @@ Page({
   async ack(e) {
     const m = this.data.list[e.currentTarget.dataset.index];
     if (!m || m.acking) return;
+    // 待办类二次确认
+    const ok = await new Promise(res => wx.showModal({ title: '确认收到',
+      content: '确认已收到「' + (m.title || '该通知') + '」？', confirmText: '确认收到',
+      confirmColor: '#1e6fd9', success: r => res(r.confirm) }));
+    if (!ok) return;
     m.acking = true; this.setData({ list: this.data.list });
     try { await api.ackMessage(m.id); wx.showToast({ title: '已确认收到' }); }
     catch (err) { wx.showToast({ title: err.message || '确认失败', icon: 'none', duration: 2500 }); }

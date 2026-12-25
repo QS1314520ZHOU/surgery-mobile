@@ -64,7 +64,7 @@
       <view class="sec-head"><view class="ico a">!</view><view class="sec-main"><view class="h2">取消原因分布</view></view></view>
       <view wx:for="{{cancelReasons}}" wx:key="reason" class="kv">
         <text class="k">{{item.reason}}</text>
-        <text class="v">{{item.count}} 台 · {{item.rateText}}</text></view>
+        <text class="v">{{item.countText}} 台 · {{item.rateText}}</text></view>
       <view wx:if="{{stats.cancelReasonNote}}" class="note-block" style="margin-top:12rpx">{{stats.cancelReasonNote}}</view>
     </view>
     <view wx:if="{{roomUtilization.length}}" class="card">
@@ -72,11 +72,11 @@
       <view wx:for="{{roomUtilization}}" wx:key="room" class="list-row">
         <view class="ico ico-sm g">▦</view>
         <view class="lr-main">
-          <view class="lr-title" style="font-size:27rpx">{{item.room}}</view>
-          <view class="lr-sub">{{item.count}} 台 · 计划口径周转</view>
+          <view class="lr-title" style="font-size:27rpx">{{item.roomText}}</view>
+          <view class="lr-sub">{{item.countText}} 台 · 计划口径周转</view>
         </view>
-        <view class="lr-side"><view style="font-weight:600">{{item.avgTurnoverMinutes == null ? '样本不足' : '均值 ' + item.avgTurnoverMinutes + ' 分钟'}}</view>
-          <view wx:if="{{item.avgTurnoverMinutes != null}}" class="lr-time">中位 {{item.medianTurnoverMinutes}} 分钟（{{item.turnoverSamples}} 样本）</view></view>
+        <view class="lr-side"><view style="font-weight:600">{{item.avgTurnoverMinutes == null ? '样本不足' : '均值 ' + item.avgText + ' 分钟'}}</view>
+          <view wx:if="{{item.avgTurnoverMinutes != null}}" class="lr-time">中位 {{item.medianText}} 分钟（{{item.samplesText}} 样本）</view></view>
       </view>
       <view class="note-block" style="margin-top:12rpx">计划时间差推算，非实际占用时长。{{workloadNote}}</view>
     </view>
@@ -84,12 +84,12 @@
       <view class="sec-head"><view class="ico p">◉</view><view class="sec-main"><view class="h2">工作量（人员维度 · 应用内操作量）</view></view></view>
       <view wx:if="{{!byPerson.length}}" class="empty-inline"><text class="e-ico">○</text><text>该周期暂无可归属到人的应用内操作记录。</text></view>
       <view wx:for="{{byPerson}}" wx:key="staffName" class="list-row">
-        <view class="ava p">◉</view>
+        <view class="ava p">{{item.avatarText}}</view>
         <view class="lr-main">
           <view class="lr-title" style="font-size:27rpx">{{item.staffName}}</view>
-          <view class="tag-row" style="margin-top:8rpx"><text class="tag grey">访视分配 {{item.visitAssigned || 0}}</text><text class="tag grey">访视完成 {{item.visitCompleted || 0}}</text><text class="tag grey">待办认领 {{item.taskClaimed || 0}}</text><text class="tag grey">待办处理 {{item.taskProcessed || 0}}</text><text class="tag grey">核查 {{item.checkConfirmed || 0}}</text><text class="tag grey">交接确认 {{item.handoverConfirmed || 0}}</text><text class="tag grey">咨询回复 {{item.consultReplied || 0}}</text><text class="tag grey">准备发布 {{item.prepPublished || 0}}</text></view>
+          <view class="tag-row" style="margin-top:8rpx"><text class="tag grey">访视分配 {{item.visitAssignedText}}</text><text class="tag grey">访视完成 {{item.visitCompletedText}}</text><text class="tag grey">待办认领 {{item.taskClaimedText}}</text><text class="tag grey">待办处理 {{item.taskProcessedText}}</text><text class="tag grey">核查 {{item.checkConfirmedText}}</text><text class="tag grey">交接确认 {{item.handoverConfirmedText}}</text><text class="tag grey">咨询回复 {{item.consultRepliedText}}</text><text class="tag grey">准备发布 {{item.prepPublishedText}}</text></view>
         </view>
-        <view class="lr-side"><view style="font-size:32rpx;font-weight:700">{{item.total || 0}}</view><view class="lr-time">操作量</view></view>
+        <view class="lr-side"><view style="font-size:32rpx;font-weight:700">{{item.totalText}}</view><view class="lr-time">操作量</view></view>
       </view>
       <view wx:if="{{byPersonNote}}" class="note-block" style="margin-top:12rpx">{{byPersonNote}}</view>
     </view>
@@ -97,7 +97,7 @@
       <view class="sec-head"><view class="ico b">▦</view><view class="sec-main"><view class="h2">工作量（科室维度）</view></view></view>
       <view wx:for="{{deptVolume}}" wx:key="dept" class="kv">
         <text class="k kv-name">{{item.dept}}</text>
-        <text class="v"><text style="font-size:32rpx;font-weight:700">{{item.count}}</text><text class="muted small"> 台</text></text></view>
+        <text class="v"><text style="font-size:32rpx;font-weight:700">{{item.countText}}</text><text class="muted small"> 台</text></text></view>
     </view>
   </block>
 
@@ -110,15 +110,16 @@
   <view wx:if="{{showForm}}" class="card card-accent">
     <view class="sec-head"><view class="ico a">✎</view><view class="sec-main"><view class="h2">登记整改问题</view></view></view>
     <view class="group-label">问题登记</view>
-    <view class="field"><label>问题标题（必填）</label>
-      <input placeholder-class="ph" class="input" placeholder="问题标题" value="{{form.title}}" data-field="title" bindinput="onForm" /></view>
-    <view class="field"><label>责任人（必填）</label>
-      <input placeholder-class="ph" class="input" placeholder="责任人姓名" value="{{form.assignee}}" data-field="assignee" bindinput="onForm" /></view>
+    <view class="field"><label>问题标题 <text class="req">*</text></label>
+      <input placeholder-class="ph" class="input {{invalid.title ? 'invalid' : ''}}" placeholder="问题标题" value="{{form.title}}" data-field="title" bindinput="onForm" /></view>
+    <view class="field"><label>责任人 <text class="req">*</text></label>
+      <input placeholder-class="ph" class="input {{invalid.assignee ? 'invalid' : ''}}" placeholder="责任人姓名" value="{{form.assignee}}" data-field="assignee" bindinput="onForm" /></view>
     <view class="group-label">关联与期限</view>
     <view class="field"><label>关联指标（可选）</label>
       <input placeholder-class="ph" class="input" placeholder="如 cancelRate" value="{{form.metricKey}}" data-field="metricKey" bindinput="onForm" /></view>
     <view class="field"><label>问题详情（可选）</label>
-      <textarea placeholder-class="ph" class="textarea" placeholder="问题详情" value="{{form.detail}}" data-field="detail" bindinput="onForm" maxlength="4000" /></view>
+      <textarea placeholder-class="ph" class="textarea" placeholder="问题详情" value="{{form.detail}}" data-field="detail" bindinput="onForm" maxlength="4000" />
+      <view class="len-hint">{{form.detail.length}}/4000</view></view>
     <view class="field"><label>整改期限（可选）</label>
       <picker mode="date" value="{{form.dueDate}}" bindchange="onDueDate">
         <view class="input picker-row" hover-class="is-hover" hover-stay-time="80"><text class="{{form.dueDate ? '' : 'muted'}}">{{form.dueDate || '选择日期'}}</text><text class="arrow">›</text></view></picker></view>
@@ -148,7 +149,7 @@
       <text class="tag {{item.tagClass}}">{{item.statusLabel}}</text>
     </view>
     <view class="info-line"><text class="i-k">责任人</text>
-      <text class="i-v">{{item.assignee || '未记录'}}{{item.dueDate ? ' · 期限 ' + item.dueDate : ''}}{{item.createdBy ? ' · 登记：' + item.createdBy : ''}}</text></view>
+      <text class="i-v">{{item.assignee || '未记录'}}{{item.dueDateText ? ' · 期限 ' + item.dueDateText : ''}}{{item.createdBy ? ' · 登记：' + item.createdBy : ''}}</text></view>
     <view wx:if="{{item.detail}}" class="info-line"><text class="i-k">问题详情</text>
       <text class="i-v">{{item.detail}}</text></view>
     <view wx:if="{{item.rectifyNote}}" class="info-line"><text class="i-k">整改</text>
@@ -158,9 +159,10 @@
     <block wx:if="{{item.status !== 'closed'}}">
       <view class="form-block" style="margin-top:20rpx">
       <view class="field">
-        <label>{{item.status === 'rectified' ? '复核意见' : '整改说明'}}</label>
-        <input placeholder-class="ph" class="input" placeholder="{{item.status === 'rectified' ? '复核意见（必填）' : '整改说明（必填）'}}"
+        <label>{{item.status === 'rectified' ? '复核意见' : '整改说明'}} <text class="req">*</text></label>
+        <input placeholder-class="ph" class="input {{noteInvalidId === item.id ? 'invalid' : ''}}" placeholder="{{item.status === 'rectified' ? '复核意见' : '整改说明'}}"
           data-id="{{item.id}}" bindinput="onNote" maxlength="500" />
+        <view class="len-hint">{{(notes[item.id] || '').length}}/500</view>
       </view>
       <view class="btn-row">
         <button wx:if="{{item.status !== 'rectified'}}" class="btn sm mint" loading="{{item.busy}}" disabled="{{item.busy}}"

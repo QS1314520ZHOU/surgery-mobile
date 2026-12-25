@@ -34,8 +34,6 @@
 .grid-item:nth-child(4n+3) .ico { background: var(--ico-a-bg); color: var(--ico-a); }
 .grid-item:nth-child(4n) .ico { background: var(--ico-p-bg); color: var(--ico-p); }
 .grid-label { margin-top: 10rpx; font-size: 25rpx; font-weight: 600; }
-.badge { position: absolute; top: 8rpx; right: 14rpx; background: var(--danger); color: #fff;
-  border-radius: 999rpx; font-size: 22rpx; font-weight: 600; line-height: 1.4; padding: 0 12rpx; }
 .ack-title { font-weight: 700; font-size: 29rpx; margin: 14rpx 0 8rpx; }
 .ack-card .btn { margin-top: 22rpx; width: 100%; box-sizing: border-box; }
 .prep-item { display: flex; gap: 16rpx; padding: 16rpx 0; border-bottom: 2rpx solid var(--line-soft); }
@@ -51,10 +49,9 @@
 .prep-item:nth-child(4n) .prep-num { background: var(--ico-a-bg); color: var(--ico-a); }
 .prep-item:nth-child(4n+1) .prep-num { background: var(--ico-p-bg); color: var(--ico-p); }
 
-/* 审计：手术名带图标块（与手术列表一致）；未读角标改宝蓝，红色只留急诊 */
+/* 审计：手术名带图标块（与手术列表一致） */
 .name-row { display: flex; align-items: center; gap: 20rpx; margin-top: 18rpx; }
 .name-row .surg-name { margin: 0; flex: 1; min-width: 0; }
-.badge { background: var(--blue); }
 .cancelled-note { display: flex; align-items: center; gap: 14rpx; }
 .cancelled-note .ico { background: #fff; color: var(--muted); }
 .cancelled-text { flex: 1; min-width: 0; }

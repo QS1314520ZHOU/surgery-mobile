@@ -22,15 +22,19 @@
         <h2>新建交接</h2>
         <div class="handover-grid">
           <div class="handover-field">
-            <label for="handover-to">接收人姓名 *</label>
-            <input id="handover-to" [(ngModel)]="form.toStaff" name="toStaff"
+            <label for="handover-to">接收人姓名 <span class="required-mark" aria-hidden="true">*</span></label>
+            <input id="handover-to" [(ngModel)]="form.toStaff" name="toStaff" maxlength="50"
               placeholder="接班同事姓名" autocomplete="off" [disabled]="creating" aria-required="true"
-              [attr.aria-invalid]="formError && !form.toStaff.trim() ? true : null" />
+              [attr.aria-invalid]="(formError && !form.toStaff.trim()) || invalidField === 'toStaff' ? true : null"
+              (ngModelChange)="invalidField = ''" />
+            <p class="char-count">{{ form.toStaff.length }}/50</p>
           </div>
           <div class="handover-field">
             <label for="handover-to-id">接收人工号（可选）</label>
-            <input id="handover-to-id" [(ngModel)]="form.toStaffId" name="toStaffId"
-              placeholder="按工号分配更准确，避免同名" autocomplete="off" [disabled]="creating" />
+            <input id="handover-to-id" [(ngModel)]="form.toStaffId" name="toStaffId" maxlength="50"
+              placeholder="按工号分配更准确，避免同名" autocomplete="off" [disabled]="creating"
+              [attr.aria-invalid]="invalidField === 'toStaffId' ? true : null" (ngModelChange)="invalidField = ''" />
+            <p class="char-count">{{ form.toStaffId.length }}/50</p>
           </div>
           <div class="handover-field">
             <label for="handover-date">班次日期</label>
@@ -44,15 +48,20 @@
           <fieldset class="handover-item-edit" [disabled]="creating">
             <legend>事项 {{ $index + 1 }}</legend>
             <div class="handover-field">
-              <label [attr.for]="'item-title-' + $index">标题 *</label>
-              <input [id]="'item-title-' + $index" [(ngModel)]="item.title"
-                [name]="'itemTitle' + $index" placeholder="如：3 间术后患者需复查" autocomplete="off" aria-required="true"
-                [attr.aria-invalid]="formError && !item.title.trim() ? true : null" />
+              <label [attr.for]="'item-title-' + $index">标题 <span class="required-mark" aria-hidden="true">*</span></label>
+              <input [id]="'item-title-' + $index" [(ngModel)]="item.title" maxlength="200"
+                [name]="'itemTitle' + $index" placeholder="如：3号手术间术后患者需复查" autocomplete="off" aria-required="true"
+                [attr.aria-invalid]="(formError && !item.title.trim()) || invalidField === 'itemTitle' + $index ? true : null"
+                (ngModelChange)="invalidField = ''" />
+              <p class="char-count">{{ item.title.length }}/200</p>
             </div>
             <div class="handover-field">
               <label [attr.for]="'item-detail-' + $index">详情</label>
-              <textarea [id]="'item-detail-' + $index" rows="2" [(ngModel)]="item.detail"
-                [name]="'itemDetail' + $index" placeholder="补充说明、注意事项…"></textarea>
+              <textarea [id]="'item-detail-' + $index" rows="2" maxlength="1000" [(ngModel)]="item.detail"
+                [name]="'itemDetail' + $index" placeholder="补充说明、注意事项…"
+                [attr.aria-invalid]="invalidField === 'itemDetail' + $index ? true : null"
+                (ngModelChange)="invalidField = ''"></textarea>
+              <p class="char-count">{{ item.detail.length }}/1000</p>
             </div>
             <div class="handover-grid">
               <div class="handover-field">
@@ -65,8 +74,11 @@
               </div>
               <div class="handover-field">
                 <label [attr.for]="'item-oper-' + $index">关联手术编号（可选）</label>
-                <input [id]="'item-oper-' + $index" [(ngModel)]="item.operId"
-                  [name]="'itemOper' + $index" placeholder="operId，可从患者详情查看" autocomplete="off" />
+                <input [id]="'item-oper-' + $index" [(ngModel)]="item.operId" maxlength="100"
+                  [name]="'itemOper' + $index" placeholder="operId，可从患者详情查看" autocomplete="off"
+                  [attr.aria-invalid]="invalidField === 'itemOper' + $index ? true : null"
+                  (ngModelChange)="invalidField = ''" />
+                <p class="char-count">{{ item.operId.length }}/100</p>
               </div>
             </div>
             @if (form.items.length > 1) {
@@ -82,8 +94,10 @@
 
         <div class="handover-field">
           <label for="handover-note">备注</label>
-          <textarea id="handover-note" rows="2" [(ngModel)]="form.note" name="note"
-            placeholder="整体交接说明（可选）" [disabled]="creating"></textarea>
+          <textarea id="handover-note" rows="2" maxlength="1000" [(ngModel)]="form.note" name="note"
+            placeholder="整体交接说明（可选）" [disabled]="creating"
+            [attr.aria-invalid]="invalidField === 'note' ? true : null" (ngModelChange)="invalidField = ''"></textarea>
+          <p class="char-count">{{ form.note.length }}/1000</p>
         </div>
 
         @if (formError) {
@@ -112,14 +126,16 @@
       <p class="visit-feedback is-ok handover-banner" role="status">{{ actionDone }}</p>
     }
 
-    @if (loading) {
+    @if (loading && !list.length) {
       <div class="state-view" role="status">正在加载交接记录…</div>
-    } @else if (error) {
+    } @else if (error && !list.length) {
       <div class="state-view is-error" role="alert">
         <p>{{ error }}</p>
         <button type="button" class="retry-btn" (click)="load()">重试</button>
       </div>
     } @else {
+      @if (loading) { <p class="refreshing-note" role="status">正在更新交接记录…</p> }
+      @if (error) { <p class="error" role="alert">{{ error }}</p> }
       @for (h of list; track h.id) {
         <article class="handover-card" [class.is-done]="isConfirmed(h)">
           <div class="handover-top">
@@ -134,13 +150,13 @@
           </div>
           <div class="note-meta">
             <span class="num">班次：{{ shiftLabel(h) }}</span>
-            @if (h.createdAt) { <span class="num">发出：{{ h.createdAt | date: 'MM-dd HH:mm' }}</span> }
+            @if (h.createdAt) { <span class="num">发出：{{ h.createdAt | listDate }}</span> }
             @if (h.items?.length) {
               <span>事项确认：{{ confirmedItemCount(h) }}/{{ h.items!.length }}@if (allItemsConfirmed(h)) { · 全部已确认 }</span>
             }
             @if (isConfirmed(h)) {
               @if (h.confirmedBy) { <span>确认人：{{ h.confirmedBy }}</span> }
-              @if (h.confirmedAt) { <span class="num">确认：{{ h.confirmedAt | date: 'MM-dd HH:mm' }}</span> }
+              @if (h.confirmedAt) { <span class="num">确认：{{ h.confirmedAt | listDate }}</span> }
             }
           </div>
 
@@ -162,7 +178,7 @@
                   }
                   @if (itemConfirmed(item)) {
                     <p class="item-confirmed">
-                      ✓ 已确认@if (item.confirmedBy) { · {{ item.confirmedBy }} }@if (item.confirmedAt) { · <span class="num">{{ item.confirmedAt | date: 'MM-dd HH:mm' }}</span> }
+                      ✓ 已确认@if (item.confirmedBy) { · {{ item.confirmedBy }} }@if (item.confirmedAt) { · <span class="num">{{ item.confirmedAt | listDate }}</span> }
                     </p>
                   } @else if (canConfirm(h)) {
                     <div class="note-actions item-confirm-actions">

@@ -10,18 +10,24 @@ Page({
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
-    this.setData({ loading: true, error: '' });
+    const seq = (this._seq = (this._seq || 0) + 1);
+    if (!this._loaded) this.setData({ loading: true, error: '' }); // loading 仅首载
     try {
       const [s, sh] = await Promise.all([api.surgeries(), api.familyShares().catch(() => null)]);
       const surgeries = (Array.isArray(s) ? s : (s && s.list) || [])
-        .map(x => Object.assign({}, x, { label: (x.operName || x.name || '手术') + ' · ' + fmt.fmtTime(x.planTime) }));
+        .map(x => Object.assign({}, x, { label: (x.operName || x.name || '手术') + ' · ' + fmt.fmtList(x.planTime, '待定') }));
       const shares = ((sh && sh.list) || []).map(x => Object.assign({}, x, {
-        expiresText: x.expiresAt ? fmt.fmtTime(x.expiresAt) : '',
-        createdText: x.createdAt ? fmt.fmtTime(x.createdAt) : '',
+        expiresText: x.expiresAt ? fmt.fmtList(x.expiresAt, '') : '',
+        createdText: x.createdAt ? fmt.fmtList(x.createdAt, '') : '',
         statusLabel: { active: '生效中', expired: '已过期', revoked: '已撤销' }[x.status] || x.status,
         scopeLabel: x.scope === 'progress' ? '仅进度' : '进度+等候提示' }));
-      this.setData({ loading: false, surgeries, shares });
-    } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
+      if (seq !== this._seq) return;
+      this._loaded = true;
+      this.setData({ loading: false, error: '', surgeries, shares,
+        surgeryIndex: Math.min(this.data.surgeryIndex, Math.max(surgeries.length - 1, 0)) });
+    } catch (e) { if (seq !== this._seq) return;
+      if (this._loaded) this.setData({ loading: false }); // 保留旧记录
+      else this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
   pickSurgery(e) { this.setData({ surgeryIndex: Number(e.detail.value) }); },
   chip(e) { if (this.data.creating) return;

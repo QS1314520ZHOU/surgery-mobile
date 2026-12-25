@@ -4,7 +4,7 @@
     <div class="sub"><a routerLink="/patients" class="back">← 返回列表</a></div>
   </div>
   <div class="content">
-    @if (loading) {
+    @if (loading && !detail) {
       <div class="state-view" role="status">正在加载患者详情…</div>
     } @else if (error && !detail) {
       <div class="state-view is-error" role="alert">
@@ -13,9 +13,11 @@
       </div>
     }
     @if (detail; as d) {
+      @if (loading) { <p class="refreshing-note" role="status">正在更新患者详情…</p> }
+      @if (error) { <p class="error" role="alert">{{ error }}</p> }
       <div class="detail-head" id="detail-basic">
         <div class="name-row">
-          <span class="ava"><ui-icon name="user" /></span>
+          <span class="ava" aria-hidden="true">{{ pv('patient.name') | initialLabel }}</span>
           <span class="nm">{{ pv('patient.name') }}</span>
           <span class="sub num">{{ pv('patient.strAge') }}</span>
           @if (pv('applied.type') === 'urgent') { <span class="badge urgent">急诊</span> }
@@ -25,16 +27,14 @@
           <div><span class="k">拟施手术</span><span class="v">{{ pvAny(['applied.nishiOper', 'schedule.operName', 'applied.operName']) }}</span></div>
           <div><span class="k">术前诊断</span><span class="v">{{ pv('applied.shuQianZhenDuan') }}</span></div>
           <div><span class="k">计划时间</span><span class="v num">
-            @if (pvAny(['schedule.planTime', 'applied.planTime', 'applied.operTime']) !== '—') {
-              {{ pvAny(['schedule.planTime', 'applied.planTime', 'applied.operTime']) | date: 'MM-dd HH:mm' }}
-            } @else { 待确认 }
+            {{ pvAny(['schedule.planTime', 'applied.planTime', 'applied.operTime']) | detailDate: '待确认' }}
           </span></div>
           <div><span class="k">科室</span><span class="v">{{ pvAny(['schedule.srcDeptName', 'applied.srcDeptName', 'patient.deptName', 'applied.deptName']) }}</span></div>
           <div><span class="k">麻醉方式</span><span class="v">{{ pvAny(['schedule.mazuiMethod', 'applied.mazuiMethodHis']) }}</span></div>
-          <div><span class="k">手术间</span><span class="v num">{{ pv('schedule.operRoom') }} · 台次 {{ pv('schedule.operIndex') }}</span></div>
+          <div><span class="k">手术间</span><span class="v num">{{ pv('schedule.operRoom') | roomLabel }} · 台次 {{ pv('schedule.operIndex') }}</span></div>
           <div><span class="k">状态</span><span class="v">{{ d.timeline?.phaseLabel || '—' }}</span></div>
           @if (d.timeline?.estimatedEndTime) {
-            <div><span class="k">预计结束</span><span class="v num">{{ d.timeline?.estimatedEndTime | date: 'MM-dd HH:mm' }}（可能变化）</span></div>
+            <div><span class="k">预计结束</span><span class="v num">{{ d.timeline?.estimatedEndTime | detailDate }}（可能变化）</span></div>
           }
           @if (d.mazuiSummary) {
             <div><span class="k">ASA</span><span class="v">{{ pv('mazuiSummary.asa') }}</span></div>
@@ -47,14 +47,14 @@
 
       <div class="section-title" id="detail-completeness"><span class="sec-ico tone-blue"><ui-icon name="clipboard" /></span>术前资料完整性</div>
       <div class="panel loop-panel">
-        @if (completenessLoading) {
+        @if (completenessLoading && !completeness) {
           <p class="inline-empty" role="status">正在检查资料完整性…</p>
-        } @else if (completenessError) {
+        } @else if (completenessError && !completeness) {
           <p class="error" role="alert">{{ completenessError }}</p>
           <button type="button" class="retry-btn loop-retry" (click)="loadCompleteness()">重试</button>
         } @else if (completeness) {
           <div class="completeness-head">
-            <strong>完整度 <span class="num">{{ completenessOk() }}/{{ completenessTotal() }}</span></strong>
+            <strong>完整度 <span class="num">{{ completenessOk() }}/{{ completenessTotal() }} · {{ completenessRateLabel() }}</span></strong>
             <span class="tag-chip" [class.is-done]="!missingLabels().length" [class.is-missing]="!!missingLabels().length">
               {{ missingLabels().length ? '缺项 ' + missingLabels().length + ' 项' : '资料齐全' }}
             </span>
@@ -83,17 +83,17 @@
 
       <div class="section-title" id="detail-questionnaire"><span class="sec-ico tone-green"><ui-icon name="book" /></span>术前问卷审核</div>
       <div class="panel loop-panel">
-        @if (questionnaireLoading) {
+        @if (questionnaireLoading && !questionnaire) {
           <p class="inline-empty" role="status">正在加载患者术前问卷…</p>
-        } @else if (questionnaireError) {
+        } @else if (questionnaireError && !questionnaire) {
           <p class="error" role="alert">{{ questionnaireError }}</p>
           <button type="button" class="retry-btn loop-retry" (click)="loadQuestionnaire()">重试</button>
         } @else {
           <div class="loop-head">
             <span class="tag-chip is-processing">{{ questionnaireStatusLabel() }}</span>
-            @if (questionnaire?.submittedAt) { <span class="muted num">患者提交 {{ questionnaire?.submittedAt | date: 'MM-dd HH:mm' }}</span> }
+            @if (questionnaire?.submittedAt) { <span class="muted num">患者提交 {{ questionnaire?.submittedAt | detailDate }}</span> }
             @if (questionnaire?.reviewedBy || questionnaire?.reviewedAt) {
-              <span class="muted">审核：{{ questionnaire?.reviewedBy || '—' }}@if (questionnaire?.reviewedAt) { · <span class="num">{{ questionnaire?.reviewedAt | date: 'MM-dd HH:mm' }}</span> }</span>
+              <span class="muted">审核：{{ questionnaire?.reviewedBy || '—' }}@if (questionnaire?.reviewedAt) { · <span class="num">{{ questionnaire?.reviewedAt | detailDate }}</span> }</span>
             }
           </div>
           <p class="source-note loop-note">以下为患者自报信息，需医护审核，不替代术前访视与临床判断。</p>
@@ -104,10 +104,12 @@
           }
           @if (reviewError) { <p class="error" role="alert">{{ reviewError }}</p> }
           @if (reviewFeedback) { <p class="summary-feedback" role="status">{{ reviewFeedback }}</p> }
-          <label class="summary-label" for="review-comment">审核留言（需补充时必填）</label>
+          <label class="summary-label" for="review-comment">审核留言（需补充时必填） <span class="required-mark" aria-hidden="true">*</span></label>
           <textarea id="review-comment" class="summary-text" rows="3" maxlength="1000"
             [(ngModel)]="reviewComment" name="reviewComment" [disabled]="!!reviewing"
-            placeholder="如：请补充过敏史与正在服用的药物。"></textarea>
+            placeholder="如：请补充过敏史与正在服用的药物。"
+            [attr.aria-invalid]="reviewInvalid ? true : null" (ngModelChange)="reviewInvalid = false"></textarea>
+          <p class="char-count">{{ reviewComment.length }}/1000</p>
           <div class="summary-actions">
             <button type="button" class="process-btn summary-btn" [disabled]="!!reviewing || !questionnaireAnswers().length"
               (click)="reviewQuestionnaire('reviewed')">{{ reviewing === 'reviewed' ? '提交中…' : '审核通过' }}</button>
@@ -126,9 +128,9 @@
           <div class="loop-head">
             <span class="tag-chip is-processing">已发布</span>
             @if (prepPublished?.publishedBy) { <span class="muted">{{ prepPublished?.publishedBy }}</span> }
-            @if (prepPublished?.publishedAt) { <span class="muted num">{{ prepPublished?.publishedAt | date: 'MM-dd HH:mm' }}</span> }
+            @if (prepPublished?.publishedAt) { <span class="muted num">{{ prepPublished?.publishedAt | detailDate }}</span> }
             @if (prepPublished?.patientAckAt) {
-              <span class="tag-chip is-done">患者已确认 · <span class="num">{{ prepPublished?.patientAckAt | date: 'MM-dd HH:mm' }}</span></span>
+              <span class="tag-chip is-done">患者已确认 · <span class="num">{{ prepPublished?.patientAckAt | detailDate }}</span></span>
             } @else {
               <span class="tag-chip is-pending">待患者确认</span>
             }
@@ -139,12 +141,12 @@
             <p class="muted">历史版本（共 {{ prepPublished?.historyTotal ?? prepPublished?.history?.length }} 版）</p>
             @for (v of prepPublished?.history; track v.version) {
               <div class="doc-line">
-                <span class="k">v{{ v.version }} · {{ v.publishedBy || '发布人未记录' }}
-                  @if (v.publishedAt) { <span class="num">{{ v.publishedAt | date: 'MM-dd HH:mm' }}</span> }</span>
+                <span class="k">{{ v.version | versionLabel }} · {{ v.publishedBy || '发布人未记录' }}
+                  @if (v.publishedAt) { <span class="num">{{ v.publishedAt | detailDate }}</span> }</span>
                 <span class="v">
                   @if (v.patientAckStatus === 'acknowledged') {
-                    患者已确认 @if (v.patientAckAt) { <span class="num">{{ v.patientAckAt | date: 'MM-dd HH:mm' }}</span> }（未读 {{ v.unreadCount ?? 0 }}）
-                  } @else { 患者尚未确认（未读 {{ v.unreadCount ?? 1 }}） }
+                    患者已确认 @if (v.patientAckAt) { <span class="num">{{ v.patientAckAt | detailDate }}</span> }（未读 {{ v.unreadCount ?? '—' }}）
+                  } @else { 患者尚未确认（未读 {{ v.unreadCount ?? '—' }}） }
                   @if (v.items?.length) { · {{ prepItemsText(v) }} }
                 </span>
               </div>
@@ -162,13 +164,19 @@
         @for (item of prepItems; track $index) {
           <fieldset class="handover-item-edit prep-item-edit">
             <legend>事项 {{ $index + 1 }}</legend>
-            <label class="summary-label" [attr.for]="'prep-title-' + $index">标题</label>
+            <label class="summary-label" [attr.for]="'prep-title-' + $index">标题 <span class="required-mark" aria-hidden="true">*</span></label>
             <input [id]="'prep-title-' + $index" class="loop-input" [(ngModel)]="item.title" [name]="'prepTitle' + $index"
-              maxlength="100" placeholder="如：术前禁食禁饮" [disabled]="prepPublishing" />
+              maxlength="100" placeholder="如：术前禁食禁饮" [disabled]="prepPublishing" aria-required="true"
+              [attr.aria-invalid]="prepInvalidIndex === $index ? true : null"
+              (ngModelChange)="prepInvalidIndex = -1" />
+            <p class="char-count">{{ item.title.length }}/100</p>
             <label class="summary-label" [attr.for]="'prep-detail-' + $index">说明（可选）</label>
             <textarea [id]="'prep-detail-' + $index" class="summary-text" rows="2" maxlength="500"
               [(ngModel)]="item.detail" [name]="'prepDetail' + $index"
-              placeholder="具体要求与注意事项" [disabled]="prepPublishing"></textarea>
+              placeholder="具体要求与注意事项" [disabled]="prepPublishing"
+              [attr.aria-invalid]="prepInvalidDetailIndex === $index ? true : null"
+              (ngModelChange)="prepInvalidDetailIndex = -1"></textarea>
+            <p class="char-count">{{ (item.detail || '').length }}/500</p>
             @if (prepItems.length > 1) {
               <button type="button" class="note-link summary-btn prep-remove" [disabled]="prepPublishing" (click)="removePrepItem($index)">删除此项</button>
             }
@@ -191,7 +199,7 @@
                 <div class="tl-dot"></div>
                 <div>
                   <div class="tl-label">{{ n.label }}</div>
-                  <div class="tl-time num">@if (n.time) { {{ n.time | date: 'MM-dd HH:mm' }} } @else { 待完成 }</div>
+                  <div class="tl-time num">@if (n.time) { {{ n.time | detailDate }} } @else { 待完成 }</div>
                 </div>
               </div>
             }
@@ -227,7 +235,7 @@
                     @if (c.stage) { {{ c.stage }} }
                     @if (c.role) { · {{ c.role }} }
                     @if (c.staffName) { · {{ c.staffName }} }
-                    @if (c.updatedAt) { · <span class="num">{{ c.updatedAt | date: 'MM-dd HH:mm' }}</span> }
+                    @if (c.updatedAt) { · <span class="num">{{ c.updatedAt | detailDate }}</span> }
                   </small>
                 }
               }
@@ -260,11 +268,13 @@
               [disabled]="summaryGenerating || summarySaving || !!summaryReviewing">采用到编辑区（不自动保存）</button>
           </div>
         }
-        <label class="summary-label" for="summary-content">草稿内容（可编辑）</label>
+        <label class="summary-label" for="summary-content">草稿内容（可编辑） <span class="required-mark" aria-hidden="true">*</span></label>
         <textarea id="summary-content" class="summary-text" rows="7" maxlength="4000"
           [(ngModel)]="summaryContent" name="summaryContent"
-          [disabled]="summaryGenerating || summarySaving"
-          placeholder="点击“生成草稿”后在此编辑，或直接填写摘要草稿。"></textarea>
+          [disabled]="summaryGenerating || summarySaving" aria-required="true"
+          placeholder="点击“生成草稿”后在此编辑，或直接填写摘要草稿。"
+          [attr.aria-invalid]="summaryInvalid ? true : null" (ngModelChange)="summaryInvalid = false"></textarea>
+        <p class="char-count">{{ summaryContent.length }}/4000</p>
         @if (summarySources.length) {
           <div class="summary-sources">
             <div class="summary-sources-title">来源字段（点击定位到对应区域）</div>
@@ -272,16 +282,16 @@
               <button type="button" class="doc-line source-line" (click)="scrollToSource(s)"
                 [attr.aria-label]="'定位来源：' + s.label">
                 <span class="k">{{ s.label }}@if (s.locator || s.target) { <small class="source-locator">{{ s.locator || s.target }}</small> }</span>
-                <span class="v">{{ s.value || '—' }} <span class="source-go">定位 ›</span></span>
+                <span class="v">{{ sourceValue(s) }} <span class="source-go">定位 ›</span></span>
               </button>
             }
             @if (sourceHint) { <p class="source-note" role="status">{{ sourceHint }}</p> }
           </div>
         }
         <div class="summary-meta">
-          @if (summaryGeneratedAt) { <span>生成于 <span class="num">{{ summaryGeneratedAt | date: 'MM-dd HH:mm' }}</span></span> }
+          @if (summaryGeneratedAt) { <span>生成于 <span class="num">{{ summaryGeneratedAt | detailDate }}</span></span> }
           @if (summarySavedAt) {
-            <span>已保存@if (summarySavedBy) { · {{ summarySavedBy }} } · <span class="num">{{ summarySavedAt | date: 'MM-dd HH:mm' }}</span>@if (summaryStatus) { · {{ summaryStatus }} }</span>
+            <span>已保存@if (summarySavedBy) { · {{ summarySavedBy }} } · <span class="num">{{ summarySavedAt | detailDate }}</span>@if (summaryStatus) { · {{ summaryStatus }} }</span>
           }
         </div>
         <div class="summary-actions">
@@ -303,14 +313,17 @@
           @if (summaryReviewComment) {
             <p class="handover-note">审核留言：{{ summaryReviewComment }}
               @if (summaryReviewedBy) { · {{ summaryReviewedBy }} }
-              @if (summaryReviewedAt) { · <span class="num">{{ summaryReviewedAt | date: 'MM-dd HH:mm' }}</span> }
+              @if (summaryReviewedAt) { · <span class="num">{{ summaryReviewedAt | detailDate }}</span> }
             </p>
           }
-          <label class="summary-label" for="summary-review-comment">审核留言（退回时必填）</label>
+          <label class="summary-label" for="summary-review-comment">审核留言（退回时必填） <span class="required-mark" aria-hidden="true">*</span></label>
           <textarea id="summary-review-comment" class="summary-text" rows="2" maxlength="1000"
             [(ngModel)]="summaryReviewDraft" name="summaryReviewDraft"
             [disabled]="!!summaryReviewing || summarySaving || summaryGenerating"
-            placeholder="审核意见…"></textarea>
+            placeholder="审核意见…"
+            [attr.aria-invalid]="summaryReviewInvalid ? true : null"
+            (ngModelChange)="summaryReviewInvalid = false"></textarea>
+          <p class="char-count">{{ summaryReviewDraft.length }}/1000</p>
           <div class="summary-actions">
             <button type="button" class="process-btn summary-btn" (click)="reviewSummary('approved')"
               [disabled]="!!summaryReviewing || summarySaving || summaryGenerating || !summarySavedAt">
@@ -332,25 +345,26 @@
       <div class="doc-tabs" role="tablist" aria-label="文书分类">
         @for (t of docTypes; track t.key) {
           <button type="button" role="tab" class="doc-tab" [class.active]="docType === t.key"
-            [attr.aria-selected]="docType === t.key" [disabled]="docLoading" (click)="loadDoc(t.key)">
+            [attr.aria-selected]="docType === t.key" (click)="loadDoc(t.key)">
             {{ t.label }}
           </button>
         }
       </div>
 
-      @if (docLoading) {
+      @if (docLoading && !doc) {
         <div class="state-view" role="status">正在加载文书…</div>
-      } @else if (docError) {
+      } @else if (docError && !doc) {
         <div class="state-view is-error" role="alert">
           <p>{{ docError }}</p>
           <button type="button" class="retry-btn" (click)="retryDoc()">重试</button>
         </div>
       } @else if (doc) { @if (doc; as sd) {
+        @if (docLoading) { <p class="refreshing-note" role="status">正在更新文书…</p> }
+        @if (docError) { <p class="error" role="alert">{{ docError }}</p> }
         <p class="source-note">
           来源：{{ sd.source || '原手术麻醉系统文书（只读）' }} ·
-          更新时间：@if (sd.updatedAt) { <span class="num">{{ sd.updatedAt | date: 'yyyy-MM-dd HH:mm' }}</span> } @else { 未记录 }
-          @if (sd.updatedAtField) { （字段 {{ sd.updatedAtField }}） }
-          @if (sd.createdAt) { · 创建：<span class="num">{{ sd.createdAt | date: 'yyyy-MM-dd HH:mm' }}</span> }
+          更新时间：@if (sd.updatedAt) { <span class="num">{{ sd.updatedAt | detailDate }}</span> } @else { 未记录 }
+          @if (sd.createdAt) { · 创建：<span class="num">{{ sd.createdAt | detailDate }}</span> }
         </p>
         @if (!sd.found) {
           <div class="state-view"><p>该文书尚未生成 / 暂无记录。</p></div>
@@ -360,7 +374,7 @@
             @if ((sec.rows || []).length) {
               <div class="doc-sec-title">{{ sec.title }}</div>
               @for (row of sec.rows; track row.label) {
-                <div class="doc-line"><span class="k">{{ row.label }}</span><span class="v">{{ row.value }}</span></div>
+                <div class="doc-line"><span class="k">{{ row.label }}</span><span class="v">{{ docValue(row) }}</span></div>
               }
             }
           }

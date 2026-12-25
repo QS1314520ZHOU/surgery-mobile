@@ -4,23 +4,26 @@
     <div class="sub">记录疼痛与活动，查看恢复趋势</div>
   </div>
   <div class="content">
-    @if (loading) { <div class="state-view" role="status">正在加载…</div> }
-    @else if (loadError) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
+    @if (loading && !surgeries.length) { <div class="state-view" role="status">正在加载…</div> }
+    @else if (loadError && !surgeries.length) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
       <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
     @else if (!surgeries.length) { <div class="empty">暂无手术记录</div> }
     @else {
+      @if (loadError) { <p class="error" role="alert">刷新失败，显示的是上次信息</p> }
       <div class="form-panel">
         <div class="card-head"><span class="ico-block violet" aria-hidden="true"><ui-icon name="book" /></span><span class="card-head-main"><strong>记录今天的恢复情况</strong><small>疼痛程度与下床活动情况</small></span></div>
         <div class="field">
-          <label for="rd-surgery">关联手术</label>
-          <select id="rd-surgery" [(ngModel)]="operId" class="sel" [disabled]="submitting">
+          <label for="rd-surgery">关联手术<span class="req" aria-hidden="true">*</span></label>
+          <select id="rd-surgery" [(ngModel)]="operId" class="sel" [disabled]="submitting"
+            [class.field-invalid]="!!error && !operId"
+            [attr.aria-invalid]="!!error && !operId ? true : null">
             @for (s of surgeries; track s.operId) {
-              <option [value]="s.operId">{{ s.operName || '手术' }}（{{ s.planTime ? (s.planTime | date:'yyyy-MM-dd HH:mm') : '时间待确认' }}）</option>
+              <option [value]="s.operId">{{ s.operName || '手术' }}（{{ s.planTime ? (s.planTime | fmtDate:'detail') : '时间待确认' }}）</option>
             }
           </select>
         </div>
         <div class="field">
-          <span class="field-label" id="rd-pain-label">疼痛程度（0 不痛 – 10 剧痛）</span>
+          <span class="field-label" id="rd-pain-label">疼痛程度（0 不痛 – 10 剧痛）<span class="req" aria-hidden="true">*</span></span>
           <div class="pain-row" role="group" aria-labelledby="rd-pain-label">
             @for (i of [0,1,2,3,4,5,6,7,8,9,10]; track i) {
               <button type="button" class="pain" [class.on]="pain === i" [attr.aria-pressed]="pain === i"
@@ -29,7 +32,7 @@
           </div>
         </div>
         <div class="field">
-          <span class="field-label">下床活动</span>
+          <span class="field-label">下床活动<span class="req" aria-hidden="true">*</span></span>
           <div class="seg" role="group" aria-label="下床活动">
             @for (o of ['可自主活动','需搀扶','卧床为主']; track o) {
               <button type="button" [class.on]="activity === o" [attr.aria-pressed]="activity === o"
@@ -39,8 +42,11 @@
         </div>
         <div class="field">
           <label for="rd-note">备注（选填）</label>
-          <textarea id="rd-note" [(ngModel)]="note" rows="3" [disabled]="submitting"
+          <textarea id="rd-note" [(ngModel)]="note" rows="3" maxlength="1000" [disabled]="submitting"
+            [class.field-invalid]="!!error && note.trim().length > 1000"
+            [attr.aria-invalid]="!!error && note.trim().length > 1000 ? true : null"
             placeholder="如：今天下床走了两次，伤口有点胀"></textarea>
+          <div class="char-count" [class.over]="note.trim().length > 1000">{{ note.trim().length }} / 1000 字</div>
         </div>
         <p class="self-report-note">日记为患者自报记录，帮助您和医护了解恢复趋势；如疼痛明显加重或不适，请直接联系医护。</p>
         @if (error) { <p class="error" role="alert">{{ error }}</p> }
@@ -63,8 +69,8 @@
         @for (e of entries; track e.id || $index) {
           <div class="hist">
             <div class="hist-top">
-              <strong class="num">疼痛 {{ e.pain ?? '—' }}</strong>
-              <span class="muted num">{{ (e.createdAt || e.submittedAt) | date:'yyyy-MM-dd HH:mm' }}</span>
+              <strong class="num">疼痛 {{ e.pain | painScore }}</strong>
+              <span class="muted num">{{ (e.createdAt || e.submittedAt) | fmtDate:'detail' }}</span>
             </div>
             <div class="hist-chips meta-chips">
               <span class="meta-chip">{{ surgeryName(e) }}</span>

@@ -10,24 +10,31 @@ Page({
   onUnload() { this.stopTimer(); },
   stopTimer() { if (this._timer) { clearInterval(this._timer); this._timer = null; } },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
-  async load(silent) {
-    if (!silent) this.setData({ loading: true, error: '' });
+  async load() { // 不收参数：bindtap 会传入事件对象，曾被误当 silent
+    const seq = (this._seq = (this._seq || 0) + 1);
+    if (!this._loaded) this.setData({ loading: true, error: '' }); // loading 仅首载，定时/返回后台刷新
     try {
       let operId = this.data.operId;
       if (!operId) {
         const data = await api.surgeries();
         const list = Array.isArray(data) ? data : (data && data.list) || [];
-        if (!list.length) { this.setData({ loading: false, progress: null }); return; }
+        if (!list.length) { if (seq !== this._seq) return;
+          this._loaded = true; this.setData({ loading: false, progress: null }); return; }
         operId = list[0].operId;
       }
       const p = await api.progress(operId);
-      p.planTimeText = fmt.fmtTime(p.planTime);
-      p.estimatedText = p.estimatedEndTime ? fmt.fmtTime(p.estimatedEndTime) : '';
-      (p.nodes || []).forEach(n => { n.timeText = n.time ? fmt.fmtTime(n.time) : '未记录';
+      if (seq !== this._seq) return;
+      // 详情口径 yyyy-MM-dd HH:mm；节点时间线今日 HH:mm、非今日带月日
+      p.planTimeText = fmt.fmtDetail(p.planTime, '待定');
+      p.roomText = fmt.fmtRoom(p.operRoom);
+      p.estimatedText = p.estimatedEndTime ? fmt.fmtDetail(p.estimatedEndTime, '') : '';
+      (p.nodes || []).forEach(n => { n.timeText = n.time ? fmt.fmtTimeline(n.time, '未记录') : '未记录';
         n.sourceText = n.source || (n.time ? '医院记录' : ''); });
-      this.setData({ loading: false, progress: p, operId,
-        updatedText: fmt.fmtTime(p.updatedAt || Date.now()) });
-    } catch (e) { if (!this.data.progress) this.setData({ loading: false, error: e.message || '加载失败' });
-      else this.setData({ loading: false }); }
+      this._loaded = true;
+      this.setData({ loading: false, error: '', progress: p, operId,
+        updatedText: fmt.fmtTimeline(p.updatedAt || Date.now(), '') });
+    } catch (e) { if (seq !== this._seq) return;
+      if (!this._loaded) this.setData({ loading: false, error: e.message || '加载失败' });
+      else this.setData({ loading: false }); } // 保留旧进度
   }
 });

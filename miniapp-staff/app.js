@@ -1,5 +1,6 @@
 // 手术麻醉医护端小程序入口（与患者端 miniapp/ 共用后端、独立 AppID）
 const api = require('./utils/api');
+const fmt = require('./utils/format');
 App({
   globalData: { user: null, eventsSince: 0 },
   onLaunch() {
@@ -15,7 +16,7 @@ App({
       api.events(this.globalData.eventsSince || undefined).then(d => {
         if (d && d.serverTime) this.globalData.eventsSince = d.serverTime;
         const n = d && d.pendingCount;
-        if (n > 0) wx.setTabBarBadge({ index: 3, text: String(Math.min(n, 99)) });
+        if (n > 0) wx.setTabBarBadge({ index: 3, text: fmt.badgeText(n) });
         else if (n === 0) wx.removeTabBarBadge({ index: 3 });
         if (d && d.events && d.events.length && this.globalData.baselined) {
           wx.showToast({ title: d.events[0].title || '有新的待办动态', icon: 'none', duration: 2500 });

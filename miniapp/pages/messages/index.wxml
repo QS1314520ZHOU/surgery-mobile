@@ -3,7 +3,7 @@
     <text hover-class="tap-hover" hover-stay-time="80" wx:for="{{filters}}" wx:key="k" class="tab {{filter===item.k ? 'active' : ''}}"
       data-k="{{item.k}}" bindtap="setFilter">{{item.label}}</text>
   </view>
-  <view wx:if="{{loading}}" class="state loading">加载中…</view>
+  <view wx:if="{{loading && !allList.length}}" class="state loading">加载中…</view>
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!list.length}}"><view class="empty"><view class="ico lg a">✉</view><view class="et">该分类暂无消息</view><view class="ed">排班、进度与术后提醒会显示在这里。</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">刷新</button></view></view>
   <block wx:else>
@@ -14,7 +14,7 @@
           <view class="row"><text class="tag">{{item.typeLabel}}</text>
             <text class="time">{{item.timeText}}</text></view>
           <view class="title">{{item.title}}<text wx:if="{{!item.read}}" class="dot"></text></view>
-        </view><text class="chev">›</text></view>
+        </view><text wx:if="{{item.tappable}}" class="chev">›</text></view>
       <view class="desc-box msg-body">{{item.content}}</view>
       <view wx:if="{{item.needAck && !item.ackedAt}}" class="ack-row">
         <text class="tag amber">需确认收到</text>

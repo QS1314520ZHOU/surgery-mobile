@@ -3,14 +3,17 @@ const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const prefs = require('../../utils/prefs');
 Page({
-  data: { question: '', sending: false, fontClass: '', messages: [
+  data: { question: '', sending: false, fontClass: '', errQuestion: false, messages: [
     { role: 'assistant', text: '涉及诊断、用药和麻醉方案的问题，请直接咨询医护。' }] },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); },
-  input(e) { this.setData({ question: e.detail.value }); },
+  input(e) { this.setData({ question: e.detail.value, errQuestion: false }); },
   async send() {
     const q = (this.data.question || '').trim();
     if (this.data.sending) return;
-    if (!q) { wx.showToast({ title: '请输入您的问题', icon: 'none', duration: 2500 }); return; }
+    if (!q) { this.setData({ errQuestion: true });
+      wx.showToast({ title: '请输入您的问题', icon: 'none', duration: 2500 }); return; }
+    if (q.length > 200) { this.setData({ errQuestion: true });
+      wx.showToast({ title: '问题不能超过 200 字（当前 ' + q.length + ' 字）', icon: 'none', duration: 2500 }); return; }
     const messages = this.data.messages.concat([{ role: 'user', text: q }]);
     this.setData({ messages, question: '', sending: true });
     try {
@@ -18,7 +21,7 @@ Page({
       const sources = ((r && r.sources) || []).filter(s => s && s.title).map(s => Object.assign({}, s, {
         reviewLabel: s.reviewStatus === 'approved' ? '院内已审核'
           : (s.reviewed ? '已审核' : '待院方审核'),
-        updatedText: s.updatedAt ? fmt.fmtDate(s.updatedAt) : '' }));
+        updatedText: s.updatedAt ? fmt.fmtDetail(s.updatedAt, '') : '' }));
       const mode = (r && r.mode) || '';
       messages.push({ role: 'assistant', text: (r && r.answer) || '暂未找到相关资料，请咨询医护。',
         mode, model: (r && r.model) || '',

@@ -10,11 +10,16 @@ Page({
   onShow() { if (api.ensureLogin()) this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
-    this.setData({ loading: true, error: '' });
+    const seq = (this._seq = (this._seq || 0) + 1);
+    const hasOld = this.data.list.length > 0;
+    // 返回时保留旧数据后台刷新，不整页闪 loading
+    this.setData({ loading: !hasOld, error: '' });
     try {
       const data = await api.notifications();
+      if (seq !== this._seq) return; // 后发先至不覆盖
       const list = ((data && data.list) || []).map(t => Object.assign({}, t, {
         timeText: fmt.fmtTime(t.time), dueText: t.dueAt ? fmt.fmtTime(t.dueAt) : '',
+        processedText: t.processedAt ? fmt.fmtTime(t.processedAt, '') : '',
         statusLabel: fmt.taskStatusLabel(t.status),
         high: t.level === 'high' || t.levelLabel === '高' || !!t.overdue
       })).sort((a, b) => (b.overdue ? 1 : 0) - (a.overdue ? 1 : 0) || (b.high ? 1 : 0) - (a.high ? 1 : 0));
@@ -22,9 +27,14 @@ Page({
         : list.filter(t => t.status !== 'processed').length;
       this.setData({ loading: false, list, pendingCount });
       this.applyFilter();
-      if (pendingCount > 0) wx.setTabBarBadge({ index: 3, text: String(Math.min(pendingCount, 99)) });
+      if (pendingCount > 0) wx.setTabBarBadge({ index: 3, text: fmt.badgeText(pendingCount) });
       else wx.removeTabBarBadge({ index: 3 });
-    } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
+    } catch (e) {
+      if (seq !== this._seq) return;
+      if (hasOld) { this.setData({ loading: false });
+        wx.showToast({ title: '刷新失败，显示上次数据', icon: 'none', duration: 2500 }); }
+      else this.setData({ loading: false, error: e.message || '加载失败' });
+    }
   },
   applyFilter() {
     const f = this.data.filter;
@@ -56,6 +66,13 @@ Page({
       return this.run(t, () => api.transferTask(t.id, toStaff), '已转交');
     }
     if (action === 'claim') return this.run(t, () => api.claimTask(t.id), '已认领');
+    // 标记已处理二次确认
+    const ok = await new Promise(r => wx.showModal({
+      title: '标记已处理', content: '确认将该待办标记为已处理？',
+      confirmText: '确认处理', confirmColor: '#1e6fd9', cancelText: '取消',
+      success: res => r(!!res.confirm), fail: () => r(false)
+    }));
+    if (!ok) return;
     return this.run(t, () => api.processTask(t.id), '已处理');
   },
   async run(t, fn, okText) {

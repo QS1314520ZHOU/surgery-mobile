@@ -14,15 +14,15 @@ function formatStatsAnswer(a) {
   if (Array.isArray(r)) {
     if (!r.length) lines.push('该条件下暂无数据');
     r.forEach(row => {
-      if (row.dept != null) lines.push(row.dept + '：' + (row.count || 0) + ' 台');
-      else if (row.reason != null) lines.push(row.reason + '：' + (row.count || 0) + ' 台 · ' + fmt.fmtRate(row.rate));
-      else if (row.room != null) lines.push(row.room + '：' + (row.count || 0) + ' 台' +
-        (row.avgTurnoverMinutes == null ? '，周转样本不足' : '，平均周转 ' + row.avgTurnoverMinutes + ' 分钟'));
+      if (row.dept != null) lines.push(row.dept + '：' + fmt.fmtCount(row.count) + ' 台');
+      else if (row.reason != null) lines.push(row.reason + '：' + fmt.fmtCount(row.count) + ' 台 · ' + fmt.fmtRate(row.rate));
+      else if (row.room != null) lines.push(fmt.roomLabel(row.room) + '：' + fmt.fmtCount(row.count) + ' 台' +
+        (row.avgTurnoverMinutes == null ? '，周转样本不足' : '，平均周转 ' + fmt.fmtMinutes(row.avgTurnoverMinutes) + ' 分钟'));
       else lines.push(JSON.stringify(row));
     });
   } else if (r && typeof r === 'object') {
     if (r.label) lines.push(r.label + '：' + fmt.fmtRate(r.rate) +
-      (r.denominator != null ? '（' + (r.numerator || 0) + '/' + r.denominator + '）' : ''));
+      (r.denominator != null ? '（' + fmt.fmtCount(r.numerator) + '/' + fmt.fmtCount(r.denominator) + '）' : ''));
     if (r.definition) lines.push('口径：' + r.definition);
     if (!lines.length) lines.push(JSON.stringify(r));
   } else if (r != null) lines.push(String(r));
@@ -33,7 +33,7 @@ function formatStatsAnswer(a) {
     conditionText: '指标 ' + (a.matchedKeyword || c.metricKey || '') + ' · 近' + (c.days || a.days || '') +
       '天 · 科室 ' + (c.dept || '全部') + (a.deptMatched === false ? '（未匹配到该科室）' : ''),
     lines, note: a.note || '', cancelReasonNote: a.cancelReasonNote || '',
-    metaText: [meta.period, meta.source].filter(Boolean).join(' · ') };
+    metaText: [fmt.fmtPeriodText(meta.period), meta.source].filter(Boolean).join(' · ') };
 }
 Page({
   data: { loading: true, error: '', daysList: DAYS, days: 14, stats: null, metrics: [],
@@ -41,45 +41,76 @@ Page({
     byPerson: [], byPersonNote: '', workloadNote: '',
     statsQuestion: '', statsQuerying: false, statsAnswer: null, statsQueryError: '',
     issues: [], issuesLoading: true, issuesError: '', openCount: 0, notes: {},
-    showForm: false, form: { title: '', assignee: '', metricKey: '', detail: '', dueDate: '' }, creating: false },
+    showForm: false, form: { title: '', assignee: '', metricKey: '', detail: '', dueDate: '' }, creating: false, invalid: {}, noteInvalidId: '' },
   onShow() { if (api.ensureLogin()) this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   setDays(e) { this.setData({ days: e.currentTarget.dataset.key }); this.loadStats(); },
   async load() { await Promise.all([this.loadStats(), this.loadIssues()]); },
   async loadStats() {
-    this.setData({ loading: true, error: '' });
+    const seq = (this._statsSeq = (this._statsSeq || 0) + 1);
+    const days = this.data.days;
+    // 同周期返回时保留旧数据后台刷新；换周期整页加载
+    const hasOld = this._loadedDays === days && !!this.data.stats;
+    this.setData({ loading: !hasOld, error: '' });
     try {
-      const s = await api.stats(this.data.days);
+      const s = await api.stats(days);
+      if (seq !== this._statsSeq) return; // 后发先至不覆盖
       const metrics = ((s && s.metrics) || []).map(m => Object.assign({}, m, {
         rateText: fmt.fmtRate(m.rate),
-        fracText: m.denominator != null ? (m.numerator || 0) + '/' + m.denominator : ''
+        fracText: m.denominator != null ? fmt.fmtCount(m.numerator) + '/' + fmt.fmtCount(m.denominator) : ''
       }));
       const cancelReasons = ((s && s.cancelReasons) || []).map(r => Object.assign({}, r, {
-        rateText: fmt.fmtRate(r.rate) }));
+        rateText: fmt.fmtRate(r.rate), countText: fmt.fmtCount(r.count) }));
       const meta = (s && s.meta) || {};
       const workload = (s && s.workload) || {};
       const byPerson = workload.byPerson || {};
+      this._loadedDays = days;
       this.setData({ loading: false, stats: s || {}, metrics, cancelReasons,
-        deptVolume: (s && s.deptVolume) || [], roomUtilization: (s && s.roomUtilization) || [],
-        byPerson: byPerson.list || [], byPersonNote: byPerson.note || '',
+        deptVolume: ((s && s.deptVolume) || []).map(d => Object.assign({}, d, { countText: fmt.fmtCount(d.count) })),
+        roomUtilization: ((s && s.roomUtilization) || []).map(r => Object.assign({}, r, {
+          roomText: fmt.roomLabel(r.room), countText: fmt.fmtCount(r.count),
+          avgText: fmt.fmtMinutes(r.avgTurnoverMinutes), medianText: fmt.fmtMinutes(r.medianTurnoverMinutes),
+          samplesText: fmt.fmtCount(r.turnoverSamples) })),
+        byPerson: (byPerson.list || []).map(p => Object.assign({}, p, {
+          avatarText: fmt.firstChar(p.staffName, '医'), totalText: fmt.fmtCount(p.total),
+          visitAssignedText: fmt.fmtCount(p.visitAssigned), visitCompletedText: fmt.fmtCount(p.visitCompleted),
+          taskClaimedText: fmt.fmtCount(p.taskClaimed), taskProcessedText: fmt.fmtCount(p.taskProcessed),
+          checkConfirmedText: fmt.fmtCount(p.checkConfirmed), handoverConfirmedText: fmt.fmtCount(p.handoverConfirmed),
+          consultRepliedText: fmt.fmtCount(p.consultReplied), prepPublishedText: fmt.fmtCount(p.prepPublished) })),
+        byPersonNote: byPerson.note || '',
         workloadNote: workload.utilizationNote || '',
-        metaText: [meta.period, meta.source, meta.generatedAt ? '生成 ' + fmt.fmtTime(meta.generatedAt) : '']
+        metaText: [fmt.fmtPeriodText(meta.period), meta.source,
+          meta.generatedAt ? '生成 ' + fmt.fmtDateTime(meta.generatedAt, '') : '']
           .filter(Boolean).join(' · '),
         definitionText: meta.definition || (s && s.definition) || '' });
-    } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
+    } catch (e) {
+      if (seq !== this._statsSeq) return;
+      if (hasOld) { this.setData({ loading: false });
+        wx.showToast({ title: '刷新失败，显示上次数据', icon: 'none', duration: 2500 }); }
+      else this.setData({ loading: false, error: e.message || '加载失败' });
+    }
   },
   async loadIssues() {
-    this.setData({ issuesLoading: true });
+    const seq = (this._issuesSeq = (this._issuesSeq || 0) + 1);
+    const hasOld = this.data.issues.length > 0;
+    this.setData({ issuesLoading: !hasOld });
     try {
       const data = await api.qualityIssues();
+      if (seq !== this._issuesSeq) return;
       const issues = ((data && data.list) || []).map(i => Object.assign({}, i, {
         statusLabel: fmt.qualityStatusLabel(i.status),
+        dueDateText: i.dueDate ? fmt.fmtDate(i.dueDate, '') : '',
         tagClass: i.status === 'closed' ? 'mint' : i.status === 'rectified' ? 'amber' : 'danger'
       }));
       this.setData({ issues, issuesLoading: false, issuesError: '',
         openCount: data && data.openCount != null ? data.openCount
           : issues.filter(i => i.status !== 'closed').length });
-    } catch (e) { this.setData({ issuesLoading: false, issuesError: e.message || '整改列表加载失败' }); }
+    } catch (e) {
+      if (seq !== this._issuesSeq) return;
+      if (hasOld) { this.setData({ issuesLoading: false });
+        wx.showToast({ title: '刷新失败，显示上次数据', icon: 'none', duration: 2500 }); }
+      else this.setData({ issuesLoading: false, issuesError: e.message || '整改列表加载失败' });
+    }
   },
   onStatsQuestion(e) { this.setData({ statsQuestion: e.detail.value }); },
   askStatsExample(e) {
@@ -93,22 +124,30 @@ Page({
       if (!question) wx.showToast({ title: '请输入统计问题', icon: 'none', duration: 2500 });
       return;
     }
-    this.setData({ statsQuerying: true, statsQueryError: '', statsAnswer: null });
+    const seq = (this._querySeq = (this._querySeq || 0) + 1);
+    this.setData({ statsQuerying: true, statsQueryError: '' });
     try {
       const a = await api.statsQuery(question);
+      if (seq !== this._querySeq) return;
       this.setData({ statsAnswer: formatStatsAnswer(a) });
-    } catch (e) { this.setData({ statsQueryError: e.message || '查询失败，请重试' }); }
-    this.setData({ statsQuerying: false });
+    } catch (e) {
+      if (seq !== this._querySeq) return;
+      this.setData({ statsQueryError: e.message || '查询失败，请重试' });
+    }
+    if (seq === this._querySeq) this.setData({ statsQuerying: false });
   },
   toggleForm() { this.setData({ showForm: !this.data.showForm }); },
-  onForm(e) { this.setData({ ['form.' + e.currentTarget.dataset.field]: e.detail.value }); },
+  onForm(e) { this.setData({ ['form.' + e.currentTarget.dataset.field]: e.detail.value, invalid: {} }); },
   onDueDate(e) { this.setData({ 'form.dueDate': e.detail.value }); },
   async createIssue() {
     if (this.data.creating) return;
     const f = this.data.form;
     if (!f.title.trim() || !f.assignee.trim()) {
+      this.setData({ invalid: { title: !f.title.trim(), assignee: !f.assignee.trim() } });
       wx.showToast({ title: '问题标题与责任人必填', icon: 'none', duration: 2500 }); return;
     }
+    const lenErr = fmt.lenError(f.detail.trim(), 4000, '问题详情');
+    if (lenErr) { wx.showToast({ title: lenErr, icon: 'none', duration: 2500 }); return; }
     this.setData({ creating: true });
     try {
       await api.createQualityIssue({ title: f.title.trim(), assignee: f.assignee.trim(),
@@ -123,14 +162,18 @@ Page({
   onNote(e) {
     const notes = Object.assign({}, this.data.notes);
     notes[e.currentTarget.dataset.id] = e.detail.value;
-    this.setData({ notes });
+    this.setData({ notes, noteInvalidId: '' });
   },
   async actIssue(e) {
     const { index, action } = e.currentTarget.dataset;
     const issue = this.data.issues[index];
     if (!issue || issue.busy) return;
     const note = ((this.data.notes[issue.id]) || '').trim();
-    if (!note) { wx.showToast({ title: action === 'rectify' ? '请填写整改说明' : '请填写复核意见', icon: 'none', duration: 2500 }); return; }
+    if (!note) { this.setData({ noteInvalidId: issue.id });
+      wx.showToast({ title: action === 'rectify' ? '请填写整改说明' : '请填写复核意见', icon: 'none', duration: 2500 }); return; }
+    const noteErr = fmt.lenError(note, 500, action === 'rectify' ? '整改说明' : '复核意见');
+    if (noteErr) { this.setData({ noteInvalidId: issue.id });
+      wx.showToast({ title: noteErr, icon: 'none', duration: 2500 }); return; }
     issue.busy = true; this.setData({ issues: this.data.issues });
     try {
       if (action === 'rectify') await api.rectifyQualityIssue(issue.id, note);

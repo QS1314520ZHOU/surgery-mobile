@@ -1,20 +1,21 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { RealtimeService } from '../../core/realtime.service';
-import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, ConsultMessage } from '../../core/api.service';
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { TokenService } from '../../core/token.service';
+import { ListDatePipe, lengthError } from '../../core/format';
+import { cacheGet, cacheSet } from '../../core/page-cache';
 
 type ConsultFilter = 'pending' | 'all' | 'transferred' | 'resolved';
 
 /** 医护咨询留言：患者留言脱敏展示，医护回复留痕；不替代正式医患沟通渠道。 */
 @Component({
   selector: 'app-consult-messages',
-  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
+  imports: [ListDatePipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './consult-messages.page.html',
   styleUrl: './consult-messages.page.scss',
 })
@@ -45,6 +46,8 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
   submittingId = '';
   actionError = '';
   actionDone = '';
+  replyInvalidId = '';
+  transferInvalidId = '';
   private seq = 0;
 
   get myName(): string {
@@ -54,6 +57,8 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
   ngOnInit(): void {
     const s = this.route.snapshot.queryParamMap.get('status');
     if (s === 'pending' || s === 'all' || s === 'transferred' || s === 'resolved') this.filter = s;
+    const cached = cacheGet<{ list: ConsultMessage[]; pendingCount: number | null; transferredCount: number | null }>(`consult:${this.filter}`);
+    if (cached) { this.list = cached.list; this.pendingCount = cached.pendingCount; this.transferredCount = cached.transferredCount; }
     this.load();
     this.subs.add(this.realtime.events$.subscribe((events) => {
       if (!events.some((e) => /consult|留言/i.test(e.type || ''))) return;
@@ -73,6 +78,8 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
 
   load(silent = false): void {
     const seq = ++this.seq;
+    const cached = cacheGet<{ list: ConsultMessage[]; pendingCount: number | null; transferredCount: number | null }>(`consult:${this.filter}`);
+    if (cached) { this.list = cached.list; this.pendingCount = cached.pendingCount; this.transferredCount = cached.transferredCount; }
     if (!silent) this.loading = true;
     this.error = '';
     this.api.consultMessages(this.filter).subscribe({
@@ -87,6 +94,7 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
             (this.filter === 'pending'
               ? this.list.filter((m) => !this.isReplied(m)).length
               : this.pendingCount);
+          cacheSet(`consult:${this.filter}`, { list: this.list, pendingCount: this.pendingCount, transferredCount: this.transferredCount });
         } else {
           this.error = res.message || '加载失败';
         }
@@ -127,6 +135,8 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
 
   transferAct(m: ConsultMessage, action: 'transfer' | 'resolve'): void {
     if (this.submittingId) return;
+    const over = lengthError(this.transferNotes[m.id], 500, '转人工说明');
+    if (over) { this.transferInvalidId = m.id; this.actionError = over; return; }
     const note = (this.transferNotes[m.id] || '').trim() || undefined;
     this.submittingId = m.id;
     this.actionError = '';
@@ -169,8 +179,11 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
 
   reply(m: ConsultMessage): void {
     if (this.submittingId) return;
+    const over = lengthError(this.drafts[m.id], 1000, '回复留言');
+    if (over) { this.replyInvalidId = m.id; this.actionError = over; return; }
     const reply = (this.drafts[m.id] || '').trim();
     if (!reply) {
+      this.replyInvalidId = m.id;
       this.actionError = '请先填写回复内容。';
       return;
     }

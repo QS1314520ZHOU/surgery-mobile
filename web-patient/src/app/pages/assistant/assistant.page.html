@@ -33,16 +33,24 @@
       @if (busy) { <div class="bubble-row"><span class="ico-block violet" aria-hidden="true"><ui-icon name="spark" /></span><div class="bubble busy-bubble" role="status">正在查询<span class="busy-dots" aria-hidden="true"><i></i><i></i><i></i></span></div></div> }
     </div>
     <form (ngSubmit)="ask(question)">
-      <input name="question" [(ngModel)]="question" maxlength="300" placeholder="输入功能问题" aria-label="功能问题" [disabled]="busy" />
+      <input name="question" [(ngModel)]="question" maxlength="300" placeholder="输入功能问题" aria-label="功能问题" [disabled]="busy"
+        [class.field-invalid]="!!lengthError && question.trim().length > 300"
+        [attr.aria-invalid]="!!lengthError && question.trim().length > 300 ? true : null" />
       <button class="send" type="submit" [disabled]="busy || !question.trim()">发送</button>
     </form>
+    <div class="char-count" [class.over]="question.trim().length > 300">{{ question.trim().length }} / 300 字</div>
+    @if (lengthError) { <p class="error" role="alert">{{ lengthError }}</p> }
 
     <section class="knowledge" aria-label="查宣教资料">
       <div class="card-head"><span class="ico-block blue" aria-hidden="true"><ui-icon name="book" /></span><span class="card-head-main"><strong>查宣教资料</strong><small>按关键词检索院方宣教条目</small></span></div>
       <form (ngSubmit)="searchKnowledge()">
-        <input name="kQuery" [(ngModel)]="kQuery" maxlength="60" placeholder="如：禁食、家属授权、随访" aria-label="宣教资料关键词" [disabled]="kBusy" />
+        <input name="kQuery" [(ngModel)]="kQuery" maxlength="60" placeholder="如：禁食、家属授权、随访" aria-label="宣教资料关键词" [disabled]="kBusy"
+          [class.field-invalid]="!!kLengthError && kQuery.trim().length > 60"
+          [attr.aria-invalid]="!!kLengthError && kQuery.trim().length > 60 ? true : null" />
         <button class="send" type="submit" [disabled]="kBusy || !kQuery.trim()">搜索</button>
       </form>
+      <div class="char-count" [class.over]="kQuery.trim().length > 60">{{ kQuery.trim().length }} / 60 字</div>
+      @if (kLengthError) { <p class="error" role="alert">{{ kLengthError }}</p> }
 
       @if (kBusy) {
         <p class="k-state" role="status">正在检索…</p>
@@ -66,8 +74,8 @@
               <div class="k-meta">
                 @if (stageLabel(item.stage)) { <span class="tag">{{ stageLabel(item.stage) }}</span> }
                 @if (item.source) { <span>{{ item.source }}</span> }
-                @if (item.version !== undefined && item.version !== null && item.version !== '') { <span>版本 {{ item.version }}</span> }
-                @if (item.updatedAt) { <span>更新 {{ fmtDate(item.updatedAt) }}</span> }
+                @if (item.version !== undefined && item.version !== null && item.version !== '') { <span>{{ item.version | versionLabel }}</span> }
+                @if (item.updatedAt) { <span>更新 {{ item.updatedAt | fmtDate:'list' }}</span> }
                 @if (reviewedLabel(item.reviewed)) { <span [class.pending]="item.reviewed === false">{{ reviewedLabel(item.reviewed) }}</span> }
               </div>
               <p class="k-snippet">{{ expandedId === item.id ? (item.body || item.snippet) : item.snippet }}</p>

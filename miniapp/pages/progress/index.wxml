@@ -1,5 +1,5 @@
 <view class="page {{fontClass}}">
-  <view wx:if="{{loading}}" class="state loading">加载中…</view>
+  <view wx:if="{{loading && !progress}}" class="state loading">加载中…</view>
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!progress}}"><view class="empty"><view class="ico lg b">◷</view><view class="et">暂无手术进度</view><view class="ed">手术排班确定后，进度节点会显示在这里。</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">刷新</button></view></view>
   <block wx:else>
@@ -8,7 +8,7 @@
       <view class="title">手术进度</view>
       <view class="info-rows">
         <view class="info-row"><text class="k">计划时间</text><text class="v strong">{{progress.planTimeText}}</text></view>
-        <view wx:if="{{progress.operRoom}}" class="info-row"><text class="k">手术间</text><text class="v">{{progress.operRoom}}</text></view>
+        <view wx:if="{{progress.roomText}}" class="info-row"><text class="k">手术间</text><text class="v">{{progress.roomText}}</text></view>
         <view wx:if="{{progress.operIndex}}" class="info-row"><text class="k">台次</text><text class="v">第 {{progress.operIndex}} 台</text></view>
         <view wx:if="{{progress.estimatedText}}" class="info-row"><text class="k">预计结束</text>
           <text class="v">{{progress.estimatedText}}<text class="muted">（可能随手术情况变化）</text></text></view>

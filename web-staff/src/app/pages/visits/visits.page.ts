@@ -1,5 +1,4 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -11,6 +10,8 @@ import {
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { IconComponent } from '../../core/icon.component';
 import { TokenService } from '../../core/token.service';
+import { DetailDatePipe, InitialLabelPipe, ListDatePipe, PainLabelPipe, RoomLabelPipe, lengthError } from '../../core/format';
+import { cacheGet, cacheSet } from '../../core/page-cache';
 
 /**
  * 术后访视（S08）：待访视列表、问卷回收查看、访视记录与分配。
@@ -18,7 +19,7 @@ import { TokenService } from '../../core/token.service';
  */
 @Component({
   selector: 'app-visits',
-  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
+  imports: [DetailDatePipe, InitialLabelPipe, ListDatePipe, PainLabelPipe, RoomLabelPipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './visits.page.html',
   styleUrl: './visits.page.scss',
 })
@@ -53,6 +54,9 @@ export class VisitsPage implements OnInit {
   selected = new Set<string>();
   batchAssignee = '';
   batchSubmitting = false;
+  confirmingReturnId = '';
+  noteInvalidId = '';
+  batchInvalid = false;
 
   private seq = 0;
 
@@ -65,11 +69,15 @@ export class VisitsPage implements OnInit {
     if (status === 'pending' || status === 'done' || status === 'all') {
       this.filter = status;
     }
+    const cached = cacheGet<{ list: VisitItem[]; pendingCount: number | null; surveyPendingCount: number | null }>(`visits:${this.filter}`);
+    if (cached) { this.list = cached.list; this.pendingCount = cached.pendingCount; this.surveyPendingCount = cached.surveyPendingCount; }
     this.load();
   }
 
   load(): void {
     const seq = ++this.seq;
+    const cached = cacheGet<{ list: VisitItem[]; pendingCount: number | null; surveyPendingCount: number | null }>(`visits:${this.filter}`);
+    if (cached) { this.list = cached.list; this.pendingCount = cached.pendingCount; this.surveyPendingCount = cached.surveyPendingCount; }
     this.loading = true;
     this.error = '';
     this.api.visits(this.filter).subscribe({
@@ -92,6 +100,7 @@ export class VisitsPage implements OnInit {
               this.drafts[v.operId] = v.visitNote || '';
             }
           }
+          cacheSet(`visits:${this.filter}`, { list: this.list, pendingCount: this.pendingCount, surveyPendingCount: this.surveyPendingCount });
         } else {
           this.error = res.message || '加载失败';
         }
@@ -172,13 +181,25 @@ export class VisitsPage implements OnInit {
     });
   }
 
+  askReturn(v: VisitItem): void {
+    this.confirmingReturnId = v.operId;
+    this.actionError = '';
+    this.actionDone = '';
+  }
+
+  cancelReturn(): void { this.confirmingReturnId = ''; }
+
   record(v: VisitItem, status: VisitStatus): void {
     if (this.submittingId) return;
+    const over = lengthError(this.drafts[v.operId], 1000, '访视记录');
+    if (over) { this.noteInvalidId = v.operId; this.actionError = over; return; }
     const note = (this.drafts[v.operId] || '').trim();
     if (status === 'done' && !note) {
+      this.noteInvalidId = v.operId;
       this.actionError = '标记已访视前请先填写访视记录。';
       return;
     }
+    this.confirmingReturnId = '';
     this.submittingId = v.operId;
     this.actionError = '';
     this.actionDone = '';
@@ -262,8 +283,11 @@ export class VisitsPage implements OnInit {
       this.actionError = '请先勾选待访视病例。';
       return;
     }
+    const over = lengthError(this.batchAssignee, 50, '指定责任人姓名');
+    if (!toMe && over) { this.batchInvalid = true; this.actionError = over; return; }
     const assignee = toMe ? undefined : this.batchAssignee.trim();
     if (!toMe && !assignee) {
+      this.batchInvalid = true;
       this.actionError = '请填写指定责任人姓名，或使用“批量分配给我”。';
       return;
     }

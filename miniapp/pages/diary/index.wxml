@@ -1,6 +1,6 @@
 
 <view class="page {{fontClass}}">
-  <view wx:if="{{loading}}" class="state loading">加载中…</view>
+  <view wx:if="{{loading && !surgeries.length}}" class="state loading">加载中…</view>
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!surgeries.length}}"><view class="empty"><view class="ico lg g">↗</view><view class="et">暂无手术记录</view><view class="ed">术后可在这里记录疼痛与活动恢复情况。</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="goConsult">咨询留言</button></view></view>
   <block wx:else>
@@ -10,14 +10,16 @@
         <picker range="{{surgeries}}" range-key="label" value="{{surgeryIndex}}" bindchange="pickSurgery" disabled="{{submitting}}">
           <view class="input picker"><text>{{surgeries[surgeryIndex].label}}</text><text class="chev">›</text></view></picker></view>
       <view class="group-title gt"><text class="ico ico-sm a">♡</text><text>今天的感受</text></view>
-      <view class="field"><label>疼痛程度（0 不痛 – 10 最痛）：{{pain}}</label>
-        <view class="slider-box"><slider min="0" max="10" step="1" value="{{pain}}" show-value bindchange="painChange" activeColor="#1e6fd9" disabled="{{submitting}}" /></view></view>
+      <view class="field"><label>疼痛程度（0 不痛 – 10 最痛）：{{pain}}/10</label>
+        <view class="slider-box"><slider min="0" max="10" step="1" value="{{pain}}" bindchange="painChange" activeColor="#1e6fd9" disabled="{{submitting}}" /></view></view>
       <view class="field"><label>活动情况</label><view class="chips {{submitting ? 'disabled' : ''}}">
         <text hover-class="tap-hover" hover-stay-time="80" wx:for="{{activityOpts}}" wx:key="*this" class="chip {{activity===item ? 'on' : ''}}"
           data-value="{{item}}" bindtap="chip">{{item}}</text></view></view>
       <view class="field"><label>备注（选填）</label>
-        <textarea class="input area" value="{{note}}" bindinput="input" maxlength="500" disabled="{{submitting}}"
-          placeholder="饮食、睡眠、伤口等情况" placeholder-class="ph" /></view>
+        <textarea class="input area {{errNote ? 'err' : ''}}" value="{{note}}" bindinput="input" maxlength="1000" disabled="{{submitting}}"
+          placeholder="饮食、睡眠、伤口等情况（500字以内）" placeholder-class="ph" />
+        <view class="len-hint {{note.length > 500 ? 'over' : ''}}">{{note.length}}/500</view>
+        <view wx:if="{{errNote}}" class="field-err">备注不能超过 500 字</view></view>
       <button hover-class="btn-hover" hover-stay-time="80" class="btn submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submit">保存日记</button>
     </view>
     <view class="card">
@@ -30,7 +32,7 @@
       <view wx:if="{{!list.length}}" class="empty in-card"><view class="ico g">↗</view><view class="et">暂无日记记录</view><view class="ed">保存后，历史记录会按时间列在这里。</view></view>
       <view wx:for="{{list}}" wx:key="id" class="hist">
         <view class="hist-head"><text class="ico ico-sm g">↗</text>
-          <view class="head-main"><view class="tag-row"><text class="hist-pain">疼痛 {{item.pain}}</text>
+          <view class="head-main"><view class="tag-row"><text class="hist-pain">疼痛 {{item.painText}}</text>
             <text wx:if="{{item.activity}}" class="tag">{{item.activity}}</text></view></view>
           <text class="time">{{item.timeText}}</text></view>
         <view wx:if="{{item.note}}" class="desc-box hist-note">{{item.note}}</view>

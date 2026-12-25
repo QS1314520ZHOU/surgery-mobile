@@ -2,12 +2,13 @@ import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { IconComponent } from '../../core/icon.component';
 import { Subscription } from 'rxjs';
 import { RealtimeService } from '../../core/realtime.service';
-import { DatePipe } from '@angular/common';
+import { FmtDatePipe, BadgeCountPipe } from '../../core/format.pipe';
 import { FormsModule } from '@angular/forms';
 import { ApiService, ConsultMessage, SurgerySummary } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
+import { PageCacheService } from '../../core/page-cache.service';
 
-@Component({selector:'app-consult-messages',imports:[IconComponent,DatePipe,FormsModule,BottomNavComponent],
+@Component({selector:'app-consult-messages',imports:[IconComponent,FmtDatePipe, BadgeCountPipe,FormsModule,BottomNavComponent],
 templateUrl:'./consult-messages.page.html',styleUrl:'./consult-messages.page.scss'})
 export class ConsultMessagesPage implements OnInit, OnDestroy {
   private api=inject(ApiService);
@@ -20,8 +21,12 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
   disclaimer='';
   loading=true; loadError='';
   submitting=false; error=''; submitted=false;
+  private pageCache=inject(PageCacheService);
+  private loadSeq=0;
 
   ngOnInit(){
+    const cached=this.pageCache.get<{surgeries:SurgerySummary[];messages:ConsultMessage[];disclaimer:string}>('consult-messages');
+    if(cached){ this.surgeries=cached.surgeries||[]; this.messages=cached.messages||[]; this.disclaimer=cached.disclaimer||''; }
     this.load();
     // 医护回复等实时事件：提示有新回复并自动刷新列表。
     this.subs.add(this.realtime.events$.subscribe(events=>{
@@ -35,22 +40,28 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
   load(silent=false){
     if(!silent) this.loading=true;
     this.loadError='';
+    const seq=++this.loadSeq;
     // 关联手术可选：加载失败不阻断留言，仍可不关联手术提交。
     this.api.surgeries().subscribe({
-      next:res=>{ if(res.code===0) this.surgeries=res.data||[]; },
+      next:res=>{ if(seq!==this.loadSeq) return; if(res.code===0){ this.surgeries=res.data||[]; this.saveCache(); } },
       error:()=>{ /* 静默降级为不关联手术 */ }
     });
     this.api.consultMessages().subscribe({
       next:res=>{
+        if(seq!==this.loadSeq) return;
         this.loading=false;
         if(res.code!==0){ this.loadError=res.message||'留言加载失败'; return; }
         const data=res.data as {list:ConsultMessage[];disclaimer?:string}|ConsultMessage[];
         this.messages=Array.isArray(data)?data:(data?.list||[]);
         this.disclaimer=(!Array.isArray(data)&&data?.disclaimer)
           || this.messages.find(m=>m.disclaimer)?.disclaimer || '';
+        this.saveCache();
       },
-      error:err=>{ this.loading=false; this.loadError=err?.error?.message||'留言加载失败，请检查网络后重试'; }
+      error:err=>{ if(seq!==this.loadSeq) return; this.loading=false; this.loadError=err?.error?.message||'留言加载失败，请检查网络后重试'; }
     });
+  }
+  private saveCache(){
+    this.pageCache.set('consult-messages',{surgeries:this.surgeries,messages:this.messages,disclaimer:this.disclaimer});
   }
 
   get pendingCount(){
@@ -78,7 +89,7 @@ export class ConsultMessagesPage implements OnInit, OnDestroy {
         this.submitting=false;
         if(res.code===0){
           this.submitted=true; this.content='';
-          if(res.data?.content) this.messages=[res.data,...this.messages];
+          if(res.data?.content){ this.messages=[res.data,...this.messages]; this.saveCache(); }
           else this.load();
         } else this.error=res.message||'提交失败，请重试';
       },

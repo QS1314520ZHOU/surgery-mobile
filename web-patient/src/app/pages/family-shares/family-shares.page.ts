@@ -1,12 +1,13 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { FmtDatePipe } from '../../core/format.pipe';
 import { FormsModule } from '@angular/forms';
 import { ApiService, FamilyShare, FamilyShareScope, SurgerySummary } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { IconComponent } from '../../core/icon.component';
 import { PlatformService } from '../../core/platform.service';
+import { PageCacheService } from '../../core/page-cache.service';
 
-@Component({selector:'app-family-shares',imports:[DatePipe,FormsModule,BottomNavComponent,IconComponent],
+@Component({selector:'app-family-shares',imports:[FmtDatePipe,FormsModule,BottomNavComponent,IconComponent],
 templateUrl:'./family-shares.page.html',styleUrl:'./family-shares.page.scss'})
 export class FamilySharesPage implements OnInit {
   private api=inject(ApiService); private platform=inject(PlatformService);
@@ -17,30 +18,44 @@ export class FamilySharesPage implements OnInit {
   createdLink=''; shareMessage=''; copyFailed=false; sharing=false;
   shareFeedbackLink='';
   confirmRevokeToken=''; revokingToken=''; revokeError='';
+  private pageCache=inject(PageCacheService);
+  private loadSeq=0;
 
-  ngOnInit(){ this.load(); }
+  ngOnInit(){
+    const cached=this.pageCache.get<{surgeries:SurgerySummary[];shares:FamilyShare[];operId:string}>('family-shares');
+    if(cached){ this.surgeries=cached.surgeries||[]; this.shares=cached.shares||[]; this.operId=cached.operId||''; }
+    this.load();
+  }
+  private saveCache(){
+    this.pageCache.set('family-shares',{surgeries:this.surgeries,shares:this.shares,operId:this.operId});
+  }
   load(){
-    this.loading=true; this.loadError='';
+    if(!this.surgeries.length && !this.shares.length) this.loading=true;
+    this.loadError='';
+    const seq=++this.loadSeq;
     let pending=2; let failed=false;
-    const done=()=>{ if(--pending<=0) this.loading=false; };
+    const done=()=>{ if(seq===this.loadSeq && --pending<=0) this.loading=false; };
     this.api.surgeries().subscribe({
       next:res=>{
+        if(seq!==this.loadSeq) return;
         if(res.code===0){
           this.surgeries=res.data||[];
           const primary=this.surgeries.find(s=>s.phase!=='done'&&s.scheduleFlag!=='已完成')??this.surgeries[0];
           if(primary && !this.surgeries.some(s=>s.operId===this.operId)) this.operId=primary.operId;
+          this.saveCache();
         } else if(!failed){ failed=true; this.loadError=res.message||'手术信息加载失败'; }
         done();
       },
-      error:err=>{ if(!failed){ failed=true; this.loadError=err?.error?.message||'加载失败，请检查网络后重试'; } done(); }
+      error:err=>{ if(seq!==this.loadSeq) return; if(!failed){ failed=true; this.loadError=err?.error?.message||'加载失败，请检查网络后重试'; } done(); }
     });
     this.api.familyShares().subscribe({
       next:res=>{
-        if(res.code===0) this.shares=res.data?.list||[];
+        if(seq!==this.loadSeq) return;
+        if(res.code===0){ this.shares=res.data?.list||[]; this.saveCache(); }
         else if(!failed){ failed=true; this.loadError=res.message||'授权列表加载失败'; }
         done();
       },
-      error:err=>{ if(!failed){ failed=true; this.loadError=err?.error?.message||'加载失败，请检查网络后重试'; } done(); }
+      error:err=>{ if(seq!==this.loadSeq) return; if(!failed){ failed=true; this.loadError=err?.error?.message||'加载失败，请检查网络后重试'; } done(); }
     });
   }
   shareLink(shareToken:string){
@@ -58,6 +73,7 @@ export class FamilySharesPage implements OnInit {
             scope:res.data.scope||this.scope,status:res.data.status||'active',
             createdAt:res.data.createdAt||new Date().toISOString()};
           this.shares=[created,...this.shares.filter(s=>s.shareToken!==created.shareToken)];
+          this.saveCache();
         } else this.createError=res.message||'创建授权失败，请重试';
       },
       error:err=>{ this.creating=false; this.createError=err?.error?.message||'创建授权失败，请重试'; }
@@ -88,6 +104,7 @@ export class FamilySharesPage implements OnInit {
         this.revokingToken='';
         if(res.code===0){
           share.status=res.data?.status||'revoked';
+          this.saveCache();
           this.confirmRevokeToken='';
           if(this.createdLink===this.shareLink(share.shareToken)) this.createdLink='';
         } else this.revokeError=res.message||'撤销失败，请重试';

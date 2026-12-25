@@ -18,14 +18,16 @@
     @if (actionError) { <p class="error handover-banner" role="alert">{{ actionError }}</p> }
     @if (actionDone) { <p class="visit-feedback is-ok handover-banner" role="status">{{ actionDone }}</p> }
 
-    @if (loading) {
+    @if (loading && !list.length) {
       <div class="state-view" role="status">正在加载咨询留言…</div>
-    } @else if (error) {
+    } @else if (error && !list.length) {
       <div class="state-view is-error" role="alert">
         <p>{{ error }}</p>
         <button type="button" class="retry-btn" (click)="load()">重试</button>
       </div>
     } @else {
+      @if (loading) { <p class="refreshing-note" role="status">正在更新咨询留言…</p> }
+      @if (error) { <p class="error" role="alert">{{ error }}</p> }
       <section class="mini-kpi"><span class="ico-block tone-violet"><ui-icon name="message" /></span><span class="mini-kpi-main"><strong class="num">{{ pendingCount ?? '—' }}</strong><small>待回复留言@if (transferredCount) { · 已转人工 {{ transferredCount }} }</small></span></section>
       @for (m of list; track m.id) {
         <article class="handover-card consult-card">
@@ -40,19 +42,19 @@
             </span>
           </div>
           @if (m.createdAt) {
-            <div class="note-meta"><span class="num">留言：{{ m.createdAt | date: 'MM-dd HH:mm' }}</span></div>
+            <div class="note-meta"><span class="num">留言：{{ m.createdAt | listDate }}</span></div>
           }
           <p class="consult-content">{{ contentOf(m) || '（留言内容为空）' }}</p>
           @if (m.transferStatus === 'transferred') {
             <div class="note-meta">
               <span>已转人工 @if (m.transferredBy) { · {{ m.transferredBy }} }
-                @if (m.transferredAt) { · <span class="num">{{ m.transferredAt | date: 'MM-dd HH:mm' }}</span> }
+                @if (m.transferredAt) { · <span class="num">{{ m.transferredAt | listDate }}</span> }
                 @if (m.transferNote) { · {{ m.transferNote }} }</span>
             </div>
           } @else if (m.transferStatus === 'resolved') {
             <div class="note-meta">
               <span>转人工已办结 @if (m.transferResolvedBy) { · {{ m.transferResolvedBy }} }
-                @if (m.transferResolvedAt) { · <span class="num">{{ m.transferResolvedAt | date: 'MM-dd HH:mm' }}</span> }
+                @if (m.transferResolvedAt) { · <span class="num">{{ m.transferResolvedAt | listDate }}</span> }
                 @if (m.transferResolveNote) { · {{ m.transferResolveNote }} }</span>
             </div>
           }
@@ -65,15 +67,18 @@
               <p>{{ m.reply }}</p>
               <div class="note-meta">
                 @if (m.repliedBy) { <span>{{ m.repliedBy }}</span> }
-                @if (m.repliedAt) { <span class="num">{{ m.repliedAt | date: 'MM-dd HH:mm' }}</span> }
+                @if (m.repliedAt) { <span class="num">{{ m.repliedAt | listDate }}</span> }
               </div>
             </div>
           } @else if (m.transferStatus !== 'resolved') {
-            <label class="visit-note-label" [attr.for]="'consult-reply-' + m.id">回复留言</label>
+            <label class="visit-note-label" [attr.for]="'consult-reply-' + m.id">回复留言 <span class="required-mark" aria-hidden="true">*</span></label>
             <textarea class="visit-note" [id]="'consult-reply-' + m.id" rows="3" maxlength="1000"
               [(ngModel)]="drafts[m.id]" [name]="'reply' + m.id"
               placeholder="回复患者咨询…紧急情况请引导走正式医患沟通渠道"
-              [disabled]="submittingId === m.id"></textarea>
+              [disabled]="submittingId === m.id" aria-required="true"
+              [attr.aria-invalid]="replyInvalidId === m.id ? true : null"
+              (ngModelChange)="replyInvalidId = ''"></textarea>
+            <p class="char-count">{{ (drafts[m.id] || '').length }}/1000</p>
             <div class="note-actions">
               <button type="button" class="process-btn" (click)="reply(m)"
                 [disabled]="!!submittingId">
@@ -86,7 +91,10 @@
             <input class="visit-note" [id]="'consult-transfer-' + m.id" maxlength="500"
               [(ngModel)]="transferNotes[m.id]" [name]="'transferNote' + m.id"
               [placeholder]="m.transferStatus === 'transferred' ? '办结说明…' : '超出咨询范围的原因…'"
-              [disabled]="submittingId === m.id" />
+              [disabled]="submittingId === m.id"
+              [attr.aria-invalid]="transferInvalidId === m.id ? true : null"
+              (ngModelChange)="transferInvalidId = ''" />
+            <p class="char-count">{{ (transferNotes[m.id] || '').length }}/500</p>
             <div class="note-actions">
               @if (m.transferStatus === 'transferred') {
                 <button type="button" class="note-link" (click)="transferAct(m, 'resolve')"

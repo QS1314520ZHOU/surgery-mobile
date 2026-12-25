@@ -1,17 +1,20 @@
 <div class="page pg-my-cases">
   <div class="page-header"><h1>我的台次</h1><div class="sub">{{ staffName || '—' }} · 近 3 天 {{ total }} 台</div></div>
   <div class="content">
-    @if (loading) {
+    @if (loading && !list.length) {
       <div class="state-view" role="status">正在加载我的台次…</div>
-    } @else if (error) {
+    } @else if (error && !list.length) {
       <div class="state-view is-error" role="alert"><p>{{ error }}</p><button type="button" class="retry-btn" (click)="load()">重试</button></div>
     } @else {
+      @if (loading) { <p class="refreshing-note" role="status">正在更新…</p> }
+      @if (error) { <p class="error" role="alert">{{ error }}</p> }
+      <section class="mini-kpi"><span class="ava" aria-hidden="true">{{ staffName | initialLabel }}</span><span class="mini-kpi-main"><strong>{{ staffName || '—' }}</strong><small>可询问排班、患者、待办、访视等功能用法</small></span><a class="note-link" routerLink="/assistant">使用说明</a></section>
       <section class="mini-kpi"><span class="ico-block tone-green"><ui-icon name="clipboard" /></span><span class="mini-kpi-main"><strong class="num">{{ total }}</strong><small>近 3 天与我关联台次 · {{ staffName || '—' }}</small></span></section>
       @for (s of list; track s.operId) {
       <a class="board-row" [routerLink]="['/patients', s.operId]">
-        <div class="board-room"><span class="rno num">{{ s.operRoom || '—' }}</span><span class="rlab">手术间</span></div>
+        <div class="board-room"><span class="rno num">{{ s.operRoom | roomShort }}</span>@if ((s.operRoom | roomShort).endsWith('号')) { <span class="rlab">手术间</span> }</div>
         <div class="board-main">
-          <div class="board-top"><span class="board-time num">{{ s.planTime ? (s.planTime | date: 'MM-dd HH:mm') : '时间待定' }}</span></div>
+          <div class="board-top"><span class="board-time num">{{ s.planTime | listDate: '时间待定' }}</span></div>
           <div class="board-name">{{ s.name || '—' }}
             <span class="who num">{{ sexLabel(s) }} {{ s.strAge || '' }}</span>
             @if (s.urgent) { <span class="badge urgent">急诊</span> }

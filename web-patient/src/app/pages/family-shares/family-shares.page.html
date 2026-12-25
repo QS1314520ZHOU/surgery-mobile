@@ -9,10 +9,11 @@
       <p>家属只能看脱敏进度，<strong>不能看诊断与文书</strong>；链接只发给家人，可随时撤销。</p>
     </div>
 
-    @if (loading) { <div class="state-view" role="status">正在加载授权信息…</div> }
-    @else if (loadError) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
+    @if (loading && !surgeries.length && !shares.length) { <div class="state-view" role="status">正在加载授权信息…</div> }
+    @else if (loadError && !surgeries.length && !shares.length) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
       <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
     @else {
+      @if (loadError) { <p class="error" role="alert">刷新失败，显示的是上次信息</p> }
       <div class="section-title">新建授权</div>
       @if (!surgeries.length) {
         <div class="empty">暂无可授权的手术</div>
@@ -20,15 +21,17 @@
         <div class="form-panel">
           <div class="card-head"><span class="ico-block mint" aria-hidden="true"><ui-icon name="share" /></span><span class="card-head-main"><strong>生成家属查看链接</strong><small>选手术、范围与有效期后生成</small></span></div>
           <div class="field">
-            <label for="family-surgery">选择手术</label>
-            <select id="family-surgery" [(ngModel)]="operId" class="sel" [disabled]="creating">
+            <label for="family-surgery">选择手术<span class="req" aria-hidden="true">*</span></label>
+            <select id="family-surgery" [(ngModel)]="operId" class="sel" [disabled]="creating"
+              [class.field-invalid]="!!createError && !operId"
+              [attr.aria-invalid]="!!createError && !operId ? true : null">
               @for (s of surgeries; track s.operId) {
-                <option [value]="s.operId">{{ s.operName || '手术安排' }}（{{ s.planTime ? (s.planTime | date:'yyyy-MM-dd HH:mm') : '时间待确认' }}）</option>
+                <option [value]="s.operId">{{ s.operName || '手术安排' }}（{{ s.planTime ? (s.planTime | fmtDate:'detail') : '时间待确认' }}）</option>
               }
             </select>
           </div>
           <div class="field">
-            <span class="field-label">授权范围</span>
+            <span class="field-label">授权范围<span class="req" aria-hidden="true">*</span></span>
             <div class="option-list" role="radiogroup" aria-label="授权范围">
               <button type="button" role="radio" [attr.aria-checked]="scope === 'progress'"
                 [class.on]="scope === 'progress'" [disabled]="creating" (click)="scope = 'progress'">
@@ -41,7 +44,7 @@
             </div>
           </div>
           <div class="field">
-            <span class="field-label">有效期</span>
+            <span class="field-label">有效期<span class="req" aria-hidden="true">*</span></span>
             <div class="seg" role="radiogroup" aria-label="有效期">
               @for (h of [24, 72, 168]; track h) {
                 <button type="button" role="radio" [attr.aria-checked]="expiresInHours === h"
@@ -81,8 +84,8 @@
                 [class.revoked]="statusOf(share) === 'revoked'">{{ statusLabel(share) }}</span>
             </div>
             <p class="share-meta meta-chips"><span class="meta-chip">{{ scopeLabel(share.scope) }}</span>
-              @if (share.expiresAt) { <span class="meta-chip num">到期 {{ share.expiresAt | date:'yyyy-MM-dd HH:mm' }}</span> }
-              @if (share.createdAt) { <span class="meta-chip num">创建 {{ share.createdAt | date:'MM-dd HH:mm' }}</span> }
+              @if (share.expiresAt) { <span class="meta-chip num">到期 {{ share.expiresAt | fmtDate:'list' }}</span> }
+              @if (share.createdAt) { <span class="meta-chip num">创建 {{ share.createdAt | fmtDate:'list' }}</span> }
             </p>
             @if (statusOf(share) === 'active') {
               <p class="share-link num">{{ shareLink(share.shareToken) }}</p>

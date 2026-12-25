@@ -7,12 +7,14 @@
     <view wx:if="{{surgeries.length}}" class="field"><label>相关手术</label>
       <picker range="{{surgeries}}" range-key="label" value="{{surgeryIndex}}" bindchange="pickSurgery" disabled="{{sending}}">
         <view class="input picker"><text>{{surgeries[surgeryIndex].label}}</text><text class="chev">›</text></view></picker></view>
-    <view class="field"><label>留言内容</label>
-    <textarea class="input area {{errContent ? 'err' : ''}}" value="{{content}}" bindinput="input" maxlength="500" disabled="{{sending}}"
-      placeholder="请描述您的问题（500字以内）" placeholder-class="ph" /><view wx:if="{{errContent}}" class="field-err">请填写留言内容</view></view>
+    <view class="field"><label>留言内容 <text class="req">*</text></label>
+    <textarea class="input area {{errContent ? 'err' : ''}}" value="{{content}}" bindinput="input" maxlength="1000" disabled="{{sending}}"
+      placeholder="请描述您的问题（500字以内）" placeholder-class="ph" />
+    <view class="len-hint {{content.length > 500 ? 'over' : ''}}">{{content.length}}/500</view>
+    <view wx:if="{{errContent}}" class="field-err">{{content.length > 500 ? '留言内容不能超过 500 字' : '请填写留言内容'}}</view></view>
     <button hover-class="btn-hover" hover-stay-time="80" class="btn submit" loading="{{sending}}" disabled="{{sending}}" bindtap="submit">提交留言</button>
   </view>
-  <view wx:if="{{loading}}" class="state loading">加载中…</view>
+  <view wx:if="{{loading && !list.length}}" class="state loading">加载中…</view>
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!list.length}}"><view class="empty"><view class="ico lg a">✉</view><view class="et">暂无留言</view><view class="ed">提交留言后，医护回复会显示在这里。</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">刷新</button></view></view>
   <block wx:else>

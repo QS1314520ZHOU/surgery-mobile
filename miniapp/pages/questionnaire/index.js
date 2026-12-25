@@ -3,64 +3,89 @@ const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const prefs = require('../../utils/prefs');
 const FIELDS = [
-  { key: 'allergy', label: '过敏史', ph: '药物/食物过敏，没有请填“无”' },
-  { key: 'medication', label: '长期用药', ph: '正在服用的药物，没有请填“无”' },
-  { key: 'fasting', label: '禁食情况', ph: '最近一次进食/饮水时间' },
-  { key: 'smoking', label: '吸烟饮酒', ph: '是否吸烟饮酒及程度，没有请填“无”' },
-  { key: 'chronic', label: '慢性病', ph: '高血压/糖尿病等，没有请填“无”' },
-  { key: 'note', label: '补充说明（选填）', ph: '其他想告诉医护的情况' }
+  { key: 'allergy', label: '过敏史', required: true, ph: '药物/食物过敏，没有请填“无”' },
+  { key: 'medication', label: '长期用药', required: true, ph: '正在服用的药物，没有请填“无”' },
+  { key: 'fasting', label: '禁食情况', required: true, ph: '最近一次进食/饮水时间' },
+  { key: 'smoking', label: '吸烟饮酒', required: true, ph: '是否吸烟饮酒及程度，没有请填“无”' },
+  { key: 'chronic', label: '慢性病', required: true, ph: '高血压/糖尿病等，没有请填“无”' },
+  { key: 'note', label: '补充说明（选填）', required: false, ph: '其他想告诉医护的情况' }
 ];
+const withLen = answers => FIELDS.map(f => Object.assign({}, f,
+  { len: String((answers || {})[f.key] || '').length }));
 Page({
   data: { loading: true, error: '', surgeries: [], surgeryIndex: 0, operId: '',
-    fields: FIELDS, answers: {}, existing: null, reviewLabel: '', canEdit: true,
+    fields: withLen({}), answers: {}, existing: null, reviewLabel: '', canEdit: true,
     submitting: false, formError: '', missing: {} },
   onShow() { this.setData({ fontClass: prefs.fontClass() }); this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
-    this.setData({ loading: true, error: '' });
+    const seq = (this._seq = (this._seq || 0) + 1);
+    if (!this._loaded) this.setData({ loading: true, error: '' }); // loading 仅首载
     try {
       const list = await api.surgeries();
+      if (seq !== this._seq) return;
       const surgeries = (Array.isArray(list) ? list : (list && list.list) || [])
-        .map(s => Object.assign({}, s, { label: (s.operName || s.name || '手术') + ' · ' + fmt.fmtTime(s.planTime) }));
-      let idx = surgeries.findIndex(s => s.phase !== 'done');
+        .map(s => Object.assign({}, s, { label: (s.operName || s.name || '手术') + ' · ' + fmt.fmtList(s.planTime, '待定') }));
+      // 返回页面保留已选手术，不重置选择
+      let idx = surgeries.findIndex(s => s.operId === this.data.operId);
+      if (idx < 0) idx = surgeries.findIndex(s => s.phase !== 'done');
       if (idx < 0) idx = 0;
-      this.setData({ loading: false, surgeries, surgeryIndex: idx,
+      this._loaded = true;
+      this.setData({ loading: false, error: '', surgeries, surgeryIndex: idx,
         operId: surgeries[idx] ? surgeries[idx].operId : '' });
-      if (this.data.operId) await this.loadExisting();
-    } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
+      // 有未提交修改时不拉旧问卷覆盖已填内容
+      if (this.data.operId && !this._dirty) await this.loadExisting();
+    } catch (e) { if (seq !== this._seq) return;
+      if (this._loaded) this.setData({ loading: false }); // 保留旧表单
+      else this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
   async loadExisting() {
+    // 切换手术请求序号：旧手术问卷不覆盖新选择
+    const seq = (this._existSeq = (this._existSeq || 0) + 1);
+    const operId = this.data.operId;
     try {
-      const data = await api.preopQuestionnaire(this.data.operId);
+      const data = await api.preopQuestionnaire(operId);
+      if (seq !== this._existSeq || operId !== this.data.operId) return;
       const list = data && Array.isArray(data.list) ? data.list : (data ? [data] : []);
-      const existing = list.find(q => !q.operId || q.operId === this.data.operId) || list[0] || null;
+      const existing = list.find(q => !q.operId || q.operId === operId) || list[0] || null;
       const status = existing ? (existing.reviewStatus || '') : '';
-      this.setData({ existing,
-        answers: existing && existing.answers ? Object.assign({}, existing.answers) : {},
+      const answers = existing && existing.answers ? Object.assign({}, existing.answers) : {};
+      this.setData({ existing, answers, fields: withLen(answers),
         reviewLabel: { pending: '待医护审核', approved: '医护已审核', reviewed: '医护已审核',
           need_more: '需补充信息' }[status] || (existing ? '已提交' : ''),
         canEdit: !existing || status === 'need_more' });
-    } catch (e) { /* 尚无问卷：保留空白表单 */ this.setData({ existing: null, canEdit: true }); }
+    } catch (e) { if (seq !== this._existSeq) return;
+      /* 尚无问卷：保留空白表单 */ this.setData({ existing: null, canEdit: true }); }
   },
   goPage(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); },
   pickSurgery(e) {
     const idx = Number(e.detail.value);
+    this._dirty = false;
     this.setData({ surgeryIndex: idx, operId: this.data.surgeries[idx].operId,
-      existing: null, answers: {}, formError: '', missing: {} });
+      existing: null, answers: {}, fields: withLen({}), formError: '', missing: {} });
     this.loadExisting();
   },
   input(e) {
     const key = e.currentTarget.dataset.key;
+    this._dirty = true;
     const answers = Object.assign({}, this.data.answers);
     answers[key] = e.detail.value;
     const missing = Object.assign({}, this.data.missing);
-    if (String(e.detail.value || '').trim()) delete missing[key];
-    this.setData({ answers, missing,
+    if (String(e.detail.value || '').trim() && String(e.detail.value).length <= 500) delete missing[key];
+    this.setData({ answers, fields: withLen(answers), missing,
       formError: Object.keys(missing).length ? this.data.formError : '' });
   },
   async submit() {
     if (this.data.submitting || !this.data.operId || !this.data.canEdit) return;
-    const required = FIELDS.slice(0, 5);
+    const overFields = FIELDS.filter(f => String(this.data.answers[f.key] || '').length > 500);
+    if (overFields.length) {
+      const missing = {}; overFields.forEach(f => { missing[f.key] = true; });
+      this.setData({ missing,
+        formError: overFields.map(f => f.label + '不能超过 500 字（当前 '
+          + String(this.data.answers[f.key]).length + ' 字）').join('；') });
+      return;
+    }
+    const required = FIELDS.filter(f => f.required);
     const missingFields = required.filter(f => !String(this.data.answers[f.key] || '').trim());
     if (missingFields.length) {
       const missing = {}; missingFields.forEach(f => { missing[f.key] = true; });
@@ -71,6 +96,7 @@ Page({
     this.setData({ submitting: true, formError: '', missing: {} });
     try {
       await api.submitPreopQuestionnaire(this.data.operId, this.data.answers);
+      this._dirty = false;
       wx.showToast({ title: '问卷已提交' });
       await this.loadExisting();
     } catch (e) { this.setData({ formError: e.message || '提交失败，请重试' }); }

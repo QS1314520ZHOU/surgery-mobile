@@ -415,3 +415,9 @@ textarea.input[disabled] { color: var(--ink); } /* 只读答案保持可读，�
 .page.font-xlarge .metric, .page.font-xlarge .kpi-lab, .page.font-xlarge .stat .lab { font-size: 30rpx; }
 .page.font-large .share-scope { font-size: 30rpx; }
 .page.font-xlarge .share-scope { font-size: 33rpx; }
+
+/* 口径统一：必填标记红色 *；输入长度计数提示（超限转红，提交前明确报错） */
+.req { color: var(--danger); font-weight: 700; }
+.len-hint { text-align: right; color: var(--muted); font-size: 24rpx; margin-top: 8rpx;
+  font-variant-numeric: tabular-nums; }
+.len-hint.over { color: #b3261e; font-weight: 600; }

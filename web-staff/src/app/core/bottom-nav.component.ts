@@ -1,6 +1,7 @@
 import { Component, Input, OnDestroy, inject } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { RealtimeService } from './realtime.service';
+import { BadgeLabelPipe } from './format';
 import { Router, RouterLink } from '@angular/router';
 
 /**
@@ -10,7 +11,7 @@ import { Router, RouterLink } from '@angular/router';
  */
 @Component({
   selector: 'app-bottom-nav',
-  imports: [RouterLink],
+  imports: [RouterLink, BadgeLabelPipe],
   template: `
     <nav class="bottom-nav" aria-label="主导航">
       @for (item of items; track item.path) {
@@ -19,7 +20,7 @@ import { Router, RouterLink } from '@angular/router';
           [class.active]="isActive(item.path)"
           [attr.aria-current]="isActive(item.path) ? 'page' : null"
         >{{ item.label }}@if (item.path === '/notifications' && pendingCount) {
-            <span class="nav-badge" [attr.aria-label]="'待处理 ' + pendingCount + ' 条'">{{ pendingCount > 99 ? '99+' : pendingCount }}</span>
+            <span class="nav-badge" [attr.aria-label]="'待处理 ' + pendingCount + ' 条'">{{ pendingCount | badgeLabel }}</span>
           }</a>
       }
     </nav>

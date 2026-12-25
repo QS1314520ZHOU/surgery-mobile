@@ -4,11 +4,12 @@
     <div class="sub">患者自报 · 医护审核后纳入术前评估参考</div>
   </div>
   <div class="content">
-    @if (loading) { <div class="state-view" role="status">正在加载…</div> }
-    @else if (loadError) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
+    @if (loading && !surgeries.length) { <div class="state-view" role="status">正在加载…</div> }
+    @else if (loadError && !surgeries.length) { <div class="state-view error-view" role="alert"><p>{{ loadError }}</p>
       <button type="button" class="retry-btn" (click)="load()">重试</button></div> }
     @else if (!surgeries.length) { <div class="empty">暂无手术记录</div> }
     @else {
+      @if (loadError) { <p class="error" role="alert">刷新失败，显示的是上次信息</p> }
       @if (existing) {
         <section class="review-banner" [class.need-more]="reviewStatus==='need_more'"
           [class.approved]="reviewStatus==='approved'" aria-label="审核状态">
@@ -16,7 +17,7 @@
             <span class="ico-block mint" aria-hidden="true"><ui-icon name="check" /></span>
             <strong>{{ reviewLabel() }}</strong>
             @if (existing.submittedAt || existing.createdAt) {
-              <span class="num">{{ (existing.submittedAt || existing.createdAt) | date:'MM-dd HH:mm' }} 提交</span>
+              <span class="num">{{ (existing.submittedAt || existing.createdAt) | fmtDate:'detail' }} 提交</span>
             }
           </div>
           @if (existing.reviewComment) { <p>医护留言：{{ existing.reviewComment }}</p> }
@@ -28,59 +29,80 @@
       <div class="form-panel">
         <div class="card-head"><span class="ico-block blue" aria-hidden="true"><ui-icon name="clipboard" /></span><span class="card-head-main"><strong>{{ existing && canEdit ? '修改并重新提交' : '填写问卷' }}</strong><small>逐项填写，提交后由医护审核</small></span></div>
         <div class="field">
-          <label for="pq-surgery">关联手术</label>
-          <select id="pq-surgery" [(ngModel)]="operId" (ngModelChange)="onSurgeryChange()" class="sel" [disabled]="submitting">
+          <label for="pq-surgery">关联手术<span class="req" aria-hidden="true">*</span></label>
+          <select id="pq-surgery" [(ngModel)]="operId" (ngModelChange)="onSurgeryChange()" class="sel" [disabled]="submitting"
+            [class.field-invalid]="!!error && !operId"
+            [attr.aria-invalid]="!!error && !operId ? true : null">
             @for (s of surgeries; track s.operId) {
-              <option [value]="s.operId">{{ s.operName || '手术' }}（{{ s.planTime ? (s.planTime | date:'yyyy-MM-dd HH:mm') : '时间待确认' }}）</option>
+              <option [value]="s.operId">{{ s.operName || '手术' }}（{{ s.planTime ? (s.planTime | fmtDate:'detail') : '时间待确认' }}）</option>
             }
           </select>
         </div>
         <div class="field">
-          <label for="pq-allergy">过敏史（药物/食物等，没有填“无”）</label>
-          <textarea id="pq-allergy" [(ngModel)]="answers.allergy" rows="2" [disabled]="submitting || !canEdit"
-            [class.field-invalid]="!!error && !(answers.allergy || '').trim()"
-            [attr.aria-invalid]="!!error && !(answers.allergy || '').trim() ? true : null"
+          <label for="pq-allergy">过敏史（药物/食物等，没有填“无”）<span class="req" aria-hidden="true">*</span></label>
+          <textarea id="pq-allergy" [(ngModel)]="answers.allergy" maxlength="500" rows="2" [disabled]="submitting || !canEdit"
+            [class.field-invalid]="!!error && (!(answers.allergy || '').trim() || (answers.allergy || '').trim().length > 500)"
+            [attr.aria-invalid]="!!error && (!(answers.allergy || '').trim() || (answers.allergy || '').trim().length > 500) ? true : null"
             placeholder="如：青霉素过敏；无过敏请填“无”"></textarea>
+          <div class="char-count" [class.over]="(answers.allergy || '').trim().length > 500">{{ (answers.allergy || '').trim().length }} / 500 字</div>
         </div>
         <div class="field">
-          <label for="pq-medication">长期用药（没有填“无”）</label>
-          <textarea id="pq-medication" [(ngModel)]="answers.medication" rows="2" [disabled]="submitting || !canEdit"
-            [class.field-invalid]="!!error && !(answers.medication || '').trim()"
-            [attr.aria-invalid]="!!error && !(answers.medication || '').trim() ? true : null"
+          <label for="pq-medication">长期用药（没有填“无”）<span class="req" aria-hidden="true">*</span></label>
+          <textarea id="pq-medication" [(ngModel)]="answers.medication" maxlength="500" rows="2" [disabled]="submitting || !canEdit"
+            [class.field-invalid]="!!error && (!(answers.medication || '').trim() || (answers.medication || '').trim().length > 500)"
+            [attr.aria-invalid]="!!error && (!(answers.medication || '').trim() || (answers.medication || '').trim().length > 500) ? true : null"
             placeholder="如：降压药每日一片；抗凝药请注明名称"></textarea>
+          <div class="char-count" [class.over]="(answers.medication || '').trim().length > 500">{{ (answers.medication || '').trim().length }} / 500 字</div>
         </div>
         <div class="field">
-          <label for="pq-fasting">禁食情况</label>
-          <textarea id="pq-fasting" [(ngModel)]="answers.fasting" rows="2" [disabled]="submitting || !canEdit"
-            [class.field-invalid]="!!error && !(answers.fasting || '').trim()"
-            [attr.aria-invalid]="!!error && !(answers.fasting || '').trim() ? true : null"
+          <label for="pq-fasting">禁食情况<span class="req" aria-hidden="true">*</span></label>
+          <textarea id="pq-fasting" [(ngModel)]="answers.fasting" maxlength="200" rows="2" [disabled]="submitting || !canEdit"
+            [class.field-invalid]="!!error && (!(answers.fasting || '').trim() || (answers.fasting || '').trim().length > 200)"
+            [attr.aria-invalid]="!!error && (!(answers.fasting || '').trim() || (answers.fasting || '').trim().length > 200) ? true : null"
             placeholder="如：昨晚 22 点后未进食，今早 6 点喝了少量水"></textarea>
+          <div class="char-count" [class.over]="(answers.fasting || '').trim().length > 200">{{ (answers.fasting || '').trim().length }} / 200 字</div>
         </div>
         <div class="field">
-          <label for="pq-smoking">吸烟饮酒</label>
-          <textarea id="pq-smoking" [(ngModel)]="answers.smoking" rows="2" [disabled]="submitting || !canEdit"
-            [class.field-invalid]="!!error && !(answers.smoking || '').trim()"
-            [attr.aria-invalid]="!!error && !(answers.smoking || '').trim() ? true : null"
+          <label for="pq-smoking">吸烟饮酒<span class="req" aria-hidden="true">*</span></label>
+          <textarea id="pq-smoking" [(ngModel)]="answers.smoking" maxlength="200" rows="2" [disabled]="submitting || !canEdit"
+            [class.field-invalid]="!!error && (!(answers.smoking || '').trim() || (answers.smoking || '').trim().length > 200)"
+            [attr.aria-invalid]="!!error && (!(answers.smoking || '').trim() || (answers.smoking || '').trim().length > 200) ? true : null"
             placeholder="如：不吸烟不饮酒；或每日吸烟约 10 支"></textarea>
+          <div class="char-count" [class.over]="(answers.smoking || '').trim().length > 200">{{ (answers.smoking || '').trim().length }} / 200 字</div>
         </div>
         <div class="field">
-          <label for="pq-chronic">慢性病（高血压/糖尿病等，没有填“无”）</label>
-          <textarea id="pq-chronic" [(ngModel)]="answers.chronic" rows="2" [disabled]="submitting || !canEdit"
-            [class.field-invalid]="!!error && !(answers.chronic || '').trim()"
-            [attr.aria-invalid]="!!error && !(answers.chronic || '').trim() ? true : null"
+          <label for="pq-chronic">慢性病（高血压/糖尿病等，没有填“无”）<span class="req" aria-hidden="true">*</span></label>
+          <textarea id="pq-chronic" [(ngModel)]="answers.chronic" maxlength="500" rows="2" [disabled]="submitting || !canEdit"
+            [class.field-invalid]="!!error && (!(answers.chronic || '').trim() || (answers.chronic || '').trim().length > 500)"
+            [attr.aria-invalid]="!!error && (!(answers.chronic || '').trim() || (answers.chronic || '').trim().length > 500) ? true : null"
             placeholder="如：高血压 5 年，血糖控制尚可"></textarea>
+          <div class="char-count" [class.over]="(answers.chronic || '').trim().length > 500">{{ (answers.chronic || '').trim().length }} / 500 字</div>
         </div>
         <div class="field">
           <label for="pq-note">补充说明（选填）</label>
-          <textarea id="pq-note" [(ngModel)]="answers.note" rows="3" [disabled]="submitting || !canEdit"
+          <textarea id="pq-note" [(ngModel)]="answers.note" maxlength="1000" rows="3" [disabled]="submitting || !canEdit"
+            [class.field-invalid]="!!error && (answers.note || '').trim().length > 1000"
+            [attr.aria-invalid]="!!error && (answers.note || '').trim().length > 1000 ? true : null"
             placeholder="其他想提前告诉医护的情况"></textarea>
+          <div class="char-count" [class.over]="(answers.note || '').trim().length > 1000">{{ (answers.note || '').trim().length }} / 1000 字</div>
         </div>
         <p class="self-report-note">以上为患者自报信息，不能代替医护问诊与术前评估；紧急情况请直接联系病房医护。</p>
         @if (error) { <p class="error" role="alert">{{ error }}</p> }
         @if (submitted) { <p class="ok-tip" role="status">已提交，等待医护审核</p> }
         @if (canEdit) {
-          <button class="btn" type="button" [disabled]="submitting || !operId" (click)="submit()">
-            {{ submitting ? '提交中…' : (existing ? '重新提交' : '提交问卷') }}</button>
+          @if (!confirmSubmit) {
+            <button class="btn" type="button" [disabled]="submitting || !operId" (click)="askSubmit()">
+              {{ existing ? '重新提交' : '提交问卷' }}</button>
+          } @else {
+            <div class="confirm-box" role="alert">
+              <p>确认{{ existing ? '重新提交' : '提交' }}问卷？提交后等待医护审核，审核期间不能修改；如需补充，医护会退回留言。</p>
+              <div class="confirm-actions">
+                <button type="button" class="cancel-btn" [disabled]="submitting" (click)="confirmSubmit=false">取消</button>
+                <button type="button" class="btn" [disabled]="submitting || !operId" (click)="submit()">
+                  {{ submitting ? '提交中…' : '确认提交' }}</button>
+              </div>
+            </div>
+          }
         }
       </div>
     }

@@ -9,14 +9,20 @@ Page({
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   setStage(e) { this.setData({ stage: e.currentTarget.dataset.k }); this.load(); },
   async load() {
-    this.setData({ loading: true, error: '' });
+    // 筛选请求序号：快速切换阶段时旧响应不覆盖新筛选结果
+    const seq = (this._seq = (this._seq || 0) + 1);
+    if (!this._loaded) this.setData({ loading: true, error: '' }); // loading 仅首载，切换/返回保留旧列表
     try {
       const data = await api.education(this.data.stage);
+      if (seq !== this._seq) return;
       const list = ((data && data.items) || data || []).map(it => Object.assign({}, it, {
-        stageLabel: fmt.stageLabel(it.stage), updatedText: it.updatedAt ? fmt.fmtDate(it.updatedAt) : ''
+        stageLabel: fmt.stageLabel(it.stage), updatedText: it.updatedAt ? fmt.fmtList(it.updatedAt, '') : ''
       }));
-      this.setData({ loading: false, list: Array.isArray(list) ? list : [] });
-    } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
+      this._loaded = true;
+      this.setData({ loading: false, error: '', list: Array.isArray(list) ? list : [] });
+    } catch (e) { if (seq !== this._seq) return;
+      if (this._loaded) this.setData({ loading: false }); // 保留旧列表
+      else this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
   readAloud(e) {
     // 小程序无内置中文 TTS：退回文字版并展开全文，不假装朗读

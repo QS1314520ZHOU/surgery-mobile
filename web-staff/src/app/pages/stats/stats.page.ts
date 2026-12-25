@@ -1,14 +1,16 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService, QualityIssue, RateValue, StatsData, StatsDays, StatsMetric } from '../../core/api.service';
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
+import { DayLabelPipe, DetailDatePipe, InitialLabelPipe, ListDatePipe, RoomLabelPipe, formatDay, lengthError, percentLabel, turnoverLabel as formatTurnover } from '../../core/format';
+import { cacheGet, cacheSet } from '../../core/page-cache';
 
 @Component({
   selector: 'app-stats',
-  imports: [DatePipe, DecimalPipe, FormsModule, BottomNavComponent, IconComponent],
+  imports: [DayLabelPipe, DetailDatePipe, InitialLabelPipe, ListDatePipe, RoomLabelPipe, DecimalPipe, FormsModule, BottomNavComponent, IconComponent],
   templateUrl: './stats.page.html',
   styleUrl: './stats.page.scss',
 })
@@ -45,11 +47,17 @@ export class StatsPage implements OnInit {
   issueSubmittingId = '';
   issueFeedback = '';
   issueActionError = '';
+  invalidField = '';
+  issueInvalidId = '';
   private issueSeq = 0;
 
   ngOnInit(): void {
     const raw = Number(this.route.snapshot.queryParamMap.get('days'));
     if (raw === 7 || raw === 14 || raw === 30) this.days = raw;
+    const cached = cacheGet<StatsData>(`stats:${this.days}`);
+    if (cached) this.data = cached;
+    const cachedIssues = cacheGet<QualityIssue[]>(`stats-issues:${this.issueStatus}`);
+    if (cachedIssues) this.issues = cachedIssues;
     this.load();
     this.loadIssues();
   }
@@ -68,13 +76,15 @@ export class StatsPage implements OnInit {
 
   load(): void {
     const seq = ++this.seq;
+    const cached = cacheGet<StatsData>(`stats:${this.days}`);
+    if (cached) this.data = cached;
     this.loading = true;
     this.error = '';
     this.api.stats(this.days).subscribe({
       next: (res) => {
         if (seq !== this.seq) return;
         this.loading = false;
-        if (res.code === 0) this.data = res.data;
+        if (res.code === 0) { this.data = res.data; cacheSet(`stats:${this.days}`, this.data); }
         else this.error = res.message || '加载失败';
       },
       error: (err) => {
@@ -83,6 +93,14 @@ export class StatsPage implements OnInit {
         this.error = err?.error?.message || '加载失败，请检查网络后重试';
       },
     });
+  }
+
+  countLabel(v: unknown): string {
+    return typeof v === 'number' && Number.isFinite(v) ? String(v) : '—';
+  }
+
+  countValue(v: unknown): number {
+    return typeof v === 'number' && Number.isFinite(v) ? v : 0;
   }
 
   maxDaily(): number {
@@ -99,13 +117,12 @@ export class StatsPage implements OnInit {
   metricPercent(m: StatsMetric): string {
     if (!m.denominator) return '—';
     const rate = typeof m.rate === 'number' ? m.rate : (m.numerator ?? 0) / m.denominator;
-    const pct = rate <= 1 ? rate * 100 : rate;
-    return `${pct.toFixed(1)}%`;
+    return percentLabel(rate);
   }
 
   metricFraction(m: StatsMetric): string {
     if (!m.denominator) return '分母为 0，暂不计算';
-    return `${m.numerator ?? 0} / ${m.denominator}`;
+    return `${m.numerator ?? '—'} / ${m.denominator}`;
   }
 
   /** 取消原因占比：优先后端 rate，缺失时按取消总数推导。 */
@@ -115,24 +132,23 @@ export class StatsPage implements OnInit {
       const total = (this.data?.cancelReasons || []).reduce((s, c) => s + (c.count || 0), 0);
       r = total > 0 ? count / total : null;
     }
-    if (r === null) return '—';
-    const pct = r <= 1 ? r * 100 : r;
-    return `${pct.toFixed(1)}%`;
+    return percentLabel(r);
   }
 
   periodLabel(): string {
     const meta = this.data?.meta;
-    if (meta?.from && meta?.to) return `${meta.from} 至 ${meta.to}`;
-    if (meta?.period) return meta.period;
+    if (meta?.from && meta?.to) return `${formatDay(meta.from)} 至 ${formatDay(meta.to)}`;
+    if (meta?.period) {
+      // 后端周期串中的原始日期统一格式化，不直出。
+      return meta.period.replace(/\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?/g,
+        (d) => formatDay(d));
+    }
     return `近 ${meta?.days ?? this.days} 天`;
   }
 
   /** 将后端 rate（0-1 / 百分比 / 带分子分母对象）统一成百分比文案。 */
   ratePercent(value: RateValue | undefined, fallbackNum: number, fallbackDen: number): string {
-    const rate = this.rawRate(value, fallbackNum, fallbackDen);
-    if (rate === null) return '—';
-    const pct = rate <= 1 ? rate * 100 : rate;
-    return `${pct.toFixed(1)}%`;
+    return percentLabel(this.rawRate(value, fallbackNum, fallbackDen));
   }
 
   rateDetail(value: RateValue | undefined, fallbackNum: number, fallbackDen: number): string {
@@ -158,7 +174,7 @@ export class StatsPage implements OnInit {
 
   // ---- 手术间利用率 / 趋势 ----
   turnoverLabel(v: number | null | undefined): string {
-    return typeof v === 'number' ? `${v.toFixed(0)} 分钟` : '—';
+    return formatTurnover(v);
   }
 
   private trendPct(v: number | null | undefined): number | null {
@@ -188,20 +204,21 @@ export class StatsPage implements OnInit {
   }
 
   trendPointLabel(v: number | null | undefined): string {
-    const pct = this.trendPct(v);
-    return pct === null ? '—' : `${pct.toFixed(1)}%`;
+    return percentLabel(v);
   }
 
   // ---- 质控整改 ----
   loadIssues(): void {
     const seq = ++this.issueSeq;
+    const cached = cacheGet<QualityIssue[]>(`stats-issues:${this.issueStatus}`);
+    if (cached) this.issues = cached;
     this.issuesLoading = true;
     this.issuesError = '';
     this.api.qualityIssues(this.issueStatus).subscribe({
       next: (res) => {
         if (seq !== this.issueSeq) return;
         this.issuesLoading = false;
-        if (res.code === 0) this.issues = res.data.list || [];
+        if (res.code === 0) { this.issues = res.data.list || []; cacheSet(`stats-issues:${this.issueStatus}`, this.issues); }
         else this.issuesError = res.message || '整改问题加载失败';
       },
       error: (err) => {
@@ -237,6 +254,17 @@ export class StatsPage implements OnInit {
 
   createIssue(): void {
     if (this.creatingIssue) return;
+    const checks: [string, string, number, string][] = [
+      ['title', this.newIssue.title, 200, '问题标题'],
+      ['assignee', this.newIssue.assignee, 50, '整改责任人'],
+      ['category', this.newIssue.category, 50, '关联指标/分类'],
+      ['description', this.newIssue.description, 1000, '问题描述'],
+    ];
+    for (const [field, value, max, label] of checks) {
+      const over = lengthError(value, max, label);
+      if (over) { this.invalidField = field; this.issueActionError = over; return; }
+    }
+    this.invalidField = '';
     const title = this.newIssue.title.trim();
     if (!title) {
       this.issueActionError = '请填写质控问题标题。';
@@ -276,8 +304,11 @@ export class StatsPage implements OnInit {
 
   rectify(issue: QualityIssue): void {
     if (this.issueSubmittingId) return;
+    const over = lengthError(this.issueDrafts[issue.id], 1000, '整改说明');
+    if (over) { this.issueInvalidId = issue.id; this.issueActionError = over; return; }
     const note = (this.issueDrafts[issue.id] || '').trim();
     if (!note) {
+      this.issueInvalidId = issue.id;
       this.issueActionError = '请填写整改说明后再提交。';
       return;
     }
@@ -307,8 +338,11 @@ export class StatsPage implements OnInit {
 
   reviewIssue(issue: QualityIssue, result: 'closed' | 'reopen'): void {
     if (this.issueSubmittingId) return;
+    const over = lengthError(this.issueDrafts[issue.id], 1000, '复核意见');
+    if (over) { this.issueInvalidId = issue.id; this.issueActionError = over; return; }
     const comment = (this.issueDrafts[issue.id] || '').trim();
     if (result === 'reopen' && !comment) {
+      this.issueInvalidId = issue.id;
       this.issueActionError = '退回整改时请填写复核意见。';
       return;
     }

@@ -44,7 +44,7 @@
     <view wx:if="{{item.transferredFrom}}" class="info-line"><text class="i-k">转交</text>
       <text class="i-v">由 {{item.transferredFrom}} 转交</text></view>
     <view wx:if="{{item.processedBy}}" class="info-line"><text class="i-k">处理</text>
-      <text class="i-v">{{item.processedBy}} {{item.processedAt || ''}}</text></view>
+      <text class="i-v">{{item.processedBy}} {{item.processedText}}</text></view>
     <view wx:if="{{item.operId || item.status !== 'processed'}}" class="btn-row">
       <button wx:if="{{item.operId}}" class="btn sm ghost" disabled="{{item.busy}}" data-index="{{index}}" bindtap="openPatient" hover-class="is-hover" hover-stay-time="80">查看患者</button>
       <block wx:if="{{item.status !== 'processed'}}">

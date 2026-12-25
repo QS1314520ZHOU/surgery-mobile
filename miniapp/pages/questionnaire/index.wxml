@@ -1,6 +1,6 @@
 
 <view class="page {{fontClass}}">
-  <view wx:if="{{loading}}" class="state loading">加载中…</view>
+  <view wx:if="{{loading && !surgeries.length}}" class="state loading">加载中…</view>
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!surgeries.length}}"><view class="empty"><view class="ico lg g">✎</view><view class="et">暂无手术安排</view><view class="ed">排班确定后，可在这里填写术前问卷。</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" data-url="/pages/education/index" bindtap="goPage">先看健康宣教</button></view></view>
   <block wx:else>
@@ -19,9 +19,10 @@
         </picker></view>
       <view class="group-title gt"><text class="ico ico-sm b">☰</text><text>健康情况</text></view>
       <view wx:for="{{fields}}" wx:key="key" class="field form-block q-field">
-        <view class="q-head"><text class="num-badge">{{index + 1}}</text><label class="q-label">{{item.label}}</label></view>
+        <view class="q-head"><text class="num-badge">{{index + 1}}</text><label class="q-label">{{item.label}}<text wx:if="{{item.required}}" class="req"> *</text></label></view>
         <textarea class="input area {{missing[item.key] ? 'err' : ''}}" value="{{answers[item.key]}}" data-key="{{item.key}}"
-          bindinput="input" maxlength="500" placeholder="{{item.ph}}" placeholder-class="ph" disabled="{{!canEdit || submitting}}" />
+          bindinput="input" maxlength="1000" placeholder="{{item.ph}}" placeholder-class="ph" disabled="{{!canEdit || submitting}}" />
+        <view class="len-hint {{item.len > 500 ? 'over' : ''}}">{{item.len}}/500</view>
       </view>
       <view wx:if="{{formError}}" class="form-error"><text class="form-error-text">{{formError}}</text></view>
       <button hover-class="btn-hover" hover-stay-time="80" wx:if="{{canEdit}}" class="btn submit" loading="{{submitting}}" disabled="{{submitting}}"

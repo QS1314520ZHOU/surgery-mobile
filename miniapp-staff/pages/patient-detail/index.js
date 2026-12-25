@@ -20,36 +20,51 @@ Page({
     docTypes: DOC_TYPES, docType: '', doc: null, docLoading: false, docError: '',
     questionnaire: null, qRows: [], qError: '', qComment: '', qBusy: '',
     summary: '', summarySources: [], summaryMeta: '', summaryError: '', summaryBusy: '', aiDraft: '', aiMode: '', aiModel: '',
-    reviewComment: '', prep: null, prepHistory: [], prepError: '', prepItems: [{ title: '', detail: '' }], prepBusy: false
+    reviewComment: '', prep: null, prepHistory: [], prepError: '', prepItems: [{ title: '', detail: '' }], prepBusy: false,
+    qCommentInvalid: false, reviewCommentInvalid: false, prepTitleInvalid: false, summaryInvalid: false
   },
   onLoad(options) { this.setData({ operId: options.operId || '' }); },
   onShow() { if (api.ensureLogin() && this.data.operId) this.loadAll(); },
   onPullDownRefresh() { this.loadAll().then(() => wx.stopPullDownRefresh()); },
   async loadAll() {
-    this.setData({ loading: true, error: '' });
+    const seq = (this._seq = (this._seq || 0) + 1);
+    const hasOld = !!this.data.detail;
+    // 返回时保留旧数据后台刷新，不整页闪 loading
+    this.setData({ loading: !hasOld, error: '' });
     try {
       const d = await api.patientDetail(this.data.operId);
+      if (seq !== this._seq) return; // 后发先至不覆盖
       const p = (d && d.patient) || {}, s = (d && d.schedule) || {}, a = (d && d.applied) || {};
       const basicRows = kvRows(Object.assign({}, p, s, a), {
         name: '姓名', sex: '性别', strAge: '年龄', visitID: '住院号', srcDeptName: '科室',
         shuQianZhenDuan: '术前诊断', operName: '手术名称', mazuiMethod: '麻醉方式',
         operRoom: '手术间', planTime: '计划时间', asa: 'ASA', BMI: 'BMI'
       }).map(r => {
-        if (r.label === '计划时间') return { label: r.label, value: fmt.fmtTime(r.value) };
+        // 详情口径 yyyy-MM-dd HH:mm；手术间统一「X号手术间」
+        if (r.label === '计划时间') return { label: r.label, value: fmt.fmtDateTime(r.value, '待定') };
+        if (r.label === '手术间') return { label: r.label, value: fmt.roomLabel(r.value) };
         if (r.label === '性别') return { label: r.label, value: fmt.sexLabel(r.value) || r.value };
         return r;
       });
       const nodes = (((d || {}).timeline || {}).nodes || []).map(n =>
-        Object.assign({}, n, { timeText: n.time ? fmt.fmtTime(n.time) : '' }));
+        Object.assign({}, n, { timeText: n.time ? fmt.fmtTimeline(n.time) : '' }));
       this.setData({ loading: false, detail: d || {}, basicRows, nodes,
         phaseLabel: ((d || {}).timeline || {}).phaseLabel || '' });
-    } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); return; }
+    } catch (e) {
+      if (seq !== this._seq) return;
+      if (hasOld) { this.setData({ loading: false });
+        wx.showToast({ title: '刷新失败，显示上次数据', icon: 'none', duration: 2500 }); }
+      else this.setData({ loading: false, error: e.message || '加载失败' });
+      return;
+    }
     // 以下区块独立加载，失败不阻断详情
     this.loadCompleteness(); this.loadChecks(); this.loadQuestionnaire(); this.loadSummary(); this.loadPrep();
   },
   async loadCompleteness() {
+    const seq = (this._compSeq = (this._compSeq || 0) + 1);
     try {
       const c = await api.completeness(this.data.operId);
+      if (seq !== this._compSeq) return;
       const items = ((c && c.items) || []).map(i => Object.assign({}, i, {
         statusLabel: i.status === 'ok' ? '已齐全' : i.status === 'missing' ? '缺项' : '待确认',
         tagClass: i.status === 'ok' ? 'mint' : i.status === 'missing' ? 'amber' : 'grey'
@@ -57,19 +72,23 @@ Page({
       const ok = c && c.okCount != null ? c.okCount : items.filter(i => i.status === 'ok').length;
       const total = c && c.total != null ? c.total : items.length;
       const missing = ((c && c.missing) || []).map(m => typeof m === 'string' ? m : (m.label || m.key)).filter(Boolean);
-      this.setData({ completeness: { items, ok, total, percent: total ? Math.round(ok / total * 100) : 0 },
+      this.setData({ completeness: { items, ok: fmt.fmtCount(ok), total: fmt.fmtCount(total),
+          percent: total ? Math.round(ok / total * 1000) / 10 : 0,
+          percentText: total ? fmt.fmtRate(ok / total) : '—' },
         missingText: missing.join('、'), completenessError: '' });
     } catch (e) { this.setData({ completenessError: e.message || '资料完整性加载失败' }); }
   },
   async loadChecks() {
+    const seq = (this._checksSeq = (this._checksSeq || 0) + 1);
     try {
       const data = await api.checks(this.data.operId);
+      if (seq !== this._checksSeq) return;
       const saved = {};
       ((data && data.list) || []).forEach(c => { saved[c.item] = c; });
       const checks = CHECK_ITEMS.map(item => {
         const c = saved[item] || {};
         return { item, checked: !!c.checked, staffName: c.staffName || '',
-          timeText: c.updatedAt ? fmt.fmtTime(c.updatedAt) : '', busy: false };
+          timeText: c.updatedAt ? fmt.fmtDateTime(c.updatedAt, '') : '', busy: false };
       });
       this.setData({ checks, checksError: '' });
     } catch (e) { this.setData({ checksError: e.message || '核查加载失败' }); }
@@ -92,73 +111,95 @@ Page({
   },
   async loadDoc(e) {
     const type = e.currentTarget.dataset.type;
-    this.setData({ docType: type, docLoading: true, docError: '', doc: null });
+    const seq = (this._docSeq = (this._docSeq || 0) + 1);
+    // 同类型重查保留旧文书后台刷新；切换类型清空，避免张冠李戴
+    const keep = this.data.docType === type && !!this.data.doc;
+    this.setData({ docType: type, docLoading: !keep, docError: '', doc: keep ? this.data.doc : null });
     try {
       const doc = await api.document(this.data.operId, type);
+      if (seq !== this._docSeq) return; // 后发先至不覆盖
       const d = doc || {};
       const rows = (d.sections || []).reduce((n, sec) => n + ((sec.rows || []).filter(r => r.value).length), 0);
       this.setData({ docLoading: false, doc: d, docEmpty: !!d.found && rows === 0,
         docMeta: '来源：' + (d.source || '原手术麻醉系统文书（只读）') + ' · 更新时间：' +
-          (d.updatedAt ? fmt.fmtTime(d.updatedAt) : '未记录') +
+          (d.updatedAt ? fmt.fmtDateTime(d.updatedAt, '未记录') : '未记录') +
           (d.updatedAtField ? '（字段 ' + d.updatedAtField + '）' : '') +
-          (d.createdAt ? ' · 创建：' + fmt.fmtTime(d.createdAt) : '') });
-    } catch (err) { this.setData({ docLoading: false, docError: err.message || '文书加载失败' }); }
+          (d.createdAt ? ' · 创建：' + fmt.fmtDateTime(d.createdAt, '') : '') });
+    } catch (err) {
+      if (seq !== this._docSeq) return;
+      this.setData({ docLoading: false, docError: err.message || '文书加载失败' });
+    }
   },
   async loadQuestionnaire() {
+    const seq = (this._qSeq = (this._qSeq || 0) + 1);
     try {
       const q = await api.questionnaire(this.data.operId);
+      if (seq !== this._qSeq) return;
       const rows = Object.keys(Q_LABELS)
         .filter(k => q && q[k] != null && q[k] !== '')
         .map(k => ({ label: Q_LABELS[k], value: String(q[k]) }));
-      this.setData({ questionnaire: q || {}, qRows: rows, qError: '',
-        qStatusLabel: fmt.reviewStatusLabel(q && q.reviewStatus) || (rows.length ? '待审核' : ''),
-        qComment: (q && (q.reviewComment || q.comment)) || '' });
+      const patch = { questionnaire: q || {}, qRows: rows, qError: '',
+        qStatusLabel: fmt.reviewStatusLabel(q && q.reviewStatus) || (rows.length ? '待审核' : '') };
+      // 后台刷新不冲掉正在编辑的审核意见
+      if (!this._qCommentDirty) patch.qComment = (q && (q.reviewComment || q.comment)) || '';
+      this.setData(patch);
     } catch (e) { this.setData({ qError: e.message || '问卷加载失败' }); }
   },
-  onQComment(e) { this.setData({ qComment: e.detail.value }); },
+  onQComment(e) { this._qCommentDirty = true; this.setData({ qComment: e.detail.value, qCommentInvalid: false }); },
   async reviewQuestionnaire(e) {
     if (this.data.qBusy) return;
     const status = e.currentTarget.dataset.status;
     if (status === 'need_more' && !this.data.qComment.trim()) {
+      this.setData({ qCommentInvalid: true });
       wx.showToast({ title: '请填写需补充说明', icon: 'none', duration: 2500 }); return;
     }
+    const qLenErr = fmt.lenError(this.data.qComment.trim(), 500, '审核意见');
+    if (qLenErr) { this.setData({ qCommentInvalid: true });
+      wx.showToast({ title: qLenErr, icon: 'none', duration: 2500 }); return; }
     this.setData({ qBusy: status });
     try {
       await api.reviewQuestionnaire(this.data.operId, status, this.data.qComment.trim());
+      this._qCommentDirty = false;
       wx.showToast({ title: status === 'reviewed' ? '已审核通过' : '已退回补充' });
       this.loadQuestionnaire();
     } catch (err) { wx.showToast({ title: err.message || '审核失败', icon: 'none', duration: 2500 }); }
     this.setData({ qBusy: '' });
   },
   async loadPrep() {
+    const seq = (this._prepSeq = (this._prepSeq || 0) + 1);
     try {
       const p = await api.prepPublish(this.data.operId);
+      if (seq !== this._prepSeq) return;
       const cur = (p && p.current) || {};
       const history = ((p && p.history) || []).map(h => Object.assign({}, h, {
-        publishedText: h.publishedAt ? fmt.fmtTime(h.publishedAt) : '',
+        versionText: fmt.versionLabel(h.version),
+        publishedText: h.publishedAt ? fmt.fmtDateTime(h.publishedAt, '') : '',
         ackText: h.patientAckStatus === 'acknowledged'
-          ? '患者已确认' + (h.patientAckAt ? ' ' + fmt.fmtTime(h.patientAckAt) : '') + '（未读 ' + (h.unreadCount || 0) + '）'
-          : '患者尚未确认（未读 ' + (h.unreadCount == null ? 1 : h.unreadCount) + '）',
+          ? '患者已确认' + (h.patientAckAt ? ' ' + fmt.fmtDateTime(h.patientAckAt, '') : '') + '（未读 ' + fmt.fmtCount(h.unreadCount) + '）'
+          : '患者尚未确认（未读 ' + (h.unreadCount == null ? '—' : fmt.fmtCount(h.unreadCount)) + '）',
         itemsText: (h.items || []).map(i => i.title).filter(Boolean).join('、')
       }));
       this.setData({ prep: p || {}, prepError: '', prepHistory: history,
-        prepAckText: (p && p.version ? '当前版本 v' + p.version + ' · ' : '') +
+        prepAckText: (p && p.version ? '当前' + fmt.versionLabel(p.version) + ' · ' : '') +
           (cur.patientAckStatus === 'acknowledged' || (p && p.patientAckAt)
-            ? '患者已确认 ' + fmt.fmtTime(cur.patientAckAt || p.patientAckAt) + '（未读 ' + (cur.unreadCount || 0) + '）'
-            : '患者尚未确认（未读 ' + (cur.unreadCount == null ? 1 : cur.unreadCount) + '）') });
+            ? '患者已确认 ' + fmt.fmtDateTime(cur.patientAckAt || p.patientAckAt, '') + '（未读 ' + fmt.fmtCount(cur.unreadCount) + '）'
+            : '患者尚未确认（未读 ' + (cur.unreadCount == null ? '—' : fmt.fmtCount(cur.unreadCount)) + '）') });
     } catch (e) { this.setData({ prepError: e.message || '准备发布加载失败' }); }
   },
   onPrepItem(e) {
     const items = this.data.prepItems.slice();
     items[e.currentTarget.dataset.index][e.currentTarget.dataset.field] = e.detail.value;
-    this.setData({ prepItems: items });
+    this.setData({ prepItems: items, prepTitleInvalid: false });
   },
   addPrepItem() { this.setData({ prepItems: this.data.prepItems.concat([{ title: '', detail: '' }]) }); },
   async publishPrep() {
     const items = this.data.prepItems.filter(i => i.title.trim())
       .map(i => ({ title: i.title.trim(), detail: i.detail.trim() }));
     if (this.data.prepBusy) return;
-    if (!items.length) { wx.showToast({ title: '至少填写一条准备事项', icon: 'none', duration: 2500 }); return; }
+    if (!items.length) { this.setData({ prepTitleInvalid: true });
+      wx.showToast({ title: '至少填写一条准备事项', icon: 'none', duration: 2500 }); return; }
+    const prepLenErr = items.map(i => fmt.lenError(i.detail, 500, '事项说明')).filter(Boolean)[0] || '';
+    if (prepLenErr) { wx.showToast({ title: prepLenErr, icon: 'none', duration: 2500 }); return; }
     this.setData({ prepBusy: true });
     try {
       await api.publishPrep(this.data.operId, items);
@@ -169,22 +210,28 @@ Page({
     this.setData({ prepBusy: false });
   },
   async loadSummary() {
+    const seq = (this._summarySeq = (this._summarySeq || 0) + 1);
     try {
       const s = await api.summaryDraft(this.data.operId);
-      this.setData({ summary: (s && s.content) || '', summaryError: '',
+      if (seq !== this._summarySeq) return;
+      const patch = { summaryError: '',
         aiDraft: (s && s.aiDraft) || '', aiMode: (s && s.aiMode) || '', aiModel: (s && s.aiModel) || '',
-        summaryMeta: s && s.savedBy ? '保存：' + s.savedBy + ' ' + fmt.fmtTime(s.savedAt) : '',
+        summaryMeta: s && s.savedBy ? '保存：' + s.savedBy + ' ' + fmt.fmtDateTime(s.savedAt, '') : '',
         summaryReview: s && s.reviewStatus ? fmt.reviewStatusLabel(s.reviewStatus) +
-          (s.reviewedBy ? ' · ' + s.reviewedBy : '') : '' });
+          (s.reviewedBy ? ' · ' + s.reviewedBy : '') : '' };
+      // 后台刷新不冲掉未保存的草稿编辑
+      if (!this._summaryDirty) patch.summary = (s && s.content) || '';
+      this.setData(patch);
     } catch (e) { this.setData({ summaryError: e.message || '摘要草稿加载失败' }); }
   },
-  onSummaryInput(e) { this.setData({ summary: e.detail.value }); },
-  onReviewComment(e) { this.setData({ reviewComment: e.detail.value }); },
+  onSummaryInput(e) { this._summaryDirty = true; this.setData({ summary: e.detail.value, summaryInvalid: false }); },
+  onReviewComment(e) { this.setData({ reviewComment: e.detail.value, reviewCommentInvalid: false }); },
   async generateSummary() {
     if (this.data.summaryBusy) return;
     this.setData({ summaryBusy: 'gen' });
     try {
       const s = await api.generateSummary(this.data.operId);
+      this._summaryDirty = true;
       this.setData({ summary: (s && s.draft) || '', summarySources: (s && s.sources) || [],
         aiDraft: (s && s.aiDraft) || '', aiMode: (s && s.aiMode) || '', aiModel: (s && s.aiModel) || '',
         summaryDisclaimer: (s && s.disclaimer) || '草稿需医护审核后使用，不构成医疗结论。' });
@@ -194,15 +241,21 @@ Page({
   },
   adoptAiDraft() {
     if (!this.data.aiDraft) return;
+    this._summaryDirty = true;
     this.setData({ summary: this.data.aiDraft });
     wx.showToast({ title: '已填入编辑区，未自动保存', icon: 'none', duration: 2500 });
   },
   async saveSummary() {
     if (this.data.summaryBusy) return;
-    if (!this.data.summary.trim()) { wx.showToast({ title: '草稿内容为空', icon: 'none', duration: 2500 }); return; }
+    if (!this.data.summary.trim()) { this.setData({ summaryInvalid: true });
+      wx.showToast({ title: '草稿内容为空', icon: 'none', duration: 2500 }); return; }
+    const sumLenErr = fmt.lenError(this.data.summary, 4000, '草稿正文');
+    if (sumLenErr) { this.setData({ summaryInvalid: true });
+      wx.showToast({ title: sumLenErr, icon: 'none', duration: 2500 }); return; }
     this.setData({ summaryBusy: 'save' });
     try {
       await api.saveSummary(this.data.operId, this.data.summary);
+      this._summaryDirty = false;
       wx.showToast({ title: '已保存（待审核）', icon: 'none', duration: 2500 });
       this.loadSummary();
     } catch (e) { wx.showToast({ title: e.message || '保存失败', icon: 'none', duration: 2500 }); }
@@ -212,8 +265,12 @@ Page({
     if (this.data.summaryBusy) return;
     const result = e.currentTarget.dataset.result;
     if (result === 'returned' && !this.data.reviewComment.trim()) {
+      this.setData({ reviewCommentInvalid: true });
       wx.showToast({ title: '请填写退回意见', icon: 'none', duration: 2500 }); return;
     }
+    const revLenErr = fmt.lenError(this.data.reviewComment.trim(), 500, '审核意见');
+    if (revLenErr) { this.setData({ reviewCommentInvalid: true });
+      wx.showToast({ title: revLenErr, icon: 'none', duration: 2500 }); return; }
     this.setData({ summaryBusy: result });
     try {
       await api.reviewSummary(this.data.operId, result, this.data.reviewComment.trim());

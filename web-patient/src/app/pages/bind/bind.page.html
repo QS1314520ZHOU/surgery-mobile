@@ -8,14 +8,14 @@
       <div class="card-head"><span class="ico-block blue" aria-hidden="true"><ui-icon name="user" /></span><span class="card-head-main"><strong>绑定患者信息</strong><small>填写住院号与姓名，再用短信验证码确认</small></span></div>
       <ol class="mini-steps" aria-label="绑定步骤"><li class="cur">填写信息</li><li>短信验证</li><li>进入服务</li></ol>
       <div class="field">
-        <label for="bind-visit">住院号</label>
+        <label for="bind-visit">住院号<span class="req" aria-hidden="true">*</span></label>
         <input id="bind-visit" [(ngModel)]="visitID" placeholder="请输入住院号" inputmode="numeric"
           autocomplete="off" [disabled]="loading"
           [class.field-invalid]="!!error && !visitID.trim()"
           [attr.aria-invalid]="!!error && !visitID.trim() ? true : null" />
       </div>
       <div class="field">
-        <label for="bind-name">姓名</label>
+        <label for="bind-name">姓名<span class="req" aria-hidden="true">*</span></label>
         <input id="bind-name" [(ngModel)]="name" placeholder="患者姓名"
           autocomplete="name" [disabled]="loading"
           [class.field-invalid]="!!error && !name.trim()"
@@ -24,16 +24,22 @@
       <div class="field">
         <label for="bind-idcard">身份证后四位（选填）</label>
         <input id="bind-idcard" [(ngModel)]="idCardLast4" placeholder="如 774X" maxlength="4"
-          autocomplete="off" [disabled]="loading" />
+          autocomplete="off" [disabled]="loading"
+          [class.field-invalid]="!!error && idCardLast4.trim().length > 4"
+          [attr.aria-invalid]="!!error && idCardLast4.trim().length > 4 ? true : null" />
+        <div class="char-count" [class.over]="idCardLast4.trim().length > 4">{{ idCardLast4.trim().length }} / 4 位</div>
       </div>
       <div class="field">
         <label for="bind-sms">短信验证码</label>
         <div class="sms-row">
           <input id="bind-sms" [(ngModel)]="smsCode" placeholder="6 位数字" inputmode="numeric"
-            maxlength="6" autocomplete="one-time-code" [disabled]="loading" />
-          <button class="sms-btn" type="button" [disabled]="smsSending || loading" (click)="sendSms()">
-            {{ smsSending ? '发送中…' : '获取验证码' }}</button>
+            maxlength="6" autocomplete="one-time-code" [disabled]="loading"
+            [class.field-invalid]="!!error && !!smsCode.trim() && !smsCodeValid"
+            [attr.aria-invalid]="!!error && !!smsCode.trim() && !smsCodeValid ? true : null" />
+          <button class="sms-btn" type="button" [disabled]="smsSending || loading || countdown > 0" (click)="sendSms()">
+            {{ smsSending ? '发送中…' : countdown > 0 ? countdown + ' 秒后重发' : '获取验证码' }}</button>
         </div>
+        <div class="char-count" [class.over]="smsCode.trim().length > 6">{{ smsCode.trim().length }} / 6 位</div>
       </div>
       @if (demoCode) {
         <p class="demo-tip num" role="status">演示验证码 {{ demoCode }}（已自动填入）</p>

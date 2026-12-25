@@ -2,27 +2,41 @@ const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const BOXES = [{ key: 'in', label: '收到的' }, { key: 'out', label: '我发出的' }, { key: 'all', label: '全部' }];
 Page({
-  data: { loading: true, error: '', list: [], boxes: BOXES, box: 'in', pendingInCount: 0,
+  data: { loading: true, error: '', list: [], boxes: BOXES, box: 'in', pendingInCount: null,
     onlyUnconfirmed: false, shownList: [], showForm: false, form: { toStaff: '', toStaffId: '', shiftDate: fmt.todayStr(), note: '' },
-    items: [{ title: '', detail: '', priority: 'normal' }], creating: false },
+    items: [{ title: '', detail: '', priority: 'normal' }], creating: false, invalid: {} },
   onLoad(o) { if (o) this.setData({ box: o.box || this.data.box, onlyUnconfirmed: o.unconfirmed === '1' }); },
   onShow() { if (api.ensureLogin()) this.load(); },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   setBox(e) { this.setData({ box: e.currentTarget.dataset.key }); this.load(); },
   async load() {
-    this.setData({ loading: true, error: '' });
+    const seq = (this._seq = (this._seq || 0) + 1);
+    const box = this.data.box;
+    // 同交接箱返回时保留旧数据后台刷新；换箱整页加载
+    const hasOld = this._loadedBox === box && this.data.list.length > 0;
+    this.setData({ loading: !hasOld, error: '' });
     try {
-      const data = await api.handovers(this.data.box);
+      const data = await api.handovers(box);
+      if (seq !== this._seq) return; // 后发先至不覆盖
       const list = ((data && data.list) || []).map(h => {
         const items = (h.items || []).map(it => Object.assign({}, it, {
           confirmed: !!(it.confirmedBy || it.confirmedAt), busy: false }));
         return Object.assign({}, h, { items, timeText: fmt.fmtTime(h.createdAt),
+          avatarText: fmt.firstChar(h.fromStaff, '交'),
+          shiftDateText: fmt.fmtDate(h.shiftDate, '未记录'),
           confirmedCount: items.filter(i => i.confirmed).length,
           done: h.status === 'confirmed' });
       });
-      this.setData({ loading: false, list, pendingInCount: (data && data.pendingInCount) || 0,
+      this._loadedBox = box;
+      this.setData({ loading: false, list,
+        pendingInCount: data && data.pendingInCount != null ? data.pendingInCount : null,
         shownList: this.data.onlyUnconfirmed ? list.filter(h => !h.done) : list });
-    } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
+    } catch (e) {
+      if (seq !== this._seq) return;
+      if (hasOld) { this.setData({ loading: false });
+        wx.showToast({ title: '刷新失败，显示上次数据', icon: 'none', duration: 2500 }); }
+      else this.setData({ loading: false, error: e.message || '加载失败' });
+    }
   },
   toggleUnconfirmed() {
     const onlyUnconfirmed = !this.data.onlyUnconfirmed;
@@ -30,12 +44,12 @@ Page({
       shownList: onlyUnconfirmed ? this.data.list.filter(h => !h.done) : this.data.list });
   },
   toggleForm() { this.setData({ showForm: !this.data.showForm }); },
-  onForm(e) { this.setData({ ['form.' + e.currentTarget.dataset.field]: e.detail.value }); },
+  onForm(e) { this.setData({ ['form.' + e.currentTarget.dataset.field]: e.detail.value, invalid: {} }); },
   onShiftDate(e) { this.setData({ 'form.shiftDate': e.detail.value }); },
   onItem(e) {
     const items = this.data.items.slice();
     items[e.currentTarget.dataset.index][e.currentTarget.dataset.field] = e.detail.value;
-    this.setData({ items });
+    this.setData({ items, invalid: {} });
   },
   togglePriority(e) {
     const items = this.data.items.slice();
@@ -55,8 +69,13 @@ Page({
     const f = this.data.form;
     const items = this.data.items.filter(i => i.title.trim())
       .map(i => ({ title: i.title.trim(), detail: i.detail.trim(), priority: i.priority }));
-    if (!f.toStaff.trim()) { wx.showToast({ title: '请填写接收人', icon: 'none', duration: 2500 }); return; }
-    if (!items.length) { wx.showToast({ title: '至少填写一条交接事项', icon: 'none', duration: 2500 }); return; }
+    if (!f.toStaff.trim()) { this.setData({ invalid: { toStaff: true } });
+      wx.showToast({ title: '请填写接收人', icon: 'none', duration: 2500 }); return; }
+    if (!items.length) { this.setData({ invalid: { itemTitle: true } });
+      wx.showToast({ title: '至少填写一条交接事项', icon: 'none', duration: 2500 }); return; }
+    const lenErr = fmt.lenError(f.note.trim(), 500, '整单备注') ||
+      items.map(i => fmt.lenError(i.detail, 500, '事项说明')).filter(Boolean)[0] || '';
+    if (lenErr) { wx.showToast({ title: lenErr, icon: 'none', duration: 2500 }); return; }
     this.setData({ creating: true });
     try {
       await api.createHandover({ toStaff: f.toStaff.trim(), toStaffId: f.toStaffId.trim() || undefined,

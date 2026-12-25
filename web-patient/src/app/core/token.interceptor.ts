@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { TokenService } from './token.service';
 import { UnreadService } from './unread.service';
+import { PageCacheService } from './page-cache.service';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { TimeoutError, catchError, defer, retry, tap, throwError, timeout, timer } from 'rxjs';
@@ -12,6 +13,7 @@ const GET_RETRY_DELAY_MS = 800;
 export const tokenInterceptor: HttpInterceptorFn = (req, next) => {
   const tokens = inject(TokenService);
   const unread = inject(UnreadService);
+  const pageCache = inject(PageCacheService);
   const router = inject(Router);
   const token = tokens.token;
   // 家属只读接口免登录：不附带患者 token，避免把患者凭证带到分享页请求里。
@@ -22,6 +24,7 @@ export const tokenInterceptor: HttpInterceptorFn = (req, next) => {
   const handle401 = () => {
     // 家属分享页与公开接口的失效状态由页面自行展示，绝不能踢去患者绑定页。
     if (isAuthEntry || isFamilyPublic || router.url.startsWith('/family/')) return;
+    pageCache.clear();
     tokens.clear();
     unread.clear();
     if (!router.url.startsWith('/bind')) void router.navigateByUrl('/bind');

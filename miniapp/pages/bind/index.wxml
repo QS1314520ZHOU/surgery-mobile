@@ -5,19 +5,19 @@
   <view class="card">
     <view class="group-title gt"><text class="ico ico-sm b">✚</text><text>住院信息</text></view>
     <view class="form-block">
-      <view class="field"><label>住院号 *</label>
+      <view class="field"><label>住院号 <text class="req">*</text></label>
         <input class="input {{errVisitID ? 'err' : ''}}" data-k="visitID" bindinput="input" placeholder="请输入住院号" placeholder-class="ph" confirm-type="next" disabled="{{sending || binding}}" /></view>
-      <view class="field"><label>姓名 *</label>
+      <view class="field"><label>姓名 <text class="req">*</text></label>
         <input class="input {{errName ? 'err' : ''}}" data-k="name" bindinput="input" placeholder="请输入姓名" placeholder-class="ph" confirm-type="next" disabled="{{sending || binding}}" /></view>
     </view>
     <view class="group-title gt"><text class="ico ico-sm p">♡</text><text>身份验证</text></view>
     <view class="form-block">
       <view class="field"><label>身份证后四位</label>
-        <input class="input" data-k="idCardLast4" bindinput="input" maxlength="4" type="idcard" placeholder="选填" placeholder-class="ph" confirm-type="next" disabled="{{sending || binding}}" /></view>
+        <input class="input {{errIdCard ? 'err' : ''}}" data-k="idCardLast4" bindinput="input" maxlength="10" type="idcard" placeholder="选填" placeholder-class="ph" confirm-type="next" disabled="{{sending || binding}}" /></view>
       <view class="field"><label>短信验证码</label>
         <view class="sms-row">
-          <input class="input sms-input" data-k="smsCode" bindinput="input" type="number" placeholder="验证码" placeholder-class="ph" confirm-type="done" bindconfirm="bind" disabled="{{binding}}" />
-          <button hover-class="btn-hover" hover-stay-time="80" class="btn ghost sms-btn" loading="{{sending}}" disabled="{{sending}}" bindtap="sendSms">获取验证码</button>
+          <input class="input sms-input {{errSms ? 'err' : ''}}" data-k="smsCode" bindinput="input" maxlength="10" type="number" placeholder="6 位数字验证码" placeholder-class="ph" confirm-type="done" bindconfirm="bind" disabled="{{binding}}" />
+          <button hover-class="btn-hover" hover-stay-time="80" class="btn ghost sms-btn" loading="{{sending}}" disabled="{{sending || countdown > 0}}" bindtap="sendSms">{{countdown > 0 ? countdown + '秒后重试' : '获取验证码'}}</button>
         </view>
         <view wx:if="{{hint}}" class="notice ok hint"><text class="hint-text">{{hint}}</text></view>
       </view>

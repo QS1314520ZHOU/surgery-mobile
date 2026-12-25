@@ -11,7 +11,7 @@
             <div class="bubble-sources">
               来源：
               @for (s of m.sources; track s.title) {
-                <span>{{ s.title }}@if (s.version) { · {{ s.version }} }@if (s.updatedAt) { · <span class="num">{{ s.updatedAt | date: 'yyyy-MM-dd' }}</span> }</span>
+                <span>{{ s.title }}@if (s.version) { · {{ s.version | versionLabel }} }@if (s.updatedAt) { · <span class="num">{{ s.updatedAt | detailDate }}</span> }</span>
               }
             </div>
           }
@@ -22,32 +22,38 @@
       @if (busy) { <p class="bubble chat-busy" role="status">正在查询…</p> }
     </div>
     <form (ngSubmit)="ask(question)">
-      <input name="question" [(ngModel)]="question" maxlength="300" placeholder="输入功能问题" aria-label="功能问题" />
+      <span class="required-mark" aria-hidden="true">*</span>
+      <input name="question" [(ngModel)]="question" maxlength="300" placeholder="输入功能问题 *" aria-label="功能问题"
+        aria-required="true" [attr.aria-invalid]="askError ? true : null" (ngModelChange)="askError = ''" />
       <button class="send" type="submit" [disabled]="busy || !question.trim()">{{ busy ? '发送中…' : '发送' }}</button>
     </form>
+    <p class="char-count">{{ question.length }}/300</p>
+    @if (askError) { <p class="entry-error" role="alert">{{ askError }}</p> }
 
     <section class="knowledge" aria-label="今日工作汇总">
       <h2 class="sec-h"><span class="sec-ico tone-blue"><ui-icon name="clipboard" /></span>今日工作汇总</h2>
-      @if (summaryLoading) {
+      @if (summaryLoading && !workSummary) {
         <div class="state-view knowledge-state" role="status">正在汇总今日事项…</div>
-      } @else if (summaryError) {
+      } @else if (summaryError && !workSummary) {
         <div class="state-view is-error knowledge-state" role="alert">
           <p>{{ summaryError }}</p>
           <button type="button" class="retry-btn" (click)="loadWorkSummary()">重试</button>
         </div>
       } @else if (workSummary) {
+        @if (summaryLoading) { <p class="refreshing-note" role="status">正在更新今日工作汇总…</p> }
+        @if (summaryError) { <p class="entry-error" role="alert">{{ summaryError }}</p> }
         <p class="notice"><strong>{{ workSummary.mode === 'llm' ? 'AI 生成' : '模板汇总' }}</strong>@if (workSummary.model) { · {{ workSummary.model }} }<br>{{ workSummary.mode === 'llm' && workSummary.aiSummary ? workSummary.aiSummary : workSummary.summary }}</p>
         <div class="knowledge-meta">
-          <span>{{ workSummary.date }}</span>
-          <span>待处理 {{ workSummary.pendingCount ?? 0 }}</span>
-          <span>高优先级 {{ workSummary.highPriorityCount ?? 0 }}</span>
-          <span>已超时 {{ workSummary.overdueCount ?? 0 }}</span>
+          <span>{{ workSummary.date | dayLabel }}</span>
+          <span>待处理 {{ workSummary.pendingCount ?? '—' }}</span>
+          <span>高优先级 {{ workSummary.highPriorityCount ?? '—' }}</span>
+          <span>已超时 {{ workSummary.overdueCount ?? '—' }}</span>
         </div>
         <div class="summary-sections">
           @for (s of workSummary.sections || []; track s.key) {
             <a class="summary-section" [routerLink]="summaryLink(s.entry)">
               <strong>{{ s.label }}</strong>
-              <span>{{ s.pendingCount }} 待处理 / 共 {{ s.count }} ›</span>
+              <span>{{ countLabel(s.pendingCount) }} 待处理 / 共 {{ countLabel(s.count) }} ›</span>
             </a>
           } @empty {
             <p class="inline-empty">暂无待处理事项分类。</p>
@@ -63,12 +69,15 @@
       <h2 class="sec-h"><span class="sec-ico tone-violet"><ui-icon name="chart" /></span>自然语言统计</h2>
       <p class="notice">按固定指标查询，如「近7天取消率」「近30天科室手术量」；不生成任意数据库查询。</p>
       <form class="knowledge-form" (ngSubmit)="queryStats()">
+        <span class="required-mark" aria-hidden="true">*</span>
         <input name="statsQuestion" [(ngModel)]="statsQuestion" maxlength="100"
-          placeholder="输入统计问题" aria-label="统计问题" />
-        <button class="send" type="submit" [disabled]="statsQuerying || !statsQuestion.trim()">
+          placeholder="输入统计问题 *" aria-label="统计问题" aria-required="true"
+          [attr.aria-invalid]="statsQueryError ? true : null" (ngModelChange)="statsQueryError = ''" />
+        <button class="send" type="submit" [disabled]="!statsQuestion.trim()">
           {{ statsQuerying ? '查询中…' : '查询' }}
         </button>
       </form>
+      <p class="char-count">{{ statsQuestion.length }}/100</p>
       @if (statsQueryError) { <p class="entry-error" role="alert">{{ statsQueryError }}</p> }
       @if (statsAnswer; as a) {
         @if (a.recognized) {
@@ -82,7 +91,7 @@
           </div>
           @if (a.meta?.period || a.meta?.source) {
             <div class="knowledge-meta">
-              @if (a.meta?.period) { <span>{{ a.meta?.period }}</span> }
+              @if (a.meta?.period) { <span>{{ periodText(a.meta?.period) }}</span> }
               @if (a.meta?.source) { <span>来源：{{ a.meta?.source }}</span> }
             </div>
           }
@@ -92,7 +101,7 @@
           <p class="notice">{{ a.message || '无法识别该统计问题' }}@if (a.parseMode) {（{{ a.parseMode === 'llm' ? 'AI识别' : '规则识别' }}）}可选指标（点击查询）：</p>
           <div class="suggestions">
             @for (o of a.options || []; track o.metricKey) {
-              <button type="button" (click)="queryStats(o.example)" [disabled]="statsQuerying">{{ o.label }}</button>
+              <button type="button" (click)="queryStats(o.example)">{{ o.label }}</button>
             } @empty {
               <p class="inline-empty">暂无可选指标，请换个问法。</p>
             }
@@ -105,16 +114,19 @@
       <h2 class="sec-h"><span class="sec-ico tone-green"><ui-icon name="book" /></span>院内知识检索</h2>
       <p class="notice">检索结果不构成诊疗建议。</p>
       <form class="knowledge-form" (ngSubmit)="searchKnowledge()">
+        <span class="required-mark" aria-hidden="true">*</span>
         <input name="knowledgeQuery" [(ngModel)]="knowledgeQuery" maxlength="100"
-          placeholder="输入关键词，如：禁食、术后镇痛" aria-label="知识检索关键词" />
-        <button class="send" type="submit" [disabled]="knowledgeLoading || !knowledgeQuery.trim()">
+          placeholder="输入关键词，如：禁食、术后镇痛 *" aria-label="知识检索关键词" aria-required="true"
+          [attr.aria-invalid]="knowledgeError ? true : null" (ngModelChange)="knowledgeError = ''" />
+        <button class="send" type="submit" [disabled]="!knowledgeQuery.trim()">
           {{ knowledgeLoading ? '检索中…' : '检索' }}
         </button>
       </form>
+      <p class="char-count">{{ knowledgeQuery.length }}/100</p>
 
-      @if (knowledgeLoading) {
+      @if (knowledgeLoading && !knowledgeResults.length) {
         <div class="state-view knowledge-state" role="status">正在检索资料…</div>
-      } @else if (knowledgeError) {
+      } @else if (knowledgeError && !knowledgeResults.length) {
         <div class="state-view is-error knowledge-state" role="alert">
           <p>{{ knowledgeError }}</p>
           <button type="button" class="retry-btn" (click)="searchKnowledge()">重试</button>
@@ -122,6 +134,8 @@
       } @else if (knowledgeSearched && !knowledgeResults.length) {
         <div class="state-view knowledge-state"><p>未检索到相关资料，请更换关键词，或以院内正式文件为准。</p></div>
       } @else if (knowledgeResults.length) {
+        @if (knowledgeLoading) { <p class="refreshing-note" role="status">正在更新检索结果…</p> }
+        @if (knowledgeError) { <p class="entry-error" role="alert">{{ knowledgeError }}</p> }
         <div class="knowledge-list">
           @for (item of knowledgeResults; track item.id) {
             <article class="knowledge-card">
@@ -136,8 +150,8 @@
               @if (item.source || item.version || item.updatedAt) {
               <div class="knowledge-meta">
                 @if (item.source) { <span>来源：{{ item.source }}</span> }
-                @if (item.version) { <span>版本：{{ item.version }}</span> }
-                @if (item.updatedAt) { <span>更新：<span class="num">{{ item.updatedAt | date: 'yyyy-MM-dd' }}</span></span> }
+                @if (item.version) { <span>{{ item.version | versionLabel }}</span> }
+                @if (item.updatedAt) { <span>更新：<span class="num">{{ item.updatedAt | detailDate }}</span></span> }
               </div>
               }
             </article>
@@ -156,16 +170,17 @@
         }
       </div>
       @if (entryFeedback) { <p class="entry-feedback" role="status">{{ entryFeedback }}</p> }
-      @if (entriesLoading) {
+      @if (entriesLoading && !entries.length) {
         <div class="state-view knowledge-state" role="status">正在加载知识条目…</div>
       } @else if (entriesError && !entries.length) {
         <div class="state-view is-error knowledge-state" role="alert">
           <p>{{ entriesError }}</p>
           <button type="button" class="retry-btn" (click)="loadEntries()">重试</button>
         </div>
-      } @else if (!entries.length) {
+      } @else if (!entries.length && !entriesLoading) {
         <div class="state-view knowledge-state"><p>暂无符合条件的知识条目，可在下方新建。</p></div>
       } @else {
+        @if (entriesLoading) { <p class="refreshing-note" role="status">正在更新知识条目…</p> }
         @if (entriesError) { <p class="entry-error" role="alert">{{ entriesError }}</p> }
         <div class="knowledge-list">
           @for (e of entries; track e.id) {
@@ -182,18 +197,22 @@
               @if (e.source || e.version || e.createdBy || e.updatedAt || e.createdAt || e.reviewedBy) {
               <div class="knowledge-meta">
                 @if (e.source) { <span>来源：{{ e.source }}</span> }
-                @if (e.version) { <span>版本：{{ e.version }}</span> }
+                @if (e.version) { <span>{{ e.version | versionLabel }}</span> }
                 @if (e.createdBy) { <span>创建：{{ e.createdBy }}</span> }
-                @if (e.updatedAt || e.createdAt) { <span>更新：<span class="num">{{ (e.updatedAt || e.createdAt) | date: 'yyyy-MM-dd' }}</span></span> }
-                @if (e.reviewedBy) { <span>审核：{{ e.reviewedBy }}@if (e.reviewedAt) { · <span class="num">{{ e.reviewedAt | date: 'MM-dd HH:mm' }}</span> }</span> }
+                @if (e.updatedAt || e.createdAt) { <span>更新：<span class="num">{{ (e.updatedAt || e.createdAt) | detailDate }}</span></span> }
+                @if (e.reviewedBy) { <span>审核：{{ e.reviewedBy }}@if (e.reviewedAt) { · <span class="num">{{ e.reviewedAt | detailDate }}</span> }</span> }
               </div>
               }
               @if (e.reviewComment) { <p class="knowledge-snippet">审核意见：{{ e.reviewComment }}</p> }
               @if (!isSeedEntry(e) && entryStatus(e) !== 'reviewed') {
                 <div class="entry-review">
+                  <span class="required-mark" aria-hidden="true">*</span>
                   <input [name]="'reviewComment-' + e.id" [(ngModel)]="reviewComments[e.id]"
-                    maxlength="500" placeholder="审核意见（退回时必填）" aria-label="审核意见"
-                    [disabled]="!!reviewingId" />
+                    maxlength="500" placeholder="审核意见（退回时必填 *）" aria-label="审核意见"
+                    [disabled]="!!reviewingId"
+                    [attr.aria-invalid]="reviewInvalidId === e.id ? true : null"
+                    (ngModelChange)="reviewInvalidId = ''" />
+                  <span class="char-count">{{ (reviewComments[e.id] || '').length }}/500</span>
                   <button type="button" class="send" [disabled]="!!reviewingId"
                     (click)="reviewEntry(e, 'reviewed')">{{ reviewingId === e.id ? '提交中…' : '审核通过' }}</button>
                   <button type="button" class="entry-return-btn" [disabled]="!!reviewingId"
@@ -207,9 +226,12 @@
 
       <form class="entry-form" (ngSubmit)="createEntry()">
         <h3>新建知识条目</h3>
-        <input name="entryTitle" [(ngModel)]="newEntry.title" maxlength="120"
+        <label class="summary-label" for="entry-title">条目标题 <span class="required-mark" aria-hidden="true">*</span></label>
+        <input id="entry-title" name="entryTitle" [(ngModel)]="newEntry.title" maxlength="120"
           placeholder="条目标题，如：术前禁食禁饮说明" aria-label="条目标题" [disabled]="creatingEntry" aria-required="true"
-          [attr.aria-invalid]="entriesError && !newEntry.title.trim() ? true : null" />
+          [attr.aria-invalid]="(entriesError && !newEntry.title.trim()) || invalidField === 'title' ? true : null"
+          (ngModelChange)="invalidField = ''" />
+        <p class="char-count">{{ newEntry.title.length }}/120</p>
         <div class="entry-form-row">
           <select name="entryStage" [(ngModel)]="newEntry.stage" aria-label="适用阶段" [disabled]="creatingEntry">
             <option value="preop">术前</option>
@@ -218,11 +240,16 @@
             <option value="">通用</option>
           </select>
           <input name="entrySource" [(ngModel)]="newEntry.source" maxlength="80"
-            placeholder="来源（可选，如：麻醉科宣教）" aria-label="条目来源" [disabled]="creatingEntry" />
+            placeholder="来源（可选，如：麻醉科宣教）" aria-label="条目来源" [disabled]="creatingEntry"
+            [attr.aria-invalid]="invalidField === 'source' ? true : null" (ngModelChange)="invalidField = ''" />
         </div>
-        <textarea name="entryBody" [(ngModel)]="newEntry.body" rows="4" maxlength="4000"
+        <p class="char-count">{{ newEntry.source.length }}/80</p>
+        <label class="summary-label" for="entry-body">条目正文 <span class="required-mark" aria-hidden="true">*</span></label>
+        <textarea id="entry-body" name="entryBody" [(ngModel)]="newEntry.body" rows="4" maxlength="4000"
           placeholder="条目正文（审核通过后供检索与助手引用）" aria-label="条目正文" [disabled]="creatingEntry" aria-required="true"
-          [attr.aria-invalid]="entriesError && !newEntry.body.trim() ? true : null"></textarea>
+          [attr.aria-invalid]="(entriesError && !newEntry.body.trim()) || invalidField === 'body' ? true : null"
+          (ngModelChange)="invalidField = ''"></textarea>
+        <p class="char-count">{{ newEntry.body.length }}/4000</p>
         <button class="send entry-create-btn" type="submit"
           [disabled]="creatingEntry || !newEntry.title.trim() || !newEntry.body.trim()">
           {{ creatingEntry ? '新建中…' : '新建条目（待审核）' }}

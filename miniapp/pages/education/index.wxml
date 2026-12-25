@@ -3,7 +3,7 @@
     <text hover-class="tap-hover" hover-stay-time="80" wx:for="{{stages}}" wx:key="k" class="tab {{stage===item.k ? 'active' : ''}}"
       data-k="{{item.k}}" bindtap="setStage">{{item.label}}</text>
   </view>
-  <view wx:if="{{loading}}" class="state loading">加载中…</view>
+  <view wx:if="{{loading && !list.length}}" class="state loading">加载中…</view>
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <view wx:elif="{{!list.length}}"><view class="empty"><view class="ico lg g">☰</view><view class="et">该阶段暂无宣教内容</view><view class="ed">可切换上方阶段，查看其他时期的宣教资料。</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">刷新</button></view></view>
   <block wx:else>

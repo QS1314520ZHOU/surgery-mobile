@@ -13,12 +13,12 @@
   <view class="card card-accent">
     <view class="group-label">账号登录</view>
     <view class="field">
-      <label>工号</label>
-      <input placeholder-class="ph" class="input" placeholder="请输入工号" value="{{loginName}}" data-field="loginName" bindinput="onInput" confirm-type="next" />
+      <label>工号 <text class="req">*</text></label>
+      <input placeholder-class="ph" class="input {{invalid.loginName ? 'invalid' : ''}}" placeholder="请输入工号" value="{{loginName}}" data-field="loginName" bindinput="onInput" confirm-type="next" />
     </view>
     <view class="field">
-      <label>密码</label>
-      <input placeholder-class="ph" class="input" password placeholder="请输入密码" value="{{password}}" data-field="password" bindinput="onInput" confirm-type="done" bindconfirm="submit" />
+      <label>密码 <text class="req">*</text></label>
+      <input placeholder-class="ph" class="input {{invalid.password ? 'invalid' : ''}}" password placeholder="请输入密码" value="{{password}}" data-field="password" bindinput="onInput" confirm-type="done" bindconfirm="submit" />
     </view>
     <view wx:if="{{error}}" class="notice danger">{{error}}</view>
     <button class="btn btn-block" loading="{{loading}}" disabled="{{loading}}" bindtap="submit" hover-class="is-hover" hover-stay-time="80">登录</button>
@@ -26,7 +26,7 @@
   </view>
   <view class="card">
     <view class="sec-head"><view class="ico b">◎</view>
-      <view class="sec-main"><view class="h2">登录后可用</view></view></view>
+      <view class="sec-main"><view class="h2">登录后功能说明</view><view class="sec-sub">以下为功能说明，登录后从工作台进入</view></view></view>
     <view class="quick-grid">
       <view class="quick"><view class="ico b">▦</view>今日排班</view>
       <view class="quick"><view class="ico g">✓</view>统一待办</view>

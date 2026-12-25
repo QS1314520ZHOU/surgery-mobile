@@ -30,7 +30,7 @@
   <block wx:else>
   <view wx:for="{{list}}" wx:key="id" class="card">
     <view class="card-head">
-      <view class="ava a">✉</view>
+      <view class="ava a">{{item.avatarText}}</view>
       <view class="lr-title" style="flex:1">{{item.nameText}}</view>
       <view><text wx:if="{{item.transferLabel}}" class="tag amber">{{item.transferLabel}}</text>
       <text class="tag {{item.replied ? 'mint' : 'amber'}}">{{item.replied ? '已回复' : '待回复'}}</text></view>
@@ -48,9 +48,10 @@
       <view class="group-label" style="margin-top:26rpx">回复患者</view>
       <view class="form-block">
       <view class="field">
-        <label>回复内容</label>
-        <textarea placeholder-class="ph" class="textarea" placeholder="填写回复（不作诊断/用药等医疗结论）"
+        <label>回复内容 <text class="req">*</text></label>
+        <textarea placeholder-class="ph" class="textarea {{replyInvalidId === item.id ? 'invalid' : ''}}" placeholder="填写回复（不作诊断/用药等医疗结论）"
           data-id="{{item.id}}" bindinput="onReply" maxlength="1000" />
+        <view class="len-hint">{{(replies[item.id] || '').length}}/1000</view>
       </view>
       <view class="btn-row">
         <button wx:if="{{item.operId}}" class="btn sm ghost" disabled="{{item.busy}}" data-oper-id="{{item.operId}}" bindtap="openPatient" hover-class="is-hover" hover-stay-time="80">患者详情</button>
@@ -63,6 +64,7 @@
         <label>转人工 / 办结说明</label>
         <input placeholder-class="ph" class="input" placeholder="{{item.transferStatus === 'transferred' ? '办结说明（可选）' : '转人工说明（可选）'}}"
           data-id="{{item.id}}" bindinput="onTransferNote" maxlength="500" />
+        <view class="len-hint">{{(transferNotes[item.id] || '').length}}/500</view>
       </view>
       <view class="btn-row">
         <button wx:if="{{item.transferStatus === 'none'}}" class="btn sm ghost" loading="{{item.busy}}" disabled="{{item.busy}}"

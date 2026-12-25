@@ -1,14 +1,21 @@
 const api = require('../../utils/api');
 Page({
-  data: { loginName: '', password: '', error: '', loading: false },
+  data: { loginName: '', password: '', error: '', loading: false, invalid: {} },
   onShow() {
     if (api.getToken()) wx.switchTab({ url: '/pages/dashboard/index' });
   },
-  onInput(e) { this.setData({ [e.currentTarget.dataset.field]: e.detail.value, error: '' }); },
+  onInput(e) {
+    const field = e.currentTarget.dataset.field;
+    this.setData({ [field]: e.detail.value, error: '', ['invalid.' + field]: false });
+  },
   async submit() {
     if (this.data.loading) return;
     const { loginName, password } = this.data;
-    if (!loginName.trim() || !password) { this.setData({ error: '请输入工号和密码' }); return; }
+    if (!loginName.trim() || !password) {
+      this.setData({ error: '请输入工号和密码',
+        invalid: { loginName: !loginName.trim(), password: !password } });
+      return;
+    }
     this.setData({ loading: true, error: '' });
     try {
       const data = await api.login(loginName.trim(), password);

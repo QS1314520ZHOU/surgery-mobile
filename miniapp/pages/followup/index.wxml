@@ -1,6 +1,6 @@
 
 <view class="page {{fontClass}}">
-  <view wx:if="{{loading}}" class="state loading">加载中…</view>
+  <view wx:if="{{loading && !tasks.length && !history.length}}" class="state loading">加载中…</view>
   <view wx:elif="{{error}}" class="state err"><view class="s-title">加载失败</view><view class="s-desc">{{error}}</view><button hover-class="btn-hover" hover-stay-time="80" class="btn ghost" bindtap="load">重试</button></view>
   <block wx:else>
     <view class="card">
@@ -18,8 +18,8 @@
     <view wx:if="{{formOperId}}" class="card">
       <view class="card-head"><text class="ico p">✎</text><view class="h2">填写随访问卷</view></view>
       <view class="group-title gt"><text class="ico ico-sm a">♡</text><text>身体感受</text></view>
-      <view class="field"><label>疼痛程度（0 不痛 – 10 最痛）：{{painScore}}</label>
-        <view class="slider-box"><slider min="0" max="10" step="1" value="{{painScore}}" show-value bindchange="painChange" activeColor="#1e6fd9" disabled="{{submitting}}" /></view></view>
+      <view class="field"><label>疼痛程度（0 不痛 – 10 最痛）：{{painScore}}/10</label>
+        <view class="slider-box"><slider min="0" max="10" step="1" value="{{painScore}}" bindchange="painChange" activeColor="#1e6fd9" disabled="{{submitting}}" /></view></view>
       <view class="field"><label>恶心呕吐</label><view class="chips {{submitting ? 'disabled' : ''}}">
         <text hover-class="tap-hover" hover-stay-time="80" wx:for="{{nauseaOpts}}" wx:key="*this" class="chip {{nausea===item ? 'on' : ''}}"
           data-field="nausea" data-value="{{item}}" bindtap="chip">{{item}}</text></view></view>
@@ -31,8 +31,10 @@
         <text hover-class="tap-hover" hover-stay-time="80" wx:for="{{sleepOpts}}" wx:key="*this" class="chip {{sleep===item ? 'on' : ''}}"
           data-field="sleep" data-value="{{item}}" bindtap="chip">{{item}}</text></view></view>
       <view class="field"><label>补充说明（选填）</label>
-        <textarea class="input area" value="{{comment}}" bindinput="input" maxlength="500" disabled="{{submitting}}"
-          placeholder="恢复中遇到的问题" placeholder-class="ph" /></view>
+        <textarea class="input area {{errComment ? 'err' : ''}}" value="{{comment}}" bindinput="input" maxlength="1000" disabled="{{submitting}}"
+          placeholder="恢复中遇到的问题（500字以内）" placeholder-class="ph" />
+        <view class="len-hint {{comment.length > 500 ? 'over' : ''}}">{{comment.length}}/500</view>
+        <view wx:if="{{errComment}}" class="field-err">补充说明不能超过 500 字</view></view>
       <button hover-class="btn-hover" hover-stay-time="80" class="btn submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submit">提交随访</button>
     </view>
     <view wx:if="{{history.length}}" class="card">
@@ -40,7 +42,7 @@
       <view wx:for="{{history}}" wx:key="id" class="hist">
         <view class="hist-head"><text class="ico ico-sm b">☰</text><view class="head-main"><text class="task-name">{{item.operName || '随访'}}</text></view><text class="time">{{item.timeText}}</text></view>
         <view class="metric-row">
-          <text class="metric">疼痛 <text class="mv">{{item.painScore}}</text></text>
+          <text class="metric">疼痛 <text class="mv">{{item.painText}}</text></text>
           <text class="metric">恶心 <text class="mv">{{item.nausea || '—'}}</text></text>
           <text class="metric">活动 <text class="mv">{{item.mobility || '—'}}</text></text>
           <text class="metric">睡眠 <text class="mv">{{item.sleep || '—'}}</text></text>

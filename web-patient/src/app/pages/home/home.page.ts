@@ -1,49 +1,74 @@
 import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { Component, OnInit, inject } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { FmtDatePipe, OperRoomPipe } from '../../core/format.pipe';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, SurgerySummary, Prep, MessageItem } from '../../core/api.service';
 import { SpeechService } from '../../core/speech.service';
+import { PageCacheService } from '../../core/page-cache.service';
 
-@Component({selector:'app-home',imports:[DatePipe,RouterLink,IconComponent,BottomNavComponent],
+@Component({selector:'app-home',imports:[FmtDatePipe, OperRoomPipe,RouterLink,IconComponent,BottomNavComponent],
 templateUrl:'./home.page.html',styleUrl:'./home.page.scss'})
 export class HomePage implements OnInit {
   private api=inject(ApiService); private router=inject(Router);
   speech=inject(SpeechService);
+  private pageCache=inject(PageCacheService);
   list:SurgerySummary[]=[]; prep:Prep|null=null; primary:SurgerySummary|null=null;
   loading=true; error=''; prepLoading=false; prepError='';
   checked:Record<string,boolean>={};
   unreadMessages:MessageItem[]=[];
   ackBusy=false; ackError='';
   msgAckingId=''; msgAckError='';
+  private loadSeq=0; private unreadSeq=0; private prepSeq=0;
 
-  ngOnInit(){ this.load(); }
+  private saveCache(){
+    this.pageCache.set('home',{list:this.list,primary:this.primary,prep:this.prep,unreadMessages:this.unreadMessages});
+  }
+
+  ngOnInit(){
+    // 返回首页先用旧数据渲染，后台刷新，不整页闪 loading。
+    const cached=this.pageCache.get<{list:SurgerySummary[];primary:SurgerySummary|null;prep:Prep|null;unreadMessages:MessageItem[]}>('home');
+    if(cached){
+      this.list=cached.list||[]; this.primary=cached.primary||null;
+      this.prep=cached.prep||null; this.unreadMessages=cached.unreadMessages||[];
+      if(this.primary){
+        try{ this.checked=JSON.parse(localStorage.getItem('prep-notes:'+this.primary.operId)||'{}'); }catch{ this.checked={}; }
+      }
+    }
+    this.load();
+  }
   load(){
-    this.loading=true; this.error=''; this.prep=null; this.primary=null; this.prepError='';
+    if(!this.list.length) this.loading=true;
+    this.error=''; this.prepError='';
+    const seq=++this.loadSeq;
     this.loadUnread();
     this.api.surgeries().subscribe({
       next:res=>{
+        if(seq!==this.loadSeq) return;
         this.loading=false;
         if(res.code!==0){ this.error=res.message||'加载失败'; return; }
         this.list=res.data||[];
         this.primary=this.list.find(s=>s.phase!=='done'&&s.scheduleFlag!=='已完成')??this.list[0]??null;
         if(this.primary){
           try{ this.checked=JSON.parse(localStorage.getItem('prep-notes:'+this.primary.operId)||'{}'); }catch{ this.checked={}; }
+          if(this.prep && this.prep.operId!==this.primary.operId) this.prep=null;
           this.loadPrep();
-        }
+        } else this.prep=null;
+        this.saveCache();
       },
-      error:err=>{ this.loading=false; this.error=err?.error?.message||'加载失败，请检查网络后重试'; }
+      error:err=>{ if(seq!==this.loadSeq) return; this.loading=false; this.error=err?.error?.message||'加载失败，请检查网络后重试'; }
     });
   }
   loadUnread(){
+    const seq=++this.unreadSeq;
     this.api.messages().subscribe({
       next:res=>{
-        if(res.code!==0) return;
+        if(seq!==this.unreadSeq || res.code!==0) return;
         // 未读或需确认回执的重要通知都置顶展示
         this.unreadMessages=(res.data.list||[]).filter(m=>!m.read||(m.needAck&&!m.ackedAt)).slice(0,3);
+        this.saveCache();
       },
-      error:()=>{ this.unreadMessages=[]; }
+      error:()=>{ /* 保留旧通知，不因刷新失败清空 */ }
     });
   }
   ackMessage(m:MessageItem){
@@ -52,7 +77,7 @@ export class HomePage implements OnInit {
     this.api.ackMessage(m.id).subscribe({
       next:res=>{
         this.msgAckingId='';
-        if(res.code===0){ m.ackedAt=res.data?.ackedAt||new Date().toISOString(); m.read=true; }
+        if(res.code===0){ m.ackedAt=res.data?.ackedAt||new Date().toISOString(); m.read=true; this.saveCache(); }
         else this.msgAckError=res.message||'确认失败，请重试';
       },
       error:err=>{ this.msgAckingId=''; this.msgAckError=err?.error?.message||'确认失败，请重试'; }
@@ -65,10 +90,16 @@ export class HomePage implements OnInit {
   }
   loadPrep(){
     if(!this.primary) return;
-    this.prepLoading=true; this.prepError='';
-    this.api.prep(this.primary.operId).subscribe({
-      next:res=>{ this.prepLoading=false; if(res.code===0) this.prep=res.data; else this.prepError=res.message||'准备事项加载失败'; },
-      error:err=>{ this.prepLoading=false; this.prepError=err?.error?.message||'准备事项加载失败'; }
+    const operId=this.primary.operId;
+    const seq=++this.prepSeq;
+    if(!this.prep) this.prepLoading=true;
+    this.prepError='';
+    this.api.prep(operId).subscribe({
+      next:res=>{ if(seq!==this.prepSeq) return; this.prepLoading=false;
+        if(res.code===0){ this.prep=res.data; this.saveCache(); }
+        else if(!this.prep) this.prepError=res.message||'准备事项加载失败'; },
+      error:err=>{ if(seq!==this.prepSeq) return; this.prepLoading=false;
+        if(!this.prep) this.prepError=err?.error?.message||'准备事项加载失败'; }
     });
   }
   openMessage(m:MessageItem){
@@ -87,7 +118,7 @@ export class HomePage implements OnInit {
     this.api.ackPrep(this.primary.operId,this.prep.contentVersion).subscribe({
       next:res=>{
         this.ackBusy=false;
-        if(res.code===0 && this.prep) this.prep={...this.prep,acknowledgedAt:res.data?.acknowledgedAt||new Date().toISOString()};
+        if(res.code===0 && this.prep){ this.prep={...this.prep,acknowledgedAt:res.data?.acknowledgedAt||new Date().toISOString()}; this.saveCache(); }
         else this.ackError=res.message||'确认失败，请重试';
       },
       error:err=>{ this.ackBusy=false; this.ackError=err?.error?.message||'确认失败，请重试'; }

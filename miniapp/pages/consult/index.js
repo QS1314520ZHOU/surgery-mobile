@@ -27,24 +27,29 @@ Page({
   stopPoll() { if (this._timer) { clearInterval(this._timer); this._timer = null; } },
   onPullDownRefresh() { this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {
-    this.setData({ loading: true, error: '' });
+    const seq = (this._seq = (this._seq || 0) + 1);
+    if (!this._loaded) this.setData({ loading: true, error: '' }); // loading 仅首载，保留旧留言与草稿
     try {
       const data = await api.consultMessages();
       try { const sl = await api.surgeries();
         const surgeries = (Array.isArray(sl) ? sl : (sl && sl.list) || [])
-          .map(x => Object.assign({}, x, { label: (x.operName || x.name || '手术') + ' · ' + fmt.fmtTime(x.planTime) }));
+          .map(x => Object.assign({}, x, { label: (x.operName || x.name || '手术') + ' · ' + fmt.fmtList(x.planTime, '待定') }));
         if (surgeries.length) this.setData({ surgeries,
           operId: this.data.operId || surgeries[0].operId }); } catch (e) {}
       if (!this.data.content) { try { const draft = wx.getStorageSync('consult_draft');
         if (draft) this.setData({ content: draft }); } catch (e) {} }
+      if (seq !== this._seq) return;
       const list = ((data && data.list) || []).map(m => Object.assign({}, m, {
-        timeText: fmt.fmtTime(m.createdAt || m.submittedAt),
-        repliedText: m.repliedAt ? fmt.fmtTime(m.repliedAt) : '',
+        timeText: fmt.fmtList(m.createdAt || m.submittedAt, ''),
+        repliedText: m.repliedAt ? fmt.fmtDetail(m.repliedAt, '') : '',
         statusLabel: m.reply ? '已回复' : '待回复'
       }));
-      this.setData({ loading: false, list,
+      this._loaded = true;
+      this.setData({ loading: false, error: '', list,
         disclaimer: (data && data.disclaimer) || this.data.disclaimer });
-    } catch (e) { this.setData({ loading: false, error: e.message || '加载失败' }); }
+    } catch (e) { if (seq !== this._seq) return;
+      if (this._loaded) this.setData({ loading: false }); // 保留旧列表
+      else this.setData({ loading: false, error: e.message || '加载失败' }); }
   },
   input(e) { this.setData({ content: e.detail.value, errContent: false });
     try { wx.setStorageSync('consult_draft', e.detail.value); } catch (err) {} },
@@ -53,6 +58,8 @@ Page({
   async submit() {
     const content = (this.data.content || '').trim();
     if (!content) { this.setData({ errContent: true }); wx.showToast({ title: '请填写留言内容', icon: 'none', duration: 2500 }); return; }
+    if (content.length > 500) { this.setData({ errContent: true });
+      wx.showToast({ title: '留言内容不能超过 500 字（当前 ' + content.length + ' 字）', icon: 'none', duration: 2500 }); return; }
     if (this.data.sending) return;
     this.setData({ sending: true });
     try {
