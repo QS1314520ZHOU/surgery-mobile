@@ -1,10 +1,11 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { IconComponent } from '../../core/icon.component';
 import { DatePipe } from '@angular/common';
 import { ApiService, EducationItem, EducationStage } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { SpeechService } from '../../core/speech.service';
 
-@Component({selector:'app-education',imports:[DatePipe,BottomNavComponent],
+@Component({selector:'app-education',imports:[IconComponent,DatePipe,BottomNavComponent],
 templateUrl:'./education.page.html',styleUrl:'./education.page.scss'})
 export class EducationPage implements OnInit {
   private api=inject(ApiService);

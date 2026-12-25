@@ -5,13 +5,13 @@
   <view wx:elif="{{!surgeries.length}}"><view class="empty"><view class="ico lg g">↗</view><view class="et">暂无手术记录</view><view class="ed">术后可在这里记录疼痛与活动恢复情况。</view><button class="btn ghost" bindtap="goConsult">咨询留言</button></view></view>
   <block wx:else>
     <view class="card">
-      <view class="h2">记录今天的恢复</view>
+      <view class="card-head"><text class="ico g">↗</text><view class="h2">记录今天的恢复</view></view>
       <view class="field"><label>对应手术</label>
         <picker range="{{surgeries}}" range-key="label" value="{{surgeryIndex}}" bindchange="pickSurgery">
           <view class="input picker"><text>{{surgeries[surgeryIndex].label}}</text><text class="chev">›</text></view></picker></view>
-      <view class="group-title">今天的感受</view>
+      <view class="group-title gt"><text class="ico ico-sm a">♡</text><text>今天的感受</text></view>
       <view class="field"><label>疼痛程度（0 不痛 – 10 最痛）：{{pain}}</label>
-        <slider min="0" max="10" step="1" value="{{pain}}" show-value bindchange="painChange" activeColor="#1e6fd9" /></view>
+        <view class="slider-box"><slider min="0" max="10" step="1" value="{{pain}}" show-value bindchange="painChange" activeColor="#1e6fd9" /></view></view>
       <view class="field"><label>活动情况</label><view class="chips">
         <text wx:for="{{activityOpts}}" wx:key="*this" class="chip {{activity===item ? 'on' : ''}}"
           data-value="{{item}}" bindtap="chip">{{item}}</text></view></view>
@@ -21,18 +21,19 @@
       <button class="btn submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submit">保存日记</button>
     </view>
     <view class="card">
-      <view class="h2">术后镇痛服务说明</view>
-      <view class="muted">术后镇痛由麻醉医护根据您的情况评估安排；本页日记为患者自报记录，与医院镇痛记录分开保存，不替代医护评估。疼痛明显或镇痛泵报警时请直接联系病房医护，也可留言咨询（非紧急通道）。</view>
+      <view class="card-head"><text class="ico b">♡</text><view class="h2">术后镇痛服务说明</view></view>
+      <view class="desc-box">术后镇痛由麻醉医护根据您的情况评估安排；本页日记为患者自报记录，与医院镇痛记录分开保存，不替代医护评估。疼痛明显或镇痛泵报警时请直接联系病房医护，也可留言咨询（非紧急通道）。</view>
       <button class="btn ghost submit" bindtap="goConsult">咨询留言</button>
     </view>
     <view class="card">
-      <view class="h2">历史记录（患者自报）</view>
+      <view class="card-head"><text class="ico a">☰</text><view class="h2">历史记录（患者自报）</view></view>
       <view wx:if="{{!list.length}}" class="empty in-card"><view class="ico g">↗</view><view class="et">暂无日记记录</view><view class="ed">保存后，历史记录会按时间列在这里。</view></view>
       <view wx:for="{{list}}" wx:key="id" class="hist">
-        <view class="row"><view class="tag-row"><text class="hist-pain">疼痛 {{item.pain}}</text>
-          <text wx:if="{{item.activity}}" class="tag">{{item.activity}}</text></view>
+        <view class="hist-head"><text class="ico ico-sm g">↗</text>
+          <view class="head-main"><view class="tag-row"><text class="hist-pain">疼痛 {{item.pain}}</text>
+            <text wx:if="{{item.activity}}" class="tag">{{item.activity}}</text></view></view>
           <text class="time">{{item.timeText}}</text></view>
-        <view wx:if="{{item.note}}">{{item.note}}</view>
+        <view wx:if="{{item.note}}" class="desc-box hist-note">{{item.note}}</view>
       </view>
     </view>
   </block>

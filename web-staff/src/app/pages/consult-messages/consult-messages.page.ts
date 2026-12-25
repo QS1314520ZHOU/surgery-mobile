@@ -5,6 +5,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, ConsultMessage } from '../../core/api.service';
+import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { TokenService } from '../../core/token.service';
 
@@ -13,7 +14,7 @@ type ConsultFilter = 'pending' | 'all' | 'transferred' | 'resolved';
 /** 医护咨询留言：患者留言脱敏展示，医护回复留痕；不替代正式医患沟通渠道。 */
 @Component({
   selector: 'app-consult-messages',
-  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent],
+  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './consult-messages.page.html',
   styleUrl: './consult-messages.page.scss',
 })

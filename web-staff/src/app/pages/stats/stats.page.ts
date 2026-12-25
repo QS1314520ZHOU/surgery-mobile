@@ -3,11 +3,12 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService, QualityIssue, RateValue, StatsData, StatsDays, StatsMetric } from '../../core/api.service';
+import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 
 @Component({
   selector: 'app-stats',
-  imports: [DatePipe, DecimalPipe, FormsModule, BottomNavComponent],
+  imports: [DatePipe, DecimalPipe, FormsModule, BottomNavComponent, IconComponent],
   templateUrl: './stats.page.html',
   styleUrl: './stats.page.scss',
 })

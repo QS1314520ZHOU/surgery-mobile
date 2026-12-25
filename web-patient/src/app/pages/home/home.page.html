@@ -42,7 +42,7 @@
         @for (m of unreadMessages; track m.id) {
           <div class="important-msg">
             <button type="button" class="important-open" (click)="openMessage(m)">
-              <span class="important-dot" aria-hidden="true"></span>
+              <span class="ico-block sand" aria-hidden="true"><ui-icon name="bell" /></span>
               <span class="important-main"><strong>{{ m.title }}</strong><small>{{ m.content }}</small></span>
               <span class="important-time num">{{ m.time | date:'MM-dd HH:mm' }}</span>
             </button>
@@ -103,7 +103,7 @@
             @if (speech.supported) {
               <button type="button" class="speak-btn" (click)="speakPrep()"
                 [attr.aria-pressed]="speech.speakingId==='prep'">
-                {{ speech.speakingId==='prep' ? '■ 停止朗读' : '🔊 朗读准备事项' }}</button>
+                {{ speech.speakingId==='prep' ? '■ 停止朗读' : '朗读准备事项' }}</button>
             }
           </div>
           <p>{{ p.stageBody }}</p>
@@ -158,7 +158,7 @@
       <section class="prep-section"><div class="section-head"><h2>其他手术安排</h2><a routerLink="/surgeries">全部</a></div>
         @for (s of list; track s.operId) {
           @if (s.operId !== primary?.operId) {
-            <a class="other-row" [routerLink]="['/progress', s.operId]"><span>{{ s.operName || '手术安排' }}<small>{{ s.planTime | date:'MM-dd HH:mm' }}</small></span><ui-icon name="arrow" /></a>
+            <a class="other-row" [routerLink]="['/progress', s.operId]"><span class="ico-block blue" aria-hidden="true"><ui-icon name="clipboard" /></span><span class="other-main">{{ s.operName || '手术安排' }}<small>{{ s.planTime | date:'MM-dd HH:mm' }}</small></span><ui-icon name="arrow" /></a>
           }
         }
       </section>

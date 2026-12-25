@@ -1,9 +1,10 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { IconComponent } from '../../core/icon.component';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService, ConsultInfo } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 
-@Component({selector:'app-consult',imports:[RouterLink,BottomNavComponent],
+@Component({selector:'app-consult',imports:[IconComponent,RouterLink,BottomNavComponent],
 templateUrl:'./consult.page.html',styleUrl:'./consult.page.scss'})
 export class ConsultPage implements OnInit {
   private api=inject(ApiService); private route=inject(ActivatedRoute);

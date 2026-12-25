@@ -5,3 +5,12 @@
   padding-top: 16rpx; border-top: 2rpx solid var(--line-soft);
   color: var(--muted); font-size: 25rpx; }
 .read-ico { color: var(--blue); font-size: 28rpx; }
+
+.edu-head { display: flex; align-items: center; gap: 20rpx; }
+.card:nth-child(4n+2) .edu-head .ico { background: var(--ico-b-bg); color: var(--ico-b); }
+.card:nth-child(4n+3) .edu-head .ico { background: var(--ico-a-bg); color: var(--ico-a); }
+.card:nth-child(4n) .edu-head .ico { background: var(--ico-p-bg); color: var(--ico-p); }
+.body { color: var(--ink); font-size: 28rpx; }
+.read-row { background: var(--next-bg); border: 2rpx solid var(--sel); border-radius: 20rpx;
+  padding: 16rpx 20rpx; color: var(--blue-deep); font-weight: 600; }
+.read-chev { margin-left: auto; color: var(--blue); }

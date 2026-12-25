@@ -1,1 +1,4 @@
 /* 家属授权页样式见全局 styles.scss「第二阶段」段，避免组件样式预算警告。 */
+
+.revoke-btn { background: none; border: 0; border-radius: 0; padding: 10px 4px 10px 16px;
+  color: var(--alert); font-weight: 600; cursor: pointer; }

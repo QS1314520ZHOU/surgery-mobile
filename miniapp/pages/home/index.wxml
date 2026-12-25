@@ -10,15 +10,18 @@
     <button class="btn ghost" bindtap="load">重试</button></view>
   <block wx:else>
     <view wx:if="{{needAck}}" class="card ack-card">
-      <view class="row"><text class="tag">需确认收到</text></view>
-      <view class="ack-title">{{needAck.title}}</view>
-      <view class="muted">{{needAck.content}}</view>
+      <view class="card-head flush"><text class="ico a">✉</text>
+        <view class="head-main"><text class="tag amber">需确认收到</text>
+          <view class="ack-title">{{needAck.title}}</view></view></view>
+      <view class="desc-box ack-body">{{needAck.content}}</view>
       <button class="btn" loading="{{acking}}" disabled="{{acking}}" bindtap="ackNeed">确认收到</button>
     </view>
     <view wx:if="{{staleText}}" class="stale">{{staleText}}<text bindtap="load"> · 点击重试</text></view>
     <view wx:if="{{pendingFollowup>0}}" class="card ack-card" bindtap="goFollowup">
-      <view class="row"><text class="tag">待随访</text><text class="muted">去填写 <text class="chev">›</text></text></view>
-      <view class="ack-title">您有 {{pendingFollowup}} 份术后随访问卷待填写</view>
+      <view class="card-head flush"><text class="ico g">♡</text>
+        <view class="head-main"><text class="tag">待随访</text>
+          <view class="ack-title">您有 {{pendingFollowup}} 份术后随访问卷待填写</view></view>
+        <text class="muted">去填写 <text class="chev">›</text></text></view>
     </view>
     <view wx:if="{{surgeries.length>1}}" class="switch-row">
       <text wx:for="{{surgeries}}" wx:key="operId"
@@ -65,7 +68,7 @@
       <button class="btn ghost" data-url="/pages/education/index" bindtap="goPage">先看健康宣教</button>
     </view>
     <view class="card">
-      <view class="h2">快捷服务</view>
+      <view class="card-head"><text class="ico b">☰</text><view class="h2">快捷服务</view></view>
       <view class="grid">
         <view wx:for="{{shortcuts}}" wx:key="key" class="grid-item" data-index="{{index}}" bindtap="goShortcut">
           <view class="ico">{{item.icon}}</view>
@@ -75,7 +78,7 @@
       </view>
     </view>
     <view wx:if="{{prep && prep.publishedItems && prep.publishedItems.length}}" class="card">
-      <view class="h2">医护发布的准备事项</view>
+      <view class="card-head"><text class="ico g">✓</text><view class="h2">医护发布的准备事项</view></view>
       <view wx:for="{{prep.publishedItems}}" wx:key="title" class="prep-item">
         <text class="prep-num">{{index + 1}}</text>
         <view class="prep-main">

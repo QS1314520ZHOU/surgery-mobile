@@ -4,7 +4,10 @@
       <view class="phase">医护端</view>
       <view class="muted small">仅限院内医护使用</view>
     </view>
-    <view class="title">手术麻醉协同</view>
+    <view class="search-row" style="gap:20rpx;margin-top:14rpx">
+      <view class="hero-ava">✚</view>
+      <view class="title" style="margin:0">手术麻醉协同</view>
+    </view>
     <view class="sub">使用院内工号登录，查看排班、待办与患者信息。</view>
   </view>
   <view class="card card-accent">
@@ -18,10 +21,20 @@
       <input class="input" password placeholder="请输入密码" value="{{password}}" data-field="password" bindinput="onInput" confirm-type="done" bindconfirm="submit" />
     </view>
     <view wx:if="{{error}}" class="notice danger">{{error}}</view>
-    <button class="btn" loading="{{loading}}" disabled="{{loading}}" bindtap="submit">登录</button>
+    <button class="btn btn-block" loading="{{loading}}" disabled="{{loading}}" bindtap="submit">登录</button>
     <view class="info-line" style="margin-top:26rpx">
       <text class="i-k">安全说明</text>
       <text class="i-v muted small">小程序内不保存口令。仅限院内医护使用，患者数据请勿外传。</text>
+    </view>
+  </view>
+  <view class="card">
+    <view class="sec-head"><view class="ico b">◎</view>
+      <view class="sec-main"><view class="h2">登录后可用</view></view></view>
+    <view class="quick-grid">
+      <view class="quick"><view class="ico b">▦</view>今日排班</view>
+      <view class="quick"><view class="ico g">✓</view>统一待办</view>
+      <view class="quick"><view class="ico a">◉</view>患者详情</view>
+      <view class="quick"><view class="ico p">✎</view>术后访视</view>
     </view>
   </view>
 </view>

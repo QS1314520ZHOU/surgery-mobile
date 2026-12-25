@@ -15,11 +15,12 @@ import {
   TimelineNode,
   StructuredDoc,
 } from '../../core/api.service';
+import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 
 @Component({
   selector: 'app-patient-detail',
-  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent],
+  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './patient-detail.page.html',
   styleUrl: './patient-detail.page.scss',
 })

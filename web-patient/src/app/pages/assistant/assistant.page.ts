@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { IconComponent } from '../../core/icon.component';
 import { ApiService, AppHelpSource, KnowledgeItem } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { FormsModule } from '@angular/forms';
@@ -14,7 +15,7 @@ interface ChatMessage {
 
 @Component({
   selector: 'app-assistant',
-  imports: [FormsModule, RouterLink, BottomNavComponent],
+  imports: [IconComponent, FormsModule, RouterLink, BottomNavComponent],
   templateUrl: './assistant.page.html',
   styleUrl: './assistant.page.scss'
 })

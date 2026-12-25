@@ -3,3 +3,8 @@
 .sms-btn { flex-shrink: 0; }
 .hint { margin-top: 12rpx; }
 .card .btn { width: 100%; margin-top: 8rpx; }
+
+.hero-head { display: flex; align-items: center; gap: 22rpx; }
+.hero-ico { background: rgba(255, 255, 255, .2); color: #fff; }
+.hero .hero-title { margin: 0 0 6rpx; }
+.hint { margin: 14rpx 0 0; }

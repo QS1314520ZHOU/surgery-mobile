@@ -1,11 +1,12 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { IconComponent } from '../../core/icon.component';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService, SurgerySummary, RehabDiaryEntry } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 
-@Component({selector:'app-rehab-diary',imports:[DatePipe,FormsModule,RouterLink,BottomNavComponent],
+@Component({selector:'app-rehab-diary',imports:[IconComponent,DatePipe,FormsModule,RouterLink,BottomNavComponent],
 templateUrl:'./rehab-diary.page.html',styleUrl:'./rehab-diary.page.scss'})
 export class RehabDiaryPage implements OnInit {
   private api=inject(ApiService);

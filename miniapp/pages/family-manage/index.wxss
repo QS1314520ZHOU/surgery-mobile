@@ -10,3 +10,5 @@
 .share-exp { margin-top: 6rpx; }
 .share-row { border-bottom-color: var(--line-soft); }
 .share-row:last-child { border-bottom: none; }
+
+.share-row { gap: 18rpx; }

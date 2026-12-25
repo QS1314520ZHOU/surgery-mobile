@@ -6,3 +6,8 @@
 .reply { margin-top: 18rpx; background: var(--next-bg); border: 2rpx solid var(--sel);
   border-radius: 20rpx; padding: 20rpx 22rpx; }
 .reply-head { font-size: 25rpx; font-weight: 700; color: var(--blue-deep); margin-bottom: 8rpx; }
+
+.warn { display: flex; align-items: center; gap: 16rpx; }
+.warn-text { flex: 1; }
+.content { margin-top: 18rpx; color: var(--ink); font-size: 28rpx; }
+.reply-head { display: flex; align-items: center; gap: 12rpx; }

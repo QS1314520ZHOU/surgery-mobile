@@ -12,6 +12,7 @@
     @if (updatedAt) { <p class="updated-line num">更新于 {{ updatedAt | date:'MM-dd HH:mm:ss' }}</p> }
     @if (data; as w) {
       <div class="wait-hero">
+        <span class="ico-block blue lg wait-ava" aria-hidden="true"><ui-icon name="users" /></span>
         <div class="wait-name">{{ w.maskedName }}</div>
         <div class="wait-phase">{{ w.phaseLabel }}</div>
         <div class="wait-meta num">

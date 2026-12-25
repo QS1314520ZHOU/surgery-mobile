@@ -1,4 +1,4 @@
-<div class="page">
+<div class="page pg-stats">
   <div class="page-header">
     <h1>质控看板</h1>
     <div class="sub">只读聚合 · 手术麻醉系统</div>
@@ -32,7 +32,7 @@
         }
       </section>
 
-      <div class="section-title">总量</div>
+      <div class="section-title"><span class="sec-ico tone-blue"><ui-icon name="chart" /></span>总量</div>
       <div class="metrics">
         <div class="metric"><div class="n num">{{ d.operationTotal | number }}</div><div class="l">手术总数</div></div>
         <div class="metric"><div class="n num">{{ d.mazuiDanTotal | number }}</div><div class="l">麻醉单</div></div>
@@ -41,7 +41,7 @@
       </div>
 
       @if (d.metrics?.length) {
-        <div class="section-title">质控指标</div>
+        <div class="section-title"><span class="sec-ico tone-green"><ui-icon name="chart" /></span>质控指标</div>
         <div class="metric-grid">
           @for (m of d.metrics; track m.key) {
             <div class="metric-card">
@@ -55,7 +55,7 @@
           }
         </div>
       } @else {
-        <div class="section-title">完成情况</div>
+        <div class="section-title"><span class="sec-ico tone-amber"><ui-icon name="check" /></span>完成情况</div>
         <div class="metrics">
           <div class="metric">
             <div class="n warn num">{{ ratePercent(d.urgentRate, d.urgentCount, d.operationTotal) }}</div>
@@ -72,7 +72,7 @@
       <p class="source-note" style="margin: 0 20px">占比分母为统计周期内符合条件的手术数；分母为 0 时不计算完成率。正式质控口径需院方确认后固化。</p>
 
       @if (d.deptVolume?.length) {
-        <div class="section-title">科室手术量</div>
+        <div class="section-title"><span class="sec-ico tone-violet"><ui-icon name="grid" /></span>科室手术量</div>
         <div class="chart">
           @for (row of d.deptVolume; track row.dept) {
             <div class="bar-row dept-row">
@@ -84,7 +84,7 @@
         </div>
       }
 
-      <div class="section-title">每日手术量</div>
+      <div class="section-title"><span class="sec-ico tone-blue"><ui-icon name="calendar" /></span>每日手术量</div>
       <div class="chart">
         @for (row of d.dailyVolume; track row.date) {
           <div class="bar-row">
@@ -99,7 +99,7 @@
 
 
       @if (d.roomUtilization?.length) {
-        <div class="section-title">手术间利用与周转</div>
+        <div class="section-title"><span class="sec-ico tone-green"><ui-icon name="grid" /></span>手术间利用与周转</div>
         <div class="chart room-table" role="table" aria-label="手术间利用率与周转时间">
           <div class="room-row room-head" role="row">
             <span>手术间</span><span>台次</span><span>平均周转</span><span>样本</span>
@@ -117,7 +117,7 @@
         <p class="source-note" style="margin: 0 20px">周转时间为相邻台次间隔的平均值（应用口径），样本不足时不计算，正式口径需院方确认。</p>
       }
 
-      <div class="section-title">工作量 · 人员维度（应用内操作量）</div>
+      <div class="section-title"><span class="sec-ico tone-amber"><ui-icon name="user" /></span>工作量 · 人员维度（应用内操作量）</div>
       @if (d.workload?.byPerson?.list?.length) {
         <div class="chart room-table" role="table" aria-label="人员工作量">
           @for (p of d.workload!.byPerson!.list; track p.staffName) {
@@ -139,7 +139,7 @@
       }
 
       @if (d.trend?.length) {
-        <div class="section-title">趋势 · 急诊与文书率</div>
+        <div class="section-title"><span class="sec-ico tone-violet"><ui-icon name="book" /></span>趋势 · 急诊与文书率</div>
         <div class="chart trend-chart">
           <div class="trend-legend">
             <span><i class="trend-dot is-urgent"></i>急诊占比</span>
@@ -165,7 +165,7 @@
         </div>
       }
 
-      <div class="section-title">取消手术原因</div>
+      <div class="section-title"><span class="sec-ico tone-blue"><ui-icon name="alert" /></span>取消手术原因</div>
       @for (c of d.cancelReasons; track c.reason) {
         <div class="reason-row">
           <span>{{ c.reason || '（未填写原因）' }}</span>
@@ -176,7 +176,7 @@
       }
     } }
 
-    <div class="section-title">质控整改闭环</div>
+    <div class="section-title"><span class="sec-ico tone-green"><ui-icon name="swap" /></span>质控整改闭环</div>
     <form class="handover-form quality-form" (ngSubmit)="createIssue()" aria-label="登记质控问题">
       <h2>登记质控问题</h2>
       <div class="handover-field">
@@ -226,6 +226,7 @@
       @for (issue of issues; track issue.id) {
         <article class="handover-card quality-card">
           <div class="handover-top">
+            <span class="ico-block ico-sm tone-green"><ui-icon name="check" /></span>
             <span class="handover-route">{{ issue.title }}</span>
             <span class="tag-chip" [class.is-done]="isIssueClosed(issue)" [class.is-pending]="!isIssueClosed(issue)">
               {{ issueStatusLabel(issue) }}

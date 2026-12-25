@@ -1,7 +1,8 @@
-<div class="page">
+<div class="page pg-patients">
   <div class="page-header"><h1>患者</h1><div class="sub">姓名 / 住院号 / 患者 ID</div></div>
   <div class="content">
     <form class="search-bar" (ngSubmit)="search()">
+      <span class="search-ico"><ui-icon name="search" /></span>
       <input name="q" [(ngModel)]="q" (ngModelChange)="onQueryChange()" placeholder="搜索患者…" aria-label="搜索患者" />
       <button type="submit" [disabled]="loading">{{ loading ? '查询中…' : '查询' }}</button>
     </form>
@@ -10,6 +11,7 @@
     } @else if (error) {
       <div class="state-view is-error" role="alert"><p>{{ error }}</p><button type="button" class="retry-btn" (click)="load()">重试</button></div>
     } @else {
+      <section class="mini-kpi"><span class="ico-block tone-blue"><ui-icon name="user" /></span><span class="mini-kpi-main"><strong class="num">{{ list.length }}</strong><small>当前列表患者</small></span></section>
       @for (p of list; track p.operId) {
       <a class="board-row" [routerLink]="['/patients', p.operId]">
         <div class="board-room"><span class="rno num">{{ p.operRoom || '—' }}</span><span class="rlab">手术间</span></div>
@@ -25,6 +27,7 @@
             <span class="sep">|</span>{{ p.srcDeptName || '科室待确认' }}
           </div>
         </div>
+        <ui-icon class="row-arrow" name="arrow" />
       </a>
       } @empty {
         <div class="state-view"><p>{{ q.trim() ? '无匹配记录，请调整关键词。' : '暂无患者记录。' }}</p></div>

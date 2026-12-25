@@ -1,5 +1,5 @@
 <div class="page">
-  <div class="page-header"><h1>健康宣教</h1></div>
+  <div class="page-header"><h1>健康宣教</h1><div class="sub">按术前、手术当天、术后分阶段查看</div></div>
   <div class="content">
     <div class="stage-filter" role="group" aria-label="宣教阶段筛选">
       @for (s of stages; track s.value) {
@@ -15,15 +15,16 @@
       @for (item of items; track item.id) {
         <div class="edu-row">
           <button class="edu-head" type="button" (click)="toggle(item.id)" [attr.aria-expanded]="openId===item.id">
-            <span>@if (stageLabel(item.stage)) { <span class="stage-tag">{{ stageLabel(item.stage) }}</span> }{{ item.title }}</span>
-            <span class="mark">{{ openId===item.id ? '−' : '+' }}</span>
+            <span class="mark" aria-hidden="true"><ui-icon name="book" /></span>
+            <span class="edu-title">@if (stageLabel(item.stage)) { <span class="stage-tag">{{ stageLabel(item.stage) }}</span> }{{ item.title }}</span>
+            <span class="edu-chev" aria-hidden="true">{{ openId===item.id ? '−' : '+' }}</span>
           </button>
           @if (openId===item.id) {
             <div class="edu-body">
               @if (speech.supported) {
                 <button type="button" class="speak-btn" (click)="speak(item)"
                   [attr.aria-pressed]="speech.speakingId==='edu:'+item.id">
-                  {{ speech.speakingId==='edu:'+item.id ? '■ 停止朗读' : '🔊 朗读本条' }}</button>
+                  {{ speech.speakingId==='edu:'+item.id ? '■ 停止朗读' : '朗读本条' }}</button>
               }
               <p>{{ item.body }}</p>
               @if (item.source || item.updatedAt || item.reviewed) {

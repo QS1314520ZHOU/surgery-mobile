@@ -1,4 +1,4 @@
-<div class="page">
+<div class="page pg-patient-detail">
   <div class="page-header">
     <h1>患者详情</h1>
     <div class="sub"><a routerLink="/patients" class="back">← 返回列表</a></div>
@@ -15,6 +15,7 @@
     @if (detail; as d) {
       <div class="detail-head" id="detail-basic">
         <div class="name-row">
+          <span class="ava"><ui-icon name="user" /></span>
           <span class="nm">{{ pv('patient.name') }}</span>
           <span class="sub num">{{ pv('patient.strAge') }}</span>
           @if (pv('applied.type') === 'urgent') { <span class="badge urgent">急诊</span> }
@@ -44,7 +45,7 @@
         <p class="source-note">数据来源：手术麻醉系统（只读）· 进度由现有状态映射，预计时间可能变化；核查记录保存在应用自有库。</p>
       </div>
 
-      <div class="section-title" id="detail-completeness">术前资料完整性</div>
+      <div class="section-title" id="detail-completeness"><span class="sec-ico tone-blue"><ui-icon name="clipboard" /></span>术前资料完整性</div>
       <div class="panel loop-panel">
         @if (completenessLoading) {
           <p class="muted" role="status">正在检查资料完整性…</p>
@@ -78,7 +79,7 @@
         }
       </div>
 
-      <div class="section-title" id="detail-questionnaire">术前问卷审核</div>
+      <div class="section-title" id="detail-questionnaire"><span class="sec-ico tone-green"><ui-icon name="book" /></span>术前问卷审核</div>
       <div class="panel loop-panel">
         @if (questionnaireLoading) {
           <p class="muted" role="status">正在加载患者术前问卷…</p>
@@ -114,7 +115,7 @@
         }
       </div>
 
-      <div class="section-title" id="detail-prep">准备事项发布</div>
+      <div class="section-title" id="detail-prep"><span class="sec-ico tone-amber"><ui-icon name="check" /></span>准备事项发布</div>
       <div class="panel loop-panel">
         @if (prepLoading) {
           <p class="muted" role="status">正在加载已发布准备事项…</p>
@@ -176,7 +177,7 @@
         </div>
       </div>
 
-      <div class="section-title" id="detail-progress">进度节点</div>
+      <div class="section-title" id="detail-progress"><span class="sec-ico tone-violet"><ui-icon name="pulse" /></span>进度节点</div>
       <div class="panel">
         @if (nodes().length) {
           <div class="timeline">
@@ -195,7 +196,7 @@
         }
       </div>
 
-      <div class="section-title" id="detail-checks">术前核查</div>
+      <div class="section-title" id="detail-checks"><span class="sec-ico tone-blue"><ui-icon name="check" /></span>术前核查</div>
       @if (checksError) {
         <div class="state-view is-error" role="alert">
           <p>{{ checksError }}</p>
@@ -231,7 +232,7 @@
       </div>
       <p class="source-note" style="margin: 0 20px 4px">正式多方核查与签名流程以院方确认的流程为准。</p>
 
-      <div class="section-title">摘要草稿</div>
+      <div class="section-title"><span class="sec-ico tone-green"><ui-icon name="spark" /></span>摘要草稿</div>
       <div class="panel summary-panel">
         <p class="summary-disclaimer" role="note">
           草稿由系统根据现有结构化字段拼装，<strong>需医护审核后使用</strong>，不能替代病历文书与临床判断。
@@ -321,7 +322,7 @@
 
       </div>
 
-      <div class="section-title" id="detail-documents">文书 · 只读</div>
+      <div class="section-title" id="detail-documents"><span class="sec-ico tone-amber"><ui-icon name="book" /></span>文书 · 只读</div>
       <div class="doc-tabs" role="tablist" aria-label="文书分类">
         @for (t of docTypes; track t.key) {
           <button type="button" role="tab" class="doc-tab" [class.active]="docType === t.key"

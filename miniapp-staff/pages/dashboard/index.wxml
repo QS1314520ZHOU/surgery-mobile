@@ -4,7 +4,10 @@
       <view class="phase">{{today.date || '今日'}}</view>
       <view class="muted small">手术麻醉协同 · 医护端</view>
     </view>
-    <view class="title">{{user.trueName || user.loginName || '医护工作台'}}</view>
+    <view class="search-row" style="gap:20rpx;margin-top:14rpx">
+      <view class="hero-ava">◉</view>
+      <view class="title" style="margin:0">{{user.trueName || user.loginName || '医护工作台'}}</view>
+    </view>
     <view class="sub">{{user.officeName || user.role || '手术麻醉协同'}}</view>
   </view>
   <view wx:if="{{loading}}" class="state">
@@ -23,7 +26,7 @@
       <view class="stat" bindtap="goSchedule" data-status=""><view class="num">{{today.total || 0}}</view><view class="lab">今日手术</view></view>
       <view class="stat" bindtap="goSchedule" data-status="进行中"><view class="num">{{today.inProgress || 0}}</view><view class="lab">进行中</view></view>
       <view class="stat" bindtap="goSchedule" data-status="已完成"><view class="num">{{today.done || 0}}</view><view class="lab">已完成</view></view>
-      <view class="stat" bindtap="goSchedule" data-status="急诊"><view class="num {{today.urgent ? 'danger' : ''}}">{{today.urgent || 0}}</view><view class="lab">急诊</view></view>
+      <view class="stat danger" bindtap="goSchedule" data-status="急诊"><view class="num {{today.urgent ? 'danger' : ''}}">{{today.urgent || 0}}</view><view class="lab">急诊</view></view>
       <view class="stat" bindtap="goSchedule" data-status="待接"><view class="num">{{today.pending || 0}}</view><view class="lab">待接台</view></view>
       <view class="stat" bindtap="go" data-url="/pages/visits/index?filter=pending">
         <view class="num">{{visitPending == null ? '—' : visitPending}}</view><view class="lab">待访视</view></view>
@@ -37,21 +40,23 @@
       </view>
     </view>
     <view class="card">
-      <view class="row"><view class="h2" style="margin:0">今日工作汇总</view>
+      <view class="sec-head"><view class="ico p">☰</view>
+        <view class="sec-main"><view class="h2">今日工作汇总</view></view>
         <text wx:if="{{workSummary}}" class="tag mint">待处理 {{workSummary.pendingCount || 0}}</text></view>
       <block wx:if="{{workSummary}}">
         <view style="margin-top:16rpx"><text class="tag {{workSummary.mode==='llm' ? 'mint' : ''}}">{{workSummary.modeLabel}}</text><text wx:if="{{workSummary.model}}" class="muted small"> {{workSummary.model}}</text></view>
-        <view style="margin-top:12rpx">{{workSummary.summaryText}}</view>
-        <view class="muted small" style="margin-top:12rpx">
+        <view class="quote">{{workSummary.summaryText}}</view>
+        <view class="note-block" style="margin-top:12rpx">
           {{workSummary.date || ''}} · 高优先级 {{workSummary.highPriorityCount || 0}} · 已超时 {{workSummary.overdueCount || 0}} · 仅辅助导航，处理状态以业务记录为准</view>
         <view style="margin-top:10rpx">
           <view wx:for="{{workSummary.sections}}" wx:key="key" class="list-row" data-entry="{{item.entry}}" bindtap="goSummarySection">
+            <view class="ico ico-sm {{index % 4 === 1 ? 'g' : index % 4 === 2 ? 'a' : index % 4 === 3 ? 'p' : 'b'}}">✓</view>
             <view class="lr-main"><view class="lr-title" style="font-size:27rpx">{{item.label}}</view></view>
             <view class="lr-side"><text class="tag">{{item.pendingCount}} 待处理</text><view class="lr-time">共 {{item.count}}</view></view>
             <view class="arrow">›</view>
           </view>
         </view>
-        <view wx:if="{{workSummary.note}}" class="muted small" style="margin-top:12rpx">{{workSummary.note}}</view>
+        <view wx:if="{{workSummary.note}}" class="note-block" style="margin-top:12rpx">{{workSummary.note}}</view>
       </block>
       <view wx:else class="empty-inline" style="margin-top:8rpx">
         <text class="e-ico">○</text>
@@ -60,9 +65,11 @@
       </view>
     </view>
     <view wx:if="{{next}}" class="card {{next.urgent ? 'urgent' : ''}}" bindtap="openNext">
-      <view class="row"><view class="h2" style="margin:0">下一台</view>
+      <view class="sec-head"><view class="ico b">◎</view>
+        <view class="sec-main"><view class="h2">下一台</view></view>
         <view><text wx:if="{{next.urgent}}" class="tag danger">急诊</text><text class="tag mint">{{next.phaseLabel || '待接台'}}</text></view></view>
       <view class="list-row" style="border-bottom:none;padding-bottom:0">
+        <view class="ava {{next.urgent ? 'danger' : 'b'}}">◉</view>
         <view class="lr-main">
           <view class="lr-title" style="font-size:31rpx">{{next.name || '患者'}} · {{next.operName || '手术名称未记录'}}</view>
           <view class="info-line"><text class="i-k">手术间</text><text class="i-v">{{next.operRoom || '手术间待定'}}</text></view>
@@ -72,9 +79,11 @@
       </view>
     </view>
     <view wx:if="{{emergency.length}}" class="card urgent">
-      <view class="row"><view class="h2" style="margin:0">急诊看板</view>
+      <view class="sec-head"><view class="ico a">!</view>
+        <view class="sec-main"><view class="h2">急诊看板</view></view>
         <text class="tag danger">{{emergency.length}} 台</text></view>
       <view wx:for="{{emergency}}" wx:key="operId" class="list-row" data-oper-id="{{item.operId}}" bindtap="openCase">
+        <view class="ava danger">!</view>
         <view class="lr-main">
           <view class="lr-title">{{item.name || '患者'}} · {{item.operName || '手术未记录'}}</view>
           <view class="lr-sub">{{item.operRoom || '手术间待定'}}</view>
@@ -84,9 +93,11 @@
       </view>
     </view>
     <view wx:if="{{myCases.length}}" class="card">
-      <view class="row"><view class="h2" style="margin:0">我的病例</view>
+      <view class="sec-head"><view class="ico g">◉</view>
+        <view class="sec-main"><view class="h2">我的病例</view></view>
         <text class="tag">{{myCases.length}} 台</text></view>
       <view wx:for="{{myCases}}" wx:key="operId" class="list-row" data-oper-id="{{item.operId}}" bindtap="openCase">
+        <view class="ava g">◉</view>
         <view class="lr-main">
           <view class="lr-title">{{item.name || '患者'}} · {{item.operName || '手术未记录'}}</view>
           <view class="lr-sub">{{item.operRoom || '手术间待定'}}</view>
@@ -101,7 +112,7 @@
       <view class="s-desc">今日暂无下一台、急诊与我的病例；新排班或急诊到达后将在此显示。</view>
     </view>
     <view class="card">
-      <view class="h2">快捷入口</view>
+      <view class="sec-head"><view class="ico b">⌂</view><view class="sec-main"><view class="h2">快捷入口</view><view class="sec-sub">访视 · 交接 · 咨询 · 质控 · 知识</view></view></view>
       <view class="entry" bindtap="go" data-url="/pages/visits/index">
         <view class="ico b">✎</view>
         <view class="e-main"><view class="e-title">术后访视</view><view class="e-desc">待访视任务与随访问卷回收</view></view>

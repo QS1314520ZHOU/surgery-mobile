@@ -7,3 +7,9 @@
 .hist-pain { font-weight: 700; font-size: 28rpx; }
 .hist { padding: 18rpx 0; border-bottom: 2rpx solid var(--line-soft); }
 .hist:last-child { border-bottom: none; }
+
+.hist-head { display: flex; align-items: center; gap: 16rpx; }
+.hist-note { margin-top: 14rpx; color: var(--ink); }
+.hist:nth-child(4n+3) .hist-head .ico { background: var(--ico-b-bg); color: var(--ico-b); }
+.hist:nth-child(4n) .hist-head .ico { background: var(--ico-a-bg); color: var(--ico-a); }
+.hist:nth-child(4n+1) .hist-head .ico { background: var(--ico-p-bg); color: var(--ico-p); }

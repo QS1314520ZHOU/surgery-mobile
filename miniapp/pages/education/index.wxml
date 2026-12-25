@@ -8,15 +8,17 @@
   <view wx:elif="{{!list.length}}"><view class="empty"><view class="ico lg g">☰</view><view class="et">该阶段暂无宣教内容</view><view class="ed">可切换上方阶段，查看其他时期的宣教资料。</view></view></view>
   <block wx:else>
     <view wx:for="{{list}}" wx:key="id" class="card">
-      <view data-id="{{item.id}}" bindtap="toggle">
-        <view class="row"><text class="title">{{item.title}}</text>
-          <view class="tag-row"><text class="tag">{{item.stageLabel}}</text>
-          <text class="chev">{{openId===item.id ? '⌄' : '›'}}</text></view></view>
-        <view class="muted">{{item.source || '应用宣教资料'}}<text wx:if="{{item.updatedText}}"> · {{item.updatedText}}</text><text wx:if="{{!item.reviewed}}"> · 待院方审核</text></view>
+      <view data-id="{{item.id}}" bindtap="toggle" class="edu-head">
+        <text class="ico g">☰</text>
+        <view class="head-main"><view class="title">{{item.title}}</view>
+          <view class="head-sub">{{item.source || '应用宣教资料'}}<text wx:if="{{item.updatedText}}"> · {{item.updatedText}}</text></view></view>
+        <view class="tag-row"><text class="tag">{{item.stageLabel}}</text>
+          <text wx:if="{{!item.reviewed}}" class="tag amber">待院方审核</text>
+          <text class="chev">{{openId===item.id ? '⌄' : '›'}}</text></view>
       </view>
-      <view wx:if="{{openId===item.id}}" class="body">{{item.body}}</view>
+      <view wx:if="{{openId===item.id}}" class="body desc-box">{{item.body}}</view>
       <view class="read-row" data-id="{{item.id}}" catchtap="readAloud">
-        <text class="read-ico">♪</text><text>朗读（暂不支持，点此看文字版）</text></view>
+        <text class="ico ico-sm b">♪</text><text>朗读（暂不支持，点此看文字版）</text><text class="chev read-chev">›</text></view>
     </view>
   </block>
 </view>

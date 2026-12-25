@@ -16,7 +16,8 @@
         </view>
         <text class="chev">›</text>
       </view>
-      <view class="name">{{item.operName || item.name || '手术'}}</view>
+      <view class="name-row"><text class="ico b">✚</text>
+        <view class="name">{{item.operName || item.name || '手术'}}</view></view>
       <view class="info-rows">
         <view class="info-row"><text class="k">计划时间</text><text class="v strong">{{item.planTimeText}}</text></view>
         <view wx:if="{{item.actualStartTimeText}}" class="info-row"><text class="k">实际开始</text><text class="v">{{item.actualStartTimeText}}</text></view>
@@ -26,7 +27,7 @@
       </view>
     </view>
     <view class="card">
-      <view class="h2">进度与等候</view>
+      <view class="card-head"><text class="ico p">◷</text><view class="h2">进度与等候</view></view>
       <view wx:if="{{current}}" class="list-row" data-id="{{current.operId}}" bindtap="goProgress">
         <text class="ico b">◷</text>
         <view class="main"><view class="t">查看手术进度</view>

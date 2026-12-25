@@ -1,7 +1,7 @@
 <view class="page">
   <view class="card card-accent">
     <view class="search-row">
-      <view class="ico ico-sm">查</view>
+      <view class="ico ico-sm b">查</view>
       <input class="input" placeholder="姓名 / 住院号 / 手术名称" value="{{q}}"
         bindinput="onInput" confirm-type="search" bindconfirm="load" />
       <button class="btn sm" bindtap="load">查询</button>
@@ -30,6 +30,7 @@
   <view wx:for="{{shownList}}" wx:key="operId" class="card {{item.urgent ? 'urgent' : ''}}"
     data-oper-id="{{item.operId}}" bindtap="openPatient">
     <view class="list-row" style="border-bottom:none;padding:0">
+      <view class="ava {{item.urgent ? 'danger' : 'b'}}">◉</view>
       <view class="lr-main">
         <view class="lr-title" style="font-size:31rpx">{{item.name || '患者'}}<text class="muted small"> {{item.sex || ''}} {{item.strAge || ''}}</text>
           <text wx:if="{{item.urgent}}" class="tag danger">急诊</text></view>
@@ -47,5 +48,5 @@
       </view>
     </view>
   </view>
-  <button wx:if="{{shownList.length < list.length}}" class="btn ghost" bindtap="loadMore">加载更多</button>
+  <button wx:if="{{shownList.length < list.length}}" class="btn ghost btn-block" bindtap="loadMore">加载更多</button>
 </view>

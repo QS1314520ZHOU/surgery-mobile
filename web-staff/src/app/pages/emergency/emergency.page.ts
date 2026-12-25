@@ -2,11 +2,12 @@ import { Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ApiService, ScheduleRow } from '../../core/api.service';
+import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 
 @Component({
   selector: 'app-emergency',
-  imports: [DatePipe, RouterLink, BottomNavComponent],
+  imports: [DatePipe, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './emergency.page.html',
   styleUrl: './emergency.page.scss',
 })

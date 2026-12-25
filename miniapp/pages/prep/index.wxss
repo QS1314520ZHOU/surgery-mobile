@@ -12,3 +12,9 @@
 .note { margin-top: 16rpx; }
 .memo-title { margin-top: 34rpx; }
 .area { min-height: 110rpx; }
+
+.fasting .strong { font-size: 32rpx; color: var(--blue-deep); }
+.prep-item:nth-child(4n+3) .prep-num, .prep-item:nth-child(4n+3) .prep-check { background: var(--ico-g-bg); color: var(--ico-g); }
+.prep-item:nth-child(4n) .prep-num, .prep-item:nth-child(4n) .prep-check { background: var(--ico-a-bg); color: var(--ico-a); }
+.prep-item:nth-child(4n+1) .prep-num, .prep-item:nth-child(4n+1) .prep-check { background: var(--ico-p-bg); color: var(--ico-p); }
+.ack-stale { margin: 18rpx 0 0; }

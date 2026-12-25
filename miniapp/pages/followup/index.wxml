@@ -4,26 +4,26 @@
   <view wx:elif="{{error}}" class="state">{{error}}<button class="btn ghost" bindtap="load">重试</button></view>
   <block wx:else>
     <view class="card">
-      <view class="h2">随访任务</view>
+      <view class="card-head"><text class="ico g">♡</text><view class="h2">随访任务</view></view>
       <view wx:if="{{!tasks.length}}" class="empty in-card"><view class="ico g">◷</view><view class="et">暂无随访任务</view><view class="ed">术后随访任务会出现在这里，请留意消息提醒。</view></view>
       <view wx:for="{{tasks}}" wx:key="operId" class="task {{item.operId===formOperId ? 'active' : ''}}"
           data-oper-id="{{item.operId}}" bindtap="chooseTask">
-        <view class="row"><text class="task-name">{{item.surgeryName || item.operName || '手术随访'}}</text>
+        <view class="task-head"><text class="ico b">◷</text>
+          <view class="head-main"><view class="task-name">{{item.surgeryName || item.operName || '手术随访'}}</view>
+            <view wx:if="{{item.dueText}}" class="due-row"><text class="tag amber">请于 {{item.dueText}} 前填写</text></view></view>
           <view class="tag-row"><text class="tag">{{item.statusLabel}}</text><text class="chev">›</text></view></view>
-        <view wx:if="{{item.dueText}}" class="due-row"><text class="due-ico">◷</text>
-          <text class="time">请于 {{item.dueText}} 前填写</text></view>
       </view>
-      <view wx:if="{{dueRule}}" class="muted">{{dueRule}}</view>
+      <view wx:if="{{dueRule}}" class="desc-box due-rule">{{dueRule}}</view>
     </view>
     <view wx:if="{{formOperId}}" class="card">
-      <view class="h2">填写随访问卷</view>
-      <view class="group-title">身体感受</view>
+      <view class="card-head"><text class="ico p">✎</text><view class="h2">填写随访问卷</view></view>
+      <view class="group-title gt"><text class="ico ico-sm a">♡</text><text>身体感受</text></view>
       <view class="field"><label>疼痛程度（0 不痛 – 10 最痛）：{{painScore}}</label>
-        <slider min="0" max="10" step="1" value="{{painScore}}" show-value bindchange="painChange" activeColor="#1e6fd9" /></view>
+        <view class="slider-box"><slider min="0" max="10" step="1" value="{{painScore}}" show-value bindchange="painChange" activeColor="#1e6fd9" /></view></view>
       <view class="field"><label>恶心呕吐</label><view class="chips">
         <text wx:for="{{nauseaOpts}}" wx:key="*this" class="chip {{nausea===item ? 'on' : ''}}"
           data-field="nausea" data-value="{{item}}" bindtap="chip">{{item}}</text></view></view>
-      <view class="group-title">恢复情况</view>
+      <view class="group-title gt"><text class="ico ico-sm g">↗</text><text>恢复情况</text></view>
       <view class="field"><label>活动情况</label><view class="chips">
         <text wx:for="{{mobilityOpts}}" wx:key="*this" class="chip {{mobility===item ? 'on' : ''}}"
           data-field="mobility" data-value="{{item}}" bindtap="chip">{{item}}</text></view></view>
@@ -36,11 +36,16 @@
       <button class="btn submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submit">提交随访</button>
     </view>
     <view wx:if="{{history.length}}" class="card">
-      <view class="h2">已提交记录</view>
+      <view class="card-head"><text class="ico b">☰</text><view class="h2">已提交记录</view></view>
       <view wx:for="{{history}}" wx:key="id" class="hist">
         <view class="row"><text class="task-name">{{item.operName || '随访'}}</text><text class="time">{{item.timeText}}</text></view>
-        <view class="muted">疼痛 {{item.painScore}} · 恶心 {{item.nausea || '—'}} · 活动 {{item.mobility || '—'}} · 睡眠 {{item.sleep || '—'}}</view>
-        <view wx:if="{{item.comment}}">{{item.comment}}</view>
+        <view class="metric-row">
+          <text class="metric">疼痛 <text class="mv">{{item.painScore}}</text></text>
+          <text class="metric">恶心 <text class="mv">{{item.nausea || '—'}}</text></text>
+          <text class="metric">活动 <text class="mv">{{item.mobility || '—'}}</text></text>
+          <text class="metric">睡眠 <text class="mv">{{item.sleep || '—'}}</text></text>
+        </view>
+        <view wx:if="{{item.comment}}" class="desc-box hist-comment">{{item.comment}}</view>
       </view>
     </view>
   </block>

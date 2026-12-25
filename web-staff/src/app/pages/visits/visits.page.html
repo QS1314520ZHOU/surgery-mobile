@@ -1,4 +1,4 @@
-<div class="page">
+<div class="page pg-visits">
   <div class="page-header">
     <h1>术后访视</h1>
   </div>
@@ -25,6 +25,7 @@
 
     @if (!loading && !error && pendingVisible().length) {
       <section class="batch-bar" aria-label="批量分配待访视">
+        <div class="batch-head"><span class="ico-block ico-sm tone-amber"><ui-icon name="clipboard" /></span><strong>批量分配</strong><span class="tag-chip">待访视 {{ pendingVisible().length }}</span></div>
         <label class="batch-check">
           <input type="checkbox" [checked]="allPendingSelected()"
             (change)="toggleSelectAll($any($event.target).checked)" [disabled]="batchSubmitting" />
@@ -59,6 +60,7 @@
           <button type="button" class="visit-head" (click)="toggle(v)"
             [attr.aria-expanded]="expandedId === v.operId"
             [attr.aria-label]="(expandedId === v.operId ? '收起' : '展开') + (v.patientName || '患者') + '的访视详情'">
+            <span class="ava tone-green"><ui-icon name="user" /></span>
             <span class="visit-main">
               <span class="visit-name">{{ v.patientName || '—' }}
                 @if (v.sex) { <small>{{ v.sex }}</small> }

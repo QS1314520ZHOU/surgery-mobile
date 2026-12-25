@@ -1,9 +1,12 @@
 <div class="page">
   <div class="page-header">
     <h1>手术麻醉</h1>
+    <div class="sub">绑定住院信息，查看手术安排与进度</div>
   </div>
   <div class="content">
     <div class="form-panel">
+      <div class="card-head"><span class="ico-block blue" aria-hidden="true"><ui-icon name="user" /></span><span class="card-head-main"><strong>绑定患者信息</strong><small>填写住院号与姓名，再用短信验证码确认</small></span></div>
+      <ol class="mini-steps" aria-label="绑定步骤"><li class="cur">填写信息</li><li>短信验证</li><li>进入服务</li></ol>
       <div class="field">
         <label>住院号</label>
         <input [(ngModel)]="visitID" placeholder="请输入住院号" inputmode="numeric" />

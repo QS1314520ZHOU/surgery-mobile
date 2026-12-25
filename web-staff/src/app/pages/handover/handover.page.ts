@@ -8,6 +8,7 @@ import {
   HandoverBox,
   HandoverItem,
 } from '../../core/api.service';
+import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 import { TokenService } from '../../core/token.service';
 
@@ -31,7 +32,7 @@ const emptyItem = (): DraftItem => ({
  */
 @Component({
   selector: 'app-handover',
-  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent],
+  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './handover.page.html',
   styleUrl: './handover.page.scss',
 })

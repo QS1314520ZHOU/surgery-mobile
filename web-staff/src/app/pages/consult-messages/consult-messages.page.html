@@ -1,4 +1,4 @@
-<div class="page">
+<div class="page pg-consult-messages">
   <div class="page-header">
     <h1>咨询留言</h1>
     <div class="sub">患者留言脱敏展示 · 回复留痕@if (pendingCount !== null) { · 待回复 {{ pendingCount }} 条 }@if (transferredCount) { · 已转人工 {{ transferredCount }} 条 }</div>
@@ -26,9 +26,11 @@
         <button type="button" class="retry-btn" (click)="load()">重试</button>
       </div>
     } @else {
+      <section class="mini-kpi"><span class="ico-block tone-violet"><ui-icon name="message" /></span><span class="mini-kpi-main"><strong class="num">{{ pendingCount ?? '—' }}</strong><small>待回复留言@if (transferredCount) { · 已转人工 {{ transferredCount }} }</small></span></section>
       @for (m of list; track m.id) {
         <article class="handover-card consult-card">
           <div class="handover-top">
+            <span class="ico-block ico-sm tone-violet"><ui-icon name="message" /></span>
             <span class="handover-route">{{ maskedName(m) }}</span>
             <span>
               @if (transferLabel(m)) { <span class="tag-chip is-pending">{{ transferLabel(m) }}</span> }

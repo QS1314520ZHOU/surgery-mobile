@@ -15,6 +15,7 @@
       </view>
     </view>
     <view class="card">
+      <view class="card-head"><text class="ico b">◷</text><view class="h2">进度节点</view></view>
       <view class="timeline">
         <view wx:for="{{progress.nodes}}" wx:key="id" class="node {{item.done ? 'done' : 'pending'}}">
           <view class="node-row"><text class="label">{{item.label}}<text wx:if="{{!item.done}}" class="muted"> · 待完成</text></text>

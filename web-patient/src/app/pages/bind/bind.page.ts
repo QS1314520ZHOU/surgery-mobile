@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { IconComponent } from '../../core/icon.component';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
@@ -6,7 +7,7 @@ import { TokenService } from '../../core/token.service';
 
 @Component({
   selector: 'app-bind',
-  imports: [FormsModule],
+  imports: [IconComponent, FormsModule],
   templateUrl: './bind.page.html',
   styleUrl: './bind.page.scss',
 })

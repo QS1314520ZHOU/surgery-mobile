@@ -10,7 +10,8 @@
       <view class="sub">{{prep.stageBody}}</view>
     </view>
     <view wx:if="{{prep.fasting && (prep.fasting.noFoodBy || prep.fasting.noWaterBy)}}" class="card fasting">
-      <view class="h2">禁食提醒</view>
+      <view class="card-head"><text class="ico a">◷</text><view class="h2">禁食提醒</view>
+        <text class="tag amber">请留意时间</text></view>
       <view class="info-rows">
         <view wx:if="{{prep.fasting.noFoodBy}}" class="info-row"><text class="k">禁食</text>
           <text class="v"><text class="strong">{{prep.fasting.noFoodBy}}</text> 前完成（固体食物）</text></view>
@@ -20,7 +21,7 @@
       <view class="muted fasting-note">具体以医护通知为准，如有变化会通过消息提醒。</view>
     </view>
     <view wx:if="{{prep.publishedItems && prep.publishedItems.length}}" class="card">
-      <view class="h2">医护发布的准备事项</view>
+      <view class="card-head"><text class="ico g">✓</text><view class="h2">医护发布的准备事项</view></view>
       <view wx:for="{{prep.publishedItems}}" wx:key="title" class="prep-item">
         <text class="prep-num">{{index + 1}}</text>
         <view class="prep-main"><view>{{item.title}}</view>
@@ -29,25 +30,26 @@
       <view class="time prep-foot">发布：{{prep.publishedBy || '医护'}} {{publishedText}}</view>
     </view>
     <view class="card">
-      <view class="h2">准备清单</view>
+      <view class="card-head"><text class="ico b">☰</text><view class="h2">准备清单</view></view>
       <view wx:for="{{prep.checklist}}" wx:key="id" class="prep-item">
         <text class="prep-check">✓</text>
         <view class="prep-main">
           <view class="tag-row"><text class="prep-title">{{item.title}}</text>
-            <text wx:if="{{item.critical}}" class="tag">重要</text></view>
+            <text wx:if="{{item.critical}}" class="tag amber">重要</text></view>
           <view wx:if="{{item.detail}}" class="muted">{{item.detail}}</view>
         </view>
       </view>
       <view wx:if="{{prep.source}}" class="time prep-foot">来源：{{prep.source}}</view>
     </view>
     <view class="card">
-      <view wx:if="{{versionChanged}}" class="stale">准备事项已更新版本，请重新阅读后再次确认。</view>
-      <view wx:if="{{ackText}}" class="muted">您已于 {{ackText}} 确认阅读<text wx:if="{{prep.contentVersion}}">（版本 {{prep.contentVersion}}）</text></view>
-      <view wx:if="{{verifiedText}}" class="muted">医护已于 {{verifiedText}} 完成核查</view>
+      <view class="card-head flush"><text class="ico g">✓</text><view class="h2">阅读确认</view></view>
+      <view wx:if="{{versionChanged}}" class="stale ack-stale">准备事项已更新版本，请重新阅读后再次确认。</view>
+      <view wx:if="{{ackText}}" class="ok-line"><text class="ok-ico">✓</text><text>您已于 {{ackText}} 确认阅读<text wx:if="{{prep.contentVersion}}">（版本 {{prep.contentVersion}}）</text></text></view>
+      <view wx:if="{{verifiedText}}" class="ok-line"><text class="ok-ico">✓</text><text>医护已于 {{verifiedText}} 完成核查</text></view>
       <button wx:if="{{!ackText || versionChanged}}" class="btn submit" loading="{{acking}}" disabled="{{acking}}"
         bindtap="ack">我已阅读并确认</button>
-      <view class="muted note">阅读确认与医护核查分别记录。</view>
-      <view class="group-title memo-title">我的备忘（仅自己可见）</view>
+      <view class="desc-box note">阅读确认与医护核查分别记录。</view>
+      <view class="group-title gt memo-title"><text class="ico ico-sm p">✎</text><text>我的备忘（仅自己可见）</text></view>
       <textarea class="input area" value="{{memo}}" bindinput="memoInput" maxlength="300"
         placeholder="个人备忘保存在本机，与正式阅读回执分开，不发送给医护" />
     </view>

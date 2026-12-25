@@ -1,7 +1,7 @@
 <view class="page">
   <view class="card card-accent row">
     <view class="search-row" style="gap:20rpx">
-      <view class="ico">日</view>
+      <view class="ico b">日</view>
       <view>
         <view style="font-size:29rpx;font-weight:600">排班日期</view>
         <view class="muted small">共 {{total}} 台</view>
@@ -34,10 +34,11 @@
   <block wx:else>
     <view class="card">
       <view class="search-row">
-        <view class="ico ico-sm">查</view>
+        <view class="ico ico-sm g">查</view>
         <input class="input" placeholder="关键词：患者 / 手术 / 科室 / 手术间" value="{{keyword}}" bindinput="onKeyword" />
       </view>
     </view>
+    <view class="filter-card">
     <view class="filter-label">科室</view>
     <view class="chips">
       <view wx:for="{{depts}}" wx:key="*this" class="chip {{deptFilter === item ? 'on' : ''}}" data-dept="{{item}}" bindtap="setDept">{{item}}</view>
@@ -56,8 +57,9 @@
       <view wx:for="{{rooms}}" wx:key="room" class="chip {{roomFilter === item.room ? 'on' : ''}}"
         data-room="{{item.room}}" bindtap="setRoom">{{item.room}}</view>
     </view>
+    </view>
     <view wx:for="{{shownRooms}}" wx:for-item="group" wx:key="room" class="card">
-      <view class="row tbl-head"><view class="h2" style="margin:0">{{group.room}}</view>
+      <view class="row tbl-head"><view class="search-row" style="gap:16rpx"><view class="ico ico-sm b">▦</view><view class="h2" style="margin:0">{{group.room}}</view></view>
         <text class="tag">{{group.rows.length}} 台</text></view>
       <view class="timeline" style="margin-top:10rpx">
         <view wx:for="{{group.rows}}" wx:key="operId" class="node {{item.phaseLabel ? 'done' : 'pending'}}"
@@ -74,9 +76,11 @@
       </view>
     </view>
     <view wx:if="{{missingRows.length}}" class="card">
-      <view class="row"><view class="h2" style="margin:0">计划时间未记录</view>
+      <view class="sec-head"><view class="ico a">!</view>
+        <view class="sec-main"><view class="h2">计划时间未记录</view></view>
         <text class="tag">{{missingRows.length}} 台</text></view>
       <view wx:for="{{missingRows}}" wx:key="operId" class="list-row" data-oper-id="{{item.operId}}" bindtap="openPatient">
+        <view class="ava a">○</view>
         <view class="lr-main">
           <view class="lr-title">{{item.name || '患者'}} · {{item.operName || '手术未记录'}}</view>
           <view class="lr-sub">{{item.operRoom || '手术间待定'}} · 时间未记录</view>

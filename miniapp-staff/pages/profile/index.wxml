@@ -4,11 +4,14 @@
       <view class="phase">医护端</view>
       <view class="muted small">手术麻醉协同</view>
     </view>
-    <view class="title">{{user.trueName || user.loginName || '医护'}}</view>
+    <view class="search-row" style="gap:20rpx;margin-top:14rpx">
+      <view class="hero-ava">◉</view>
+      <view class="title" style="margin:0">{{user.trueName || user.loginName || '医护'}}</view>
+    </view>
     <view class="sub">{{user.officeName || ''}}{{user.role ? ' · ' + user.role : ''}}{{user.loginName ? ' · 工号 ' + user.loginName : ''}}</view>
   </view>
   <view class="card">
-    <view class="h2">常用功能</view>
+    <view class="sec-head"><view class="ico b">⌂</view><view class="sec-main"><view class="h2">常用功能</view></view></view>
     <view class="entry" bindtap="go" data-url="/pages/visits/index">
       <view class="ico b">✎</view>
       <view class="e-main"><view class="e-title">术后访视</view><view class="e-desc">待访视任务与随访问卷回收</view></view>
@@ -36,9 +39,9 @@
     </view>
   </view>
   <view class="card">
-    <view class="h2">使用说明</view>
+    <view class="sec-head"><view class="ico g">✓</view><view class="sec-main"><view class="h2">使用说明</view></view></view>
     <view class="info-line"><text class="i-k">AI 辅助</text><text class="i-v muted">AI 仅辅助检索与整理，医疗判断由医护负责。</text></view>
     <view class="info-line"><text class="i-k">数据安全</text><text class="i-v muted">患者数据仅限院内工作使用，请勿外传。</text></view>
   </view>
-  <button class="btn danger-ghost" bindtap="logout">退出登录</button>
+  <button class="btn danger-ghost btn-block" bindtap="logout">退出登录</button>
 </view>

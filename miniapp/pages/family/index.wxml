@@ -14,6 +14,7 @@
       </view>
     </view>
     <view class="card">
+      <view class="card-head"><text class="ico p">♡</text><view class="h2">手术进度节点</view></view>
       <view class="timeline">
         <view wx:for="{{view.nodes}}" wx:key="label" class="node {{item.done ? 'done' : 'pending'}}">
           <view class="node-row"><text class="label">{{item.label}}<text wx:if="{{!item.done}}" class="muted"> · 待完成</text></text>
@@ -23,6 +24,6 @@
       <view wx:if="{{view.waitingTip}}" class="tip">{{view.waitingTip}}</view>
       <view wx:if="{{view.updatedText}}" class="time foot">更新于 {{view.updatedText}}</view>
     </view>
-    <view class="muted center">家属只读页，仅显示脱敏进度；如有疑问请联系病房医护。</view>
+    <view class="desc-box center">家属只读页，仅显示脱敏进度；如有疑问请联系病房医护。</view>
   </block>
 </view>

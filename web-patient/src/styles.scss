@@ -1838,3 +1838,183 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: 0; }
   .bottom-nav a { font-size: 12px; }
 }
 .family-content .state-view { margin-left: 0; margin-right: 0; }
+
+/* ============================================================
+   素面补齐：图标块 / 卡头 / 表单编号 / 空状态 / 列表图标
+   （demo v2 浓度：46px 四色块、36px 列表块、白卡圆角12）
+   ============================================================ */
+.ico-block {
+  width: 36px; height: 36px; border-radius: 10px; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.ico-block ui-icon { width: 20px; height: 20px; }
+.ico-block.lg { width: 46px; height: 46px; border-radius: 14px; }
+.ico-block.lg ui-icon { width: 22px; height: 22px; }
+.card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.panel > .card-head { margin-top: 12px; }
+.card-head-main { min-width: 0; }
+.card-head-main strong { display: block; font-size: 15px; font-weight: 600; line-height: 1.35; }
+.card-head-main small { display: block; margin-top: 2px; color: var(--ink-2); font-size: 12px; line-height: 1.5; }
+
+/* 表单：字段编号小块四色轮换，纯表单堆叠变逐项引导 */
+.form-panel { counter-reset: field-no; }
+.field label { display: flex; align-items: center; gap: 8px; }
+.field label::before {
+  counter-increment: field-no; content: counter(field-no);
+  width: 22px; height: 22px; border-radius: 7px; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #e3eefc; color: #1e6fd9; font-size: 12px; font-weight: 700;
+}
+.field:nth-of-type(4n+2) label::before { background: #e4f4ec; color: #2e9e5b; }
+.field:nth-of-type(4n+3) label::before { background: #fdf0e2; color: #e8710a; }
+.field:nth-of-type(4n) label::before { background: #f0e9fb; color: #7a5fc0; }
+.self-report-note {
+  background: #eef5ff; border: 1px solid var(--primary-line); border-radius: 10px;
+  padding: 10px 12px; color: var(--primary-deep);
+}
+
+/* 绑定步骤迷你时间线 */
+.mini-steps { display: flex; margin: 4px 2px 18px; padding: 0; list-style: none; }
+.mini-steps li { flex: 1; text-align: center; position: relative; font-size: 12px; color: #98a8bc; }
+.mini-steps li::before {
+  content: ""; display: block; width: 12px; height: 12px; border-radius: 50%;
+  background: #d6e2f0; margin: 0 auto 6px; position: relative; z-index: 1;
+}
+.mini-steps li::after {
+  content: ""; position: absolute; top: 5px; left: -50%; width: 100%; height: 2px; background: #d6e2f0;
+}
+.mini-steps li:first-child::after { display: none; }
+.mini-steps li.cur { color: var(--primary-deep); font-weight: 700; }
+.mini-steps li.cur::before { background: #fff; border: 3px solid var(--primary); width: 8px; height: 8px; }
+
+/* 空 / 加载 / 错误状态：图标块打头，不再大片纯字空白 */
+.empty::before, .state-view::before {
+  content: ""; display: block; width: 46px; height: 46px; border-radius: 14px;
+  margin: 0 auto 12px; background-color: #e3eefc;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e6fd9' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12h5l3-8 4 16 3-8h5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: center; background-size: 22px 22px;
+}
+.state-view.error-view::before, .error-view::before {
+  content: "!"; background-image: none; background-color: var(--amber-soft);
+  color: var(--amber); font-size: 22px; font-weight: 700; line-height: 46px; text-align: center;
+}
+.empty .muted a { color: var(--primary); font-weight: 600; }
+
+/* kv 行：键名胶囊四色轮换（访视摘要 / 绑定档案） */
+.kv > div .k, .panel .row .k, .profile-panel .row .k {
+  display: inline-flex; align-items: center; justify-content: center; align-self: start;
+  padding: 3px 10px; border-radius: 20px; background: #e3eefc; color: #174a8b;
+  font-size: 12px; font-weight: 600; text-align: center;
+}
+.kv > div:nth-child(4n+2) .k, .panel .row:nth-of-type(4n+2) .k { background: #e4f4ec; color: #22703f; }
+.kv > div:nth-child(4n+3) .k, .panel .row:nth-of-type(4n+3) .k { background: #fdf0e2; color: #93500a; }
+.kv > div:nth-child(4n) .k, .panel .row:nth-of-type(4n) .k { background: #f0e9fb; color: #7a5fc0; }
+.kv > div .v, .panel .row .v { padding-top: 3px; font-weight: 500; }
+
+/* 注意事项 / 发布事项 / 历史记录：左侧图标块 */
+.panel .tip-row.tip-row, .published-box .published-item.published-item, .panel > .hist.hist {
+  position: relative; padding-left: 48px; min-height: 48px;
+}
+.panel .tip-row::before, .published-item::before, .panel > .hist::before {
+  content: "✓"; position: absolute; left: 0; top: 12px;
+  width: 36px; height: 36px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  background: #e3eefc; color: #1e6fd9; font-size: 15px; font-weight: 700;
+}
+.panel .tip-row:nth-of-type(4n+2)::before, .published-item:nth-of-type(4n+2)::before,
+.panel > .hist:nth-of-type(4n+2)::before { background: #e4f4ec; color: #2e9e5b; }
+.panel .tip-row:nth-of-type(4n+3)::before, .published-item:nth-of-type(4n+3)::before,
+.panel > .hist:nth-of-type(4n+3)::before { background: #fdf0e2; color: #e8710a; }
+.panel .tip-row:nth-of-type(4n)::before, .published-item:nth-of-type(4n)::before,
+.panel > .hist:nth-of-type(4n)::before { background: #f0e9fb; color: #7a5fc0; }
+.panel .tip-row.critical::before { content: "!"; background: var(--alert-soft); color: var(--alert); }
+.panel > .hist::before { content: "♡"; }
+.hist-top strong { font-size: 15px; }
+
+/* 宣教行：左图标块 + 标题 + 展开符 */
+.edu-head { gap: 12px; text-align: left; }
+.edu-head .mark { margin-right: 0; flex: 0 0 auto; }
+.edu-head .mark ui-icon { width: 20px; height: 20px; }
+.edu-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.45; }
+.edu-title .stage-tag { margin-right: 8px; vertical-align: 2px; }
+.edu-chev { flex: 0 0 auto; color: #b8c6da; font-size: 18px; font-weight: 600; }
+
+/* 消息行：左图标块四色轮换 */
+.msg-main { display: flex; gap: 12px; align-items: flex-start; }
+.msg-main-text { flex: 1; min-width: 0; }
+.msg-row:nth-of-type(4n+2) .ico-block { background: #e4f4ec; color: #2e9e5b; }
+.msg-row:nth-of-type(4n+3) .ico-block { background: #fdf0e2; color: #e8710a; }
+.msg-row:nth-of-type(4n) .ico-block { background: #f0e9fb; color: #7a5fc0; }
+.msg-row .title { font-size: 15px; margin-top: 2px; }
+.page-header .refresh-btn ui-icon { width: 16px; height: 16px; }
+
+/* 手术列表 / 其他安排：图标块轮换 */
+.surgery-row:nth-of-type(4n+2) .ico-block { background: #e4f4ec; color: #2e9e5b; }
+.surgery-row:nth-of-type(4n+3) .ico-block { background: #fdf0e2; color: #e8710a; }
+.surgery-row:nth-of-type(4n) .ico-block { background: #f0e9fb; color: #7a5fc0; }
+.other-row { gap: 12px; }
+.other-main { flex: 1; min-width: 0; }
+.other-main small { display: block; margin-top: 2px; color: var(--ink-2); font-size: 12px; font-weight: 500; }
+.important-open .ico-block { margin-top: 1px; }
+
+/* 进度相关服务：图标块 + 文字竖排 */
+.quick-links a {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  background: #fff; color: var(--ink);
+}
+.quick-links a:nth-child(1), .quick-links a:nth-child(2), .quick-links a:nth-child(3) { background: #fff; color: var(--ink); }
+.status-hero .phase { gap: 12px; }
+
+/* 等候 / 家属节点：竖线时间线 */
+.wait-ava { margin: 0 auto 12px; }
+.panel .node, .family-nodes .node { position: relative; }
+.panel .node:not(:last-child)::before, .family-nodes .node:not(:last-child)::before {
+  content: ""; position: absolute; left: 5px; top: 34px; bottom: -6px;
+  width: 2px; border-radius: 1px; background: #d6e2f0;
+}
+.panel .node.done:not(:last-child)::before, .family-nodes .node.done:not(:last-child)::before { background: var(--primary); }
+.panel .node .dot, .family-nodes .node .dot { position: relative; z-index: 1; }
+
+/* 授权选项 / 分享卡 / 任务横幅 / 审核横幅 */
+.option-list button { display: flex; align-items: center; gap: 12px; }
+.option-list button strong { font-size: 14px; }
+.share-top { gap: 12px; }
+.share-top strong { flex: 1; min-width: 0; }
+.task-banner-top, .review-top { display: flex; align-items: center; gap: 12px; }
+.task-banner-top strong, .review-top strong { flex: 1; min-width: 0; }
+.task-row { padding-left: 48px; position: relative; }
+.task-row::before {
+  content: "♡"; position: absolute; left: 0; top: 10px;
+  width: 36px; height: 36px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  background: #e4f4ec; color: #2e9e5b; font-size: 15px; font-weight: 700;
+}
+
+/* 设置：提醒 / 大字号 / 解绑行图标 */
+.notice-row { display: flex; gap: 12px; align-items: flex-start; }
+.notice-row > div { flex: 1; min-width: 0; }
+.switch-row .switch-label { flex: 1; text-align: left; }
+.menu .danger .ico-block { background: var(--alert-soft); color: var(--alert); }
+.profile-panel { margin-top: 0; }
+
+/* 咨询留言：紧急提示与留言卡图标 */
+.urgent-note { display: flex; gap: 12px; align-items: flex-start; }
+.urgent-note .ico-block { background: #fff; color: var(--amber); }
+.msg-card .msg-top { gap: 12px; }
+.msg-card .msg-top .muted { margin-left: auto; }
+
+/* 助手：提示横幅 / 气泡头像 / 知识卡图标 */
+.notice {
+  display: flex; gap: 12px; align-items: flex-start;
+  background: #fff; border-radius: 12px; box-shadow: var(--shadow); padding: 14px; margin: 0 0 14px;
+}
+.notice p { margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.65; }
+.bubble-row { display: flex; gap: 10px; align-items: flex-start; }
+.bubble-row .bubble { flex: 1; min-width: 0; margin-left: 0; }
+.bubble-row.user { justify-content: flex-end; }
+.bubble-row.user .bubble { flex: 0 1 auto; }
+.knowledge .card-head { margin-bottom: 12px; }
+.k-head .k-title { flex: 1; min-width: 0; text-align: left; }
+.k-card:nth-of-type(4n+2) .ico-block { background: #fdf0e2; color: #e8710a; }
+.k-card:nth-of-type(4n+3) .ico-block { background: #f0e9fb; color: #7a5fc0; }
+.k-card:nth-of-type(4n) .ico-block { background: #e3eefc; color: #1e6fd9; }

@@ -13,6 +13,7 @@
         <section class="review-banner" [class.need-more]="reviewStatus==='need_more'"
           [class.approved]="reviewStatus==='approved'" aria-label="审核状态">
           <div class="review-top">
+            <span class="ico-block mint" aria-hidden="true"><ui-icon name="check" /></span>
             <strong>{{ reviewLabel() }}</strong>
             @if (existing.submittedAt || existing.createdAt) {
               <span class="num">{{ (existing.submittedAt || existing.createdAt) | date:'MM-dd HH:mm' }} 提交</span>
@@ -24,8 +25,8 @@
           @else { <p>已收到，等待医护审核。审核结果会显示在这里。</p> }
         </section>
       }
-      <div class="section-title">{{ existing && canEdit ? '修改并重新提交' : '填写问卷' }}</div>
       <div class="form-panel">
+        <div class="card-head"><span class="ico-block blue" aria-hidden="true"><ui-icon name="clipboard" /></span><span class="card-head-main"><strong>{{ existing && canEdit ? '修改并重新提交' : '填写问卷' }}</strong><small>逐项填写，提交后由医护审核</small></span></div>
         <div class="field">
           <label for="pq-surgery">关联手术</label>
           <select id="pq-surgery" [(ngModel)]="operId" (ngModelChange)="onSurgeryChange()" class="sel" [disabled]="submitting">

@@ -9,3 +9,8 @@
 .due-ico { color: var(--blue); font-size: 26rpx; }
 .hist { border-bottom-color: var(--line-soft); }
 .hist:last-child { border-bottom: none; }
+
+.task-head { display: flex; align-items: center; gap: 18rpx; }
+.due-row { margin-top: 10rpx; }
+.due-rule { margin-top: 6rpx; }
+.hist-comment { margin-top: 14rpx; color: var(--ink); }

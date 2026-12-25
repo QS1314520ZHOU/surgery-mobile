@@ -1,4 +1,4 @@
-<div class="page">
+<div class="page pg-handover">
   <div class="page-header">
     <h1>交接班</h1>
     <div class="sub">事项交接与接收确认@if (pendingInCount !== null) { · 待我确认 {{ pendingInCount }} 份 }</div>
@@ -121,6 +121,7 @@
       @for (h of list; track h.id) {
         <article class="handover-card" [class.is-done]="isConfirmed(h)">
           <div class="handover-top">
+            <span class="ico-block ico-sm tone-amber"><ui-icon name="swap" /></span>
             <span class="handover-route">
               {{ h.fromStaff || '交班人' }} <span aria-hidden="true">→</span>
               <span class="sr-only">交接给</span> {{ h.toStaff || '接收人' }}@if (h.toStaffId) { <small>（工号 {{ h.toStaffId }}）</small> }

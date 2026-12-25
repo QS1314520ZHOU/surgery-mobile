@@ -1,4 +1,4 @@
-<div class="page">
+<div class="page pg-my-cases">
   <div class="page-header"><h1>我的台次</h1><div class="sub">{{ staffName || '—' }} · 近 3 天 {{ total }} 台</div></div>
   <div class="content">
     @if (loading) {
@@ -6,6 +6,7 @@
     } @else if (error) {
       <div class="state-view is-error" role="alert"><p>{{ error }}</p><button type="button" class="retry-btn" (click)="load()">重试</button></div>
     } @else {
+      <section class="mini-kpi"><span class="ico-block tone-green"><ui-icon name="clipboard" /></span><span class="mini-kpi-main"><strong class="num">{{ total }}</strong><small>近 3 天与我关联台次 · {{ staffName || '—' }}</small></span></section>
       @for (s of list; track s.operId) {
       <a class="board-row" [routerLink]="['/patients', s.operId]">
         <div class="board-room"><span class="rno num">{{ s.operRoom || '—' }}</span><span class="rlab">手术间</span></div>
@@ -21,6 +22,7 @@
             <span class="sep">|</span>{{ s.srcDeptName || '科室待确认' }}
           </div>
         </div>
+        <ui-icon class="row-arrow" name="arrow" />
       </a>
       } @empty {
         <div class="state-view"><p>近 3 天暂无与您关联的台次。</p></div>

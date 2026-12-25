@@ -1,7 +1,7 @@
 <div class="page">
   <div class="page-header header-actions"><div><h1>消息</h1>
     <div class="sub">@if (unreadCount>0) { {{ unreadCount }} 条未读 }</div></div>
-    <button type="button" class="refresh-btn" (click)="load()" [disabled]="loading" aria-label="刷新消息">刷新</button></div>
+    <button type="button" class="refresh-btn" (click)="load()" [disabled]="loading" aria-label="刷新消息"><ui-icon name="refresh" />刷新</button></div>
   <div class="content">
     @if (loading) { <div class="state-view" role="status">正在加载消息…</div> }
     @else if (error) { <div class="state-view error-view" role="alert"><p>{{ error }}</p>
@@ -14,6 +14,8 @@
         <article class="msg-row" [class.unread]="!m.read" [class.read]="m.read" [class.need-ack]="m.needAck && !m.ackedAt">
           <button type="button" class="msg-main" [disabled]="markingId===m.id" (click)="open(m)"
             [attr.aria-label]="m.title + (m.read ? '，已读' : '，未读')">
+            <span class="ico-block blue" aria-hidden="true"><ui-icon name="bell" /></span>
+            <span class="msg-main-text">
             <span class="top">
               <span class="msg-tags"><span class="type-tag">{{ typeLabel(m.type) }}</span>
                 <span class="read-tag" [class.is-unread]="!m.read">{{ m.read ? '已读' : '未读' }}</span>
@@ -23,6 +25,7 @@
             <span class="title">{{ m.title }}</span>
             <span class="body">{{ m.content }}</span>
             @if (m.operId) { <span class="msg-link">查看手术进度 ›</span> }
+            </span>
           </button>
           @if (m.needAck) {
             <div class="msg-ack">

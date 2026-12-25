@@ -9,7 +9,7 @@
   <main class="staff-content">
     @if (isToday && summary; as s) {
       <section class="overview" aria-label="今日概览">
-        <div class="overview-head"><span>今日概览</span><span>{{ s.date }}</span></div>
+        <div class="overview-head"><span class="ov-title"><span class="sec-ico tone-blue"><ui-icon name="chart" /></span>今日概览</span><span>{{ s.date }}</span></div>
         <button type="button" class="total-num total-btn" (click)="setFilter('全部', true)"
           [attr.aria-pressed]="filter === '全部'" aria-label="查看全部台次">
           {{ s.total }} <small>台手术</small>

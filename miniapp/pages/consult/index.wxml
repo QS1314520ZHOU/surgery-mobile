@@ -1,7 +1,9 @@
 <view class="page {{fontClass}}">
-  <view class="warn">{{disclaimer}}</view>
+  <view class="warn"><text class="ico ico-sm a">!</text><text class="warn-text">{{disclaimer}}</text></view>
   <view class="card">
-    <view class="h2">给医护留言</view>
+    <view class="card-head"><text class="ico a">✉</text>
+      <view class="head-main"><view class="h2">给医护留言</view>
+      <view class="head-sub">医护回复后会显示在下方记录中</view></view></view>
     <view wx:if="{{surgeries.length}}" class="field"><label>相关手术</label>
       <picker range="{{surgeries}}" range-key="label" value="{{surgeryIndex}}" bindchange="pickSurgery">
         <view class="input picker"><text>{{surgeries[surgeryIndex].label}}</text><text class="chev">›</text></view></picker></view>
@@ -15,11 +17,12 @@
   <view wx:elif="{{!list.length}}"><view class="empty"><view class="ico lg a">✉</view><view class="et">暂无留言</view><view class="ed">提交留言后，医护回复会显示在这里。</view><button class="btn ghost" bindtap="load">刷新</button></view></view>
   <block wx:else>
     <view wx:for="{{list}}" wx:key="id" class="card">
-      <view class="row"><text class="tag">{{item.statusLabel}}</text>
+      <view class="card-head flush"><text class="ico a">✉</text>
+        <view class="head-main"><text class="tag">{{item.statusLabel}}</text></view>
         <text class="time">{{item.timeText}}</text></view>
-      <view class="content">{{item.content}}</view>
+      <view class="desc-box content">{{item.content}}</view>
       <view wx:if="{{item.reply}}" class="reply">
-        <view class="reply-head">医护回复<text wx:if="{{item.repliedBy}}"> · {{item.repliedBy}}</text><text wx:if="{{item.repliedText}}"> · {{item.repliedText}}</text></view>
+        <view class="reply-head"><text class="ico ico-sm g">✓</text><text>医护回复<text wx:if="{{item.repliedBy}}"> · {{item.repliedBy}}</text><text wx:if="{{item.repliedText}}"> · {{item.repliedText}}</text></text></view>
         <view>{{item.reply}}</view>
       </view>
     </view>

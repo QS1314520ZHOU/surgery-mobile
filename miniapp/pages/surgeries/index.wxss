@@ -1,1 +1,7 @@
 .surg .name { font-weight: 700; font-size: 34rpx; line-height: 1.35; margin: 16rpx 0 2rpx; }
+
+.name-row { display: flex; align-items: center; gap: 20rpx; margin-top: 18rpx; }
+.surg .name { margin: 0; flex: 1; min-width: 0; }
+.surg:nth-child(4n+2) .name-row .ico { background: var(--ico-g-bg); color: var(--ico-g); }
+.surg:nth-child(4n+3) .name-row .ico { background: var(--ico-a-bg); color: var(--ico-a); }
+.surg:nth-child(4n) .name-row .ico { background: var(--ico-p-bg); color: var(--ico-p); }

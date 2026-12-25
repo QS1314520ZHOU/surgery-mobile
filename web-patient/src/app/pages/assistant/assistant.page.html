@@ -1,10 +1,12 @@
 <div class="page">
   <header class="page-header"><h1>应用助手</h1><div class="sub"><a routerLink="/" class="back">← 返回首页</a></div></header>
   <div class="content assistant-content">
-    <p class="notice">回答基于院方宣教/功能指南资料，并标注来源；资料如标注“待院方审核”，请以医护告知为准。医疗问题请联系医护，不要输入姓名、住院号或病历信息。</p>
+    <div class="notice"><span class="ico-block violet" aria-hidden="true"><ui-icon name="spark" /></span><p>回答基于院方宣教/功能指南资料，并标注来源；资料如标注“待院方审核”，请以医护告知为准。医疗问题请联系医护，不要输入姓名、住院号或病历信息。</p></div>
     <div class="messages" aria-live="polite">
       @for (m of messages; track $index) {
-        <div class="bubble" [class.user]="m.role === 'user'">
+        <div class="bubble-row" [class.user]="m.role === 'user'">
+          @if (m.role === 'assistant') { <span class="ico-block violet" aria-hidden="true"><ui-icon name="spark" /></span> }
+          <div class="bubble" [class.user]="m.role === 'user'">
           @if (m.role === 'assistant') { <small>{{ modeLabel(m.mode) }}@if (m.model) { · {{ m.model }} }</small> }
           {{ m.text }}
           @if (m.role === 'assistant' && m.sources?.length) {
@@ -18,6 +20,7 @@
               }
             </div>
           }
+          </div>
         </div>
       }
       @if (busy) { <p class="muted">正在查询…</p> }
@@ -28,7 +31,7 @@
     </form>
 
     <section class="knowledge" aria-label="查宣教资料">
-      <h2>查宣教资料</h2>
+      <div class="card-head"><span class="ico-block blue" aria-hidden="true"><ui-icon name="book" /></span><span class="card-head-main"><strong>查宣教资料</strong><small>按关键词检索院方宣教条目</small></span></div>
       <form (ngSubmit)="searchKnowledge()">
         <input name="kQuery" [(ngModel)]="kQuery" maxlength="60" placeholder="如：禁食、家属授权、随访" aria-label="宣教资料关键词" />
         <button class="send" type="submit" [disabled]="kBusy || !kQuery.trim()">搜索</button>
@@ -49,6 +52,7 @@
             <article class="k-card">
               <button type="button" class="k-head" (click)="toggleExpand(item)"
                       [attr.aria-expanded]="expandedId === item.id">
+                <span class="ico-block mint" aria-hidden="true"><ui-icon name="book" /></span>
                 <span class="k-title">{{ item.title }}</span>
                 <span class="k-toggle">{{ expandedId === item.id ? '收起' : '展开' }}</span>
               </button>

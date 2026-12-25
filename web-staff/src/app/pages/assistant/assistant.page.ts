@@ -4,11 +4,12 @@ import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService, KnowledgeEntry, KnowledgeItem, StatsQueryData, WorkSummaryData } from '../../core/api.service';
+import { IconComponent } from '../../core/icon.component';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 
 @Component({
   selector: 'app-assistant',
-  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent],
+  imports: [DatePipe, FormsModule, RouterLink, BottomNavComponent, IconComponent],
   templateUrl: './assistant.page.html',
   styleUrl: './assistant.page.scss'
 })

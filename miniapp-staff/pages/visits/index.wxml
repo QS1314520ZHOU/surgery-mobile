@@ -3,10 +3,16 @@
     <view class="stat"><view class="num">{{pendingCount}}</view><view class="lab">待访视</view></view>
     <view class="stat"><view class="num">{{surveyPendingCount}}</view><view class="lab">问卷待回收</view></view>
   </view>
-  <view class="filter-label">访视状态</view>
-  <view class="chips">
-    <view wx:for="{{filters}}" wx:key="key" class="chip {{filter === item.key ? 'on' : ''}}"
-      data-key="{{item.key}}" bindtap="setFilter">{{item.label}}</view>
+  <view class="filter-card">
+    <view class="filter-label">访视状态</view>
+    <view class="chips">
+      <view wx:for="{{filters}}" wx:key="key" class="chip {{filter === item.key ? 'on' : ''}}"
+        data-key="{{item.key}}" bindtap="setFilter">{{item.label}}</view>
+    </view>
+  </view>
+  <view class="filter-card">
+    <view class="filter-label">责任人</view>
+    <view class="chips"><view wx:for="{{assignees}}" wx:key="*this" class="chip {{assigneeFilter === item ? 'on' : ''}}" data-name="{{item}}" bindtap="setAssignee">{{item}}</view></view>
   </view>
   <view wx:if="{{loading}}" class="state">
     <view class="s-ico">◎</view>
@@ -19,23 +25,22 @@
     <view class="s-desc">访视任务未能加载，可重试。</view>
     <button class="btn ghost" bindtap="load">重试</button>
   </view>
-  <view class="filter-label">责任人</view>
-  <view class="chips"><view wx:for="{{assignees}}" wx:key="*this" class="chip {{assigneeFilter === item ? 'on' : ''}}" data-name="{{item}}" bindtap="setAssignee">{{item}}</view></view>
   <view wx:elif="{{!shownList.length}}" class="state">
     <view class="s-ico">✓</view>
     <view class="s-title">该筛选下暂无术后访视任务</view>
     <view class="s-desc">可切换访视状态或责任人筛选查看其他任务。</view>
   </view>
   <view wx:if="{{selectedCount}}" class="card card-accent">
-    <view class="row"><view>已选 {{selectedCount}} 台待访视</view>
+    <view class="row"><view class="search-row" style="gap:16rpx"><view class="ico ico-sm g">✓</view><view>已选 {{selectedCount}} 台待访视</view></view>
       <button class="btn sm mint" loading="{{batchBusy}}" bindtap="batchAssign">批量分配给我</button></view>
   </view>
   <view wx:for="{{shownList}}" wx:key="operId" class="card">
-    <view class="row">
-      <view class="lr-title" style="font-size:31rpx">{{item.patientName || '患者'}}<text class="muted small"> {{item.sex || ''}} {{item.age || ''}}</text></view>
+    <view class="card-head">
+      <view class="ava {{item.done ? 'g' : 'a'}}">{{item.done ? '✓' : '✎'}}</view>
+      <view class="lr-title" style="flex:1;font-size:31rpx">{{item.patientName || '患者'}}<text class="muted small"> {{item.sex || ''}} {{item.age || ''}}</text></view>
       <text class="tag {{item.done ? 'mint' : 'amber'}}">{{item.done ? '已完成' : '待访视'}}</text>
     </view>
-    <view style="margin-top:10rpx">{{item.surgeryName || '手术名称未记录'}}</view>
+    <view class="quote">{{item.surgeryName || '手术名称未记录'}}</view>
     <view class="info-line"><text class="i-k">手术间</text>
       <text class="i-v">{{item.roomName || ''}}</text></view>
     <view class="info-line"><text class="i-k">计划时间</text>
@@ -48,7 +53,8 @@
       <text class="i-v">{{item.surveyText}}{{item.survey.note ? ' · ' + item.survey.note : ''}}</text></view>
     <view wx:if="{{item.visitNote}}" class="info-line"><text class="i-k">访视记录</text>
       <text class="i-v">{{item.visitNote}}{{item.visitedBy ? '（' + item.visitedBy + '）' : ''}}</text></view>
-    <view class="field" style="margin-top:20rpx">
+    <view class="form-block" style="margin-top:20rpx">
+    <view class="field">
       <label>访视记录</label>
       <input class="input" placeholder="访视记录（完成/退回时提交）" data-oper-id="{{item.operId}}" bindinput="onNote" />
     </view>
@@ -58,6 +64,7 @@
       <button wx:if="{{!item.done}}" class="btn sm ghost" loading="{{item.busy}}" data-oper-id="{{item.operId}}" data-index="{{index}}" data-action="assign" bindtap="act">分配给我</button>
       <button wx:if="{{!item.done}}" class="btn sm mint" loading="{{item.busy}}" data-oper-id="{{item.operId}}" data-index="{{index}}" data-action="done" bindtap="act">记录并完成</button>
       <button wx:if="{{item.done}}" class="btn sm ghost" loading="{{item.busy}}" data-oper-id="{{item.operId}}" data-index="{{index}}" data-action="pending" bindtap="act">退回待访视</button>
+    </view>
     </view>
   </view>
 </view>

@@ -6,18 +6,20 @@
   <block wx:else>
     <view class="muted note">以下为患者自报信息，供医护审核参考，不替代医护评估；如实填写，没有请填“无”。</view>
     <view wx:if="{{existing}}" class="card status-card">
-      <text class="tag {{existing.reviewStatus==='need_more' ? 'overdue' : ''}}">{{reviewLabel}}</text>
+      <view class="card-head flush"><text class="ico g">✎</text>
+        <view class="head-main"><view class="h2">问卷审核状态</view></view>
+        <text class="tag {{existing.reviewStatus==='need_more' ? 'overdue' : ''}}">{{reviewLabel}}</text></view>
       <view wx:if="{{existing.reviewStatus==='need_more' && existing.reviewComment}}" class="comment">医护留言：{{existing.reviewComment}}</view>
-      <view wx:if="{{!canEdit}}" class="muted">问卷已提交，如需修改请联系医护或等待审核反馈。</view>
+      <view wx:if="{{!canEdit}}" class="desc-box status-note">问卷已提交，如需修改请联系医护或等待审核反馈。</view>
     </view>
     <view class="card">
       <view class="field"><label>对应手术</label>
         <picker range="{{surgeries}}" range-key="label" value="{{surgeryIndex}}" bindchange="pickSurgery">
           <view class="input picker"><text>{{surgeries[surgeryIndex].label}}</text><text class="chev">›</text></view>
         </picker></view>
-      <view class="group-title">健康情况</view>
-      <view wx:for="{{fields}}" wx:key="key" class="field">
-        <label>{{item.label}}</label>
+      <view class="group-title gt"><text class="ico ico-sm b">☰</text><text>健康情况</text></view>
+      <view wx:for="{{fields}}" wx:key="key" class="field form-block q-field">
+        <view class="q-head"><text class="num-badge">{{index + 1}}</text><label class="q-label">{{item.label}}</label></view>
         <textarea class="input area" value="{{answers[item.key]}}" data-key="{{item.key}}"
           bindinput="input" maxlength="500" placeholder="{{item.ph}}" disabled="{{!canEdit}}" />
       </view>

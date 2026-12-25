@@ -65,3 +65,6 @@
 .quick-links a:nth-child(2) { background: #e4f4ec; color: #22703f; }
 .quick-links a:nth-child(3) { background: #fdf0e2; color: #93500a; }
 .tip-row { border-bottom: 1px solid #eef3fa; }
+
+/* 素面补齐：相关服务白卡 + 图标块 */
+.quick-links a:nth-child(1), .quick-links a:nth-child(2), .quick-links a:nth-child(3) { background: #fff; color: var(--ink); }

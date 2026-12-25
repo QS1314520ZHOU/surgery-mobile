@@ -1,11 +1,6 @@
 .assistant-content { padding: 16px 14px 28px; }
-.intro { display: flex; align-items: center; gap: 12px; background: var(--primary-soft); border-radius: 8px; padding: 18px; color: var(--primary-deep); }
-.intro span { background: var(--primary); color: white; border-radius: 8px; padding: 5px 12px; font-size: 16px; }
-.intro strong { font-size: 16px; }
-.intro p, .notice { font-size: 13px; color: var(--ink-2); }
+.notice { font-size: 13px; color: var(--ink-2); }
 .notice { margin: 14px 2px; }
-.suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
-.suggestions button { border: 1px solid var(--line-strong); background: white; color: var(--primary-deep); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
 .messages { display: grid; gap: 10px; margin: 18px 0; }
 .bubble { padding: 13px; background: white; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bubble.user { background: var(--primary-soft); margin-left: 24px; }
@@ -36,9 +31,6 @@ input { min-width: 0; flex: 1; padding: 12px; border: 1px solid var(--line-stron
 .k-snippet { font-size: 14px; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .k-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; color: var(--primary); text-decoration: none; }
 
-.intro{background:#eef5ff;border:1px solid var(--primary-line);border-radius:12px;padding:14px;color:var(--ink)}
-.intro span{background:var(--violet-soft);color:var(--violet);border-radius:10px;font-weight:600}
-.suggestions button{border:1px solid var(--line);color:var(--primary-deep);border-radius:20px;font-weight:600}
 .bubble.user{background:var(--primary-soft)}
 input{border:1px solid #d6e2f0;border-radius:10px}
 input:focus{border-color:var(--primary);outline:none;box-shadow:0 0 0 3px rgba(30,111,217,.15)}
@@ -49,3 +41,8 @@ input:focus{border-color:var(--primary);outline:none;box-shadow:0 0 0 3px rgba(3
 .k-state .retry{border:0;border-radius:10px;background:var(--primary-soft);font-weight:600}
 .k-card{border:0;border-radius:10px;background:#f4f8ff}
 .k-meta .tag{border-radius:20px;font-weight:600}
+
+/* 素面补齐 */
+.notice { margin: 0 0 14px; }
+.bubble-row .bubble, .bubble-row .bubble.user { margin-left: 0; }
+.messages { margin-top: 0; }

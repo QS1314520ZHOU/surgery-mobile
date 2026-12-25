@@ -12,7 +12,8 @@
   </view>
   <block wx:else>
     <view class="card card-accent">
-      <view class="row"><view class="h2" style="margin:0">基本信息</view>
+      <view class="sec-head"><view class="ico b">◉</view>
+        <view class="sec-main"><view class="h2">基本信息</view></view>
         <text wx:if="{{phaseLabel}}" class="tag mint">{{phaseLabel}}</text></view>
       <view wx:if="{{!basicRows.length}}" class="empty-inline"><text class="e-ico">○</text><text>基本信息未记录，暂无可展示字段。</text></view>
       <view wx:for="{{basicRows}}" wx:key="label" class="kv">
@@ -29,11 +30,11 @@
     </view>
 
     <view class="card">
-      <view class="h2">术前资料完整性</view>
-      <view wx:if="{{completenessError}}" class="muted">{{completenessError}}
+      <view class="sec-head"><view class="ico g">✓</view><view class="sec-main"><view class="h2">术前资料完整性</view></view></view>
+      <view wx:if="{{completenessError}}" class="notice danger">{{completenessError}}
         <button class="btn sm ghost" bindtap="loadCompleteness">重试</button></view>
       <block wx:elif="{{completeness}}">
-        <view class="row"><text style="font-size:29rpx;font-weight:600">{{completeness.ok}}/{{completeness.total}} 项齐全</text>
+        <view class="row quote" style="margin-top:0"><text style="font-size:29rpx;font-weight:600">{{completeness.ok}}/{{completeness.total}} 项齐全</text>
           <text style="font-size:36rpx;font-weight:700">{{completeness.percent}}%</text></view>
         <view class="bar"><view class="fill" style="width:{{completeness.percent}}%"></view></view>
         <view wx:if="{{missingText}}" class="notice">缺项：{{missingText}}（缺失不推断，请人工核对）</view>
@@ -45,8 +46,8 @@
     </view>
 
     <view class="card">
-      <view class="h2">术前核查</view>
-      <view wx:if="{{checksError}}" class="muted">{{checksError}}
+      <view class="sec-head"><view class="ico a">✓</view><view class="sec-main"><view class="h2">术前核查</view><view class="sec-sub">逐项点击确认</view></view></view>
+      <view wx:if="{{checksError}}" class="notice danger">{{checksError}}
         <button class="btn sm ghost" bindtap="loadChecks">重试</button></view>
       <view wx:for="{{checks}}" wx:key="item" class="check-row" data-index="{{index}}" bindtap="toggleCheck">
         <view class="check-box {{item.checked ? 'on' : ''}}">{{item.checked ? '✓' : ''}}</view>
@@ -57,16 +58,16 @@
     </view>
 
     <view class="card">
-      <view class="h2">文书查询</view>
+      <view class="sec-head"><view class="ico p">☰</view><view class="sec-main"><view class="h2">文书查询</view></view></view>
       <view class="filter-label">文书类型（只读）</view>
       <view class="chips">
         <view wx:for="{{docTypes}}" wx:key="key" class="chip {{docType === item.key ? 'on' : ''}}"
           data-type="{{item.key}}" bindtap="loadDoc">{{item.label}}</view>
       </view>
       <view wx:if="{{docLoading}}" class="empty-inline"><text class="e-ico">◎</text><text>文书加载中…</text></view>
-      <view wx:elif="{{docError}}" class="muted">文书加载失败：{{docError}}<button class="btn sm ghost" data-type="{{docType}}" bindtap="loadDoc">重试</button></view>
+      <view wx:elif="{{docError}}" class="notice danger">文书加载失败：{{docError}}<button class="btn sm ghost" data-type="{{docType}}" bindtap="loadDoc">重试</button></view>
       <block wx:elif="{{doc}}">
-        <view class="muted small" style="margin-bottom:12rpx">{{docMeta}}</view>
+        <view class="note-block">{{docMeta}}</view>
         <view wx:if="{{!doc.found}}" class="notice">{{doc.title || '该文书'}}不存在：尚未生成或未记录</view>
         <view wx:elif="{{docEmpty}}" class="notice">{{doc.title || '该文书'}}已存在，但字段为空</view>
         <block wx:else>
@@ -81,14 +82,16 @@
     </view>
 
     <view class="card">
-      <view class="row"><view class="h2" style="margin:0">术前问卷（患者自报）</view>
+      <view class="sec-head"><view class="ico g">✎</view>
+        <view class="sec-main"><view class="h2">术前问卷（患者自报）</view></view>
         <text wx:if="{{qStatusLabel}}" class="tag">{{qStatusLabel}}</text></view>
-      <view wx:if="{{qError}}" class="muted" style="margin-top:16rpx">{{qError}}
+      <view wx:if="{{qError}}" class="notice danger" style="margin-top:16rpx">{{qError}}
         <button class="btn sm ghost" bindtap="loadQuestionnaire">重试</button></view>
       <block wx:elif="{{qRows.length}}">
         <view wx:for="{{qRows}}" wx:key="label" class="kv">
           <text class="k">{{item.label}}</text><text class="v">{{item.value}}</text></view>
         <view class="group-label">问卷审核</view>
+        <view class="form-block">
         <view class="field">
           <label>审核意见（退回补充时必填）</label>
           <input class="input" placeholder="审核意见" value="{{qComment}}" bindinput="onQComment" />
@@ -98,13 +101,14 @@
           <button class="btn sm ghost" loading="{{qBusy === 'need_more'}}" data-status="need_more" bindtap="reviewQuestionnaire">需补充</button>
         </view>
         <view class="muted small" style="margin-top:14rpx">自报信息不替代术前访视，不生成医疗结论。</view>
+        </view>
       </block>
       <view wx:else class="empty-inline"><text class="e-ico">○</text><text>患者尚未提交术前问卷，提交后将在此显示待审核。</text></view>
     </view>
 
     <view class="card">
-      <view class="h2">准备事项发布</view>
-      <view wx:if="{{prepError}}" class="muted">{{prepError}}<button class="btn sm ghost" bindtap="loadPrep">重试</button></view>
+      <view class="sec-head"><view class="ico b">✓</view><view class="sec-main"><view class="h2">准备事项发布</view></view></view>
+      <view wx:if="{{prepError}}" class="notice danger">{{prepError}}<button class="btn sm ghost" bindtap="loadPrep">重试</button></view>
       <block wx:elif="{{prep}}">
         <view wx:if="{{prep.items && prep.items.length}}">
           <view wx:for="{{prep.items}}" wx:key="title" class="kv">
@@ -122,7 +126,7 @@
       </block>
       <view class="group-label">编辑待发布事项</view>
       <view wx:for="{{prepItems}}" wx:key="index" class="form-block">
-        <view style="font-weight:600;margin-bottom:14rpx">事项 {{index + 1}}</view>
+        <view class="search-row" style="gap:14rpx;margin-bottom:16rpx"><view class="ico ico-sm b">{{index + 1}}</view><view style="font-weight:600">事项 {{index + 1}}</view></view>
         <view class="field"><label>事项标题</label><input class="input" placeholder="事项标题" value="{{item.title}}"
           data-index="{{index}}" data-field="title" bindinput="onPrepItem" /></view>
         <view class="field"><label>说明（可选）</label><input class="input" placeholder="说明（可选）" value="{{item.detail}}"
@@ -135,16 +139,18 @@
     </view>
 
     <view class="card">
-      <view class="row"><view class="h2" style="margin:0">AI 摘要草稿</view>
+      <view class="sec-head"><view class="ico p">☰</view>
+        <view class="sec-main"><view class="h2">AI 摘要草稿</view></view>
         <text wx:if="{{summaryReview}}" class="tag mint">{{summaryReview}}</text></view>
       <view class="notice" style="margin-top:16rpx">{{summaryDisclaimer || '草稿由结构化字段确定性拼装，缺失写未记录；需医护审核后使用，不构成医疗结论。'}}</view>
-      <view wx:if="{{summaryError}}" class="muted">{{summaryError}}</view>
-      <view wx:if="{{aiDraft}}" class="notice" style="margin-top:16rpx">
+      <view wx:if="{{summaryError}}" class="notice danger">{{summaryError}}</view>
+      <view wx:if="{{aiDraft}}" class="quote">
         <view><text class="tag mint">AI润色草稿，需医护审核</text><text wx:if="{{aiModel}}" class="muted small"> {{aiModel}}</text></view>
         <view style="margin-top:10rpx;white-space:pre-wrap">{{aiDraft}}</view>
         <button class="btn sm ghost" style="margin-top:12rpx" bindtap="adoptAiDraft">采用到编辑区（不自动保存）</button>
       </view>
       <view class="group-label">草稿编辑</view>
+      <view class="form-block">
       <textarea class="textarea" placeholder="点击生成草稿，或在此编辑已保存草稿" value="{{summary}}"
         maxlength="4000" bindinput="onSummaryInput" />
       <view wx:if="{{summaryMeta}}" class="muted small" style="margin-top:12rpx">{{summaryMeta}}</view>
@@ -153,6 +159,7 @@
         <view wx:for="{{summarySources}}" wx:key="label" class="kv">
           <text class="k">{{item.label}}{{item.locator ? '（' + item.locator + '）' : ''}}</text>
           <text class="v">{{item.value || '未记录'}}</text></view>
+      </view>
       </view>
       <view class="group-label">草稿审核</view>
       <view class="field">

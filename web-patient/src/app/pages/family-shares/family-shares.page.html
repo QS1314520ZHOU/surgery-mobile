@@ -5,8 +5,7 @@
   <div class="content">
     <div class="privacy-note" role="note">
       <ui-icon name="users" />
-      <p>家属只能看到脱敏后的手术进度，<strong>不能查看诊断、文书和个人资料</strong>。
-        分享链接相当于一把钥匙，请只发给家人，不要转发给无关人员；不需要时可随时撤销。</p>
+      <p>家属只能看脱敏进度，<strong>不能看诊断与文书</strong>；链接只发给家人，可随时撤销。</p>
     </div>
 
     @if (loading) { <div class="state-view" role="status">正在加载授权信息…</div> }
@@ -18,6 +17,7 @@
         <div class="empty">暂无可授权的手术</div>
       } @else {
         <div class="form-panel">
+          <div class="card-head"><span class="ico-block mint" aria-hidden="true"><ui-icon name="share" /></span><span class="card-head-main"><strong>生成家属查看链接</strong><small>选手术、范围与有效期后生成</small></span></div>
           <div class="field">
             <label for="family-surgery">选择手术</label>
             <select id="family-surgery" [(ngModel)]="operId" class="sel" [disabled]="creating">
@@ -31,11 +31,11 @@
             <div class="option-list" role="radiogroup" aria-label="授权范围">
               <button type="button" role="radio" [attr.aria-checked]="scope === 'progress'"
                 [class.on]="scope === 'progress'" [disabled]="creating" (click)="scope = 'progress'">
-                <strong>仅手术进度</strong><small>阶段与节点时间</small>
+<span class="ico-block blue" aria-hidden="true"><ui-icon name="pulse" /></span><span><strong>仅手术进度</strong><small>阶段与节点时间</small></span>
               </button>
               <button type="button" role="radio" [attr.aria-checked]="scope === 'progress_waiting'"
                 [class.on]="scope === 'progress_waiting'" [disabled]="creating" (click)="scope = 'progress_waiting'">
-                <strong>进度 + 等候提示</strong><small>含手术间与预计结束时间</small>
+<span class="ico-block mint" aria-hidden="true"><ui-icon name="users" /></span><span><strong>进度 + 等候提示</strong><small>含手术间与预计结束时间</small></span>
               </button>
             </div>
           </div>
@@ -73,6 +73,7 @@
         @for (share of shares; track share.shareToken) {
           <div class="share-card">
             <div class="share-top">
+              <span class="ico-block mint" aria-hidden="true"><ui-icon name="users" /></span>
               <strong>{{ surgeryName(share.operId) }}</strong>
               <span class="share-status" [class.active]="statusOf(share) === 'active'"
                 [class.expired]="statusOf(share) === 'expired'"

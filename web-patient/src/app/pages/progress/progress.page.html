@@ -17,8 +17,8 @@
     @if (data; as d) {
       <div class="status-hero">
         <div class="phase">
-          <span class="phase-dot"></span>
-          {{ d.phaseLabel }}
+          <span class="ico-block blue lg" aria-hidden="true"><ui-icon name="pulse" /></span>
+          <span>{{ d.phaseLabel }}</span>
         </div>
         @if (d.urgent) {
           <div style="margin-top: 8px"><span class="badge urgent">急诊</span></div>
@@ -39,6 +39,7 @@
       @if (prep; as p) {
         <div class="section-title">当前说明</div>
         <div class="panel stage">
+          <div class="card-head"><span class="ico-block mint" aria-hidden="true"><ui-icon name="book" /></span><span class="card-head-main"><strong>当前说明</strong></span></div>
           <div class="stage-title-sm">{{ p.stageTitle }}</div>
           <p class="stage-body-sm">{{ p.stageBody }}</p>
         </div>
@@ -98,9 +99,9 @@
 
       <div class="section-title">相关服务</div>
       <div class="quick-links">
-        <a [routerLink]="['/consult', data.operId]">术前访视</a>
-        <a [routerLink]="['/waiting', data.operId]">家属等候</a>
-        <a routerLink="/survey">术后随访</a>
+        <a [routerLink]="['/consult', data.operId]"><span class="ico-block blue" aria-hidden="true"><ui-icon name="clipboard" /></span>术前访视</a>
+        <a [routerLink]="['/waiting', data.operId]"><span class="ico-block mint" aria-hidden="true"><ui-icon name="users" /></span>家属等候</a>
+        <a routerLink="/survey"><span class="ico-block sand" aria-hidden="true"><ui-icon name="pulse" /></span>术后随访</a>
       </div>
 
       <p class="foot-note">进度来自手术麻醉系统<br />如有疑问请咨询病房护士</p>

@@ -10,3 +10,12 @@
 .note { background: var(--next-bg); border: 2rpx solid var(--sel);
   border-radius: 20rpx; padding: 18rpx 22rpx; color: var(--blue-deep); font-size: 26rpx; }
 .form-error { color: var(--amber-ink); }
+
+.status-note { margin-top: 18rpx; }
+.q-field { padding: 22rpx; }
+.q-head { display: flex; align-items: center; gap: 14rpx; margin-bottom: 14rpx; }
+.q-head .q-label { margin: 0; flex: 1; }
+.q-field:nth-child(4n+3) .num-badge { background: var(--ico-g-bg); color: var(--ico-g); }
+.q-field:nth-child(4n) .num-badge { background: var(--ico-a-bg); color: var(--ico-a); }
+.q-field:nth-child(4n+1) .num-badge { background: var(--ico-p-bg); color: var(--ico-p); }
+.form-error { background: var(--amber-bg); border-radius: 20rpx; padding: 18rpx 22rpx; font-weight: 600; }

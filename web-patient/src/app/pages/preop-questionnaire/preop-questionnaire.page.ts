@@ -1,10 +1,11 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { IconComponent } from '../../core/icon.component';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService, SurgerySummary, PreopAnswers, PreopQuestionnaire } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 
-@Component({selector:'app-preop-questionnaire',imports:[DatePipe,FormsModule,BottomNavComponent],
+@Component({selector:'app-preop-questionnaire',imports:[IconComponent,DatePipe,FormsModule,BottomNavComponent],
 templateUrl:'./preop-questionnaire.page.html',styleUrl:'./preop-questionnaire.page.scss'})
 export class PreopQuestionnairePage implements OnInit {
   private api=inject(ApiService);

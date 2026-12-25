@@ -1,4 +1,5 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { IconComponent } from '../../core/icon.component';
 import { Subscription } from 'rxjs';
 import { RealtimeService } from '../../core/realtime.service';
 import { DatePipe } from '@angular/common';
@@ -6,7 +7,7 @@ import { Router } from '@angular/router';
 import { ApiService, MessageItem } from '../../core/api.service';
 import { BottomNavComponent } from '../../core/bottom-nav.component';
 
-@Component({selector:'app-messages',imports:[DatePipe,BottomNavComponent],
+@Component({selector:'app-messages',imports:[IconComponent,DatePipe,BottomNavComponent],
 templateUrl:'./messages.page.html',styleUrl:'./messages.page.scss'})
 export class MessagesPage implements OnInit, OnDestroy {
   private api=inject(ApiService); private router=inject(Router);

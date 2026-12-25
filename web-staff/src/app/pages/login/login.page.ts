@@ -1,12 +1,13 @@
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { IconComponent } from '../../core/icon.component';
 import { ApiService } from '../../core/api.service';
 import { TokenService } from '../../core/token.service';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule],
+  imports: [FormsModule, IconComponent],
   templateUrl: './login.page.html',
   styleUrl: './login.page.scss',
 })

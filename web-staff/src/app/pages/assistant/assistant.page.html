@@ -1,4 +1,4 @@
-<div class="page">
+<div class="page pg-assistant">
   <header class="page-header"><h1>应用助手</h1><div class="sub"><a routerLink="/" class="back">← 返回首页</a></div></header>
   <div class="content assistant-content">
     <p class="notice">请勿输入姓名、住院号或病历信息。医疗问题请咨询医护人员。</p>
@@ -25,7 +25,7 @@
     </form>
 
     <section class="knowledge" aria-label="今日工作汇总">
-      <h2>今日工作汇总</h2>
+      <h2 class="sec-h"><span class="sec-ico tone-blue"><ui-icon name="clipboard" /></span>今日工作汇总</h2>
       @if (summaryLoading) {
         <div class="state-view knowledge-state" role="status">正在汇总今日事项…</div>
       } @else if (summaryError) {
@@ -54,7 +54,7 @@
     </section>
 
     <section class="knowledge" aria-label="自然语言统计">
-      <h2>自然语言统计</h2>
+      <h2 class="sec-h"><span class="sec-ico tone-violet"><ui-icon name="chart" /></span>自然语言统计</h2>
       <p class="notice">按固定指标查询，如「近7天取消率」「近30天科室手术量」；不生成任意数据库查询。</p>
       <form class="knowledge-form" (ngSubmit)="queryStats()">
         <input name="statsQuestion" [(ngModel)]="statsQuestion" maxlength="100"
@@ -92,7 +92,7 @@
     </section>
 
     <section class="knowledge" aria-label="院内知识检索">
-      <h2>院内知识检索</h2>
+      <h2 class="sec-h"><span class="sec-ico tone-green"><ui-icon name="book" /></span>院内知识检索</h2>
       <p class="notice">检索结果不构成诊疗建议。</p>
       <form class="knowledge-form" (ngSubmit)="searchKnowledge()">
         <input name="knowledgeQuery" [(ngModel)]="knowledgeQuery" maxlength="100"
@@ -135,7 +135,7 @@
     </section>
 
     <section class="knowledge knowledge-manage" aria-label="知识库管理">
-      <h2>知识库管理</h2>
+      <h2 class="sec-h"><span class="sec-ico tone-amber"><ui-icon name="grid" /></span>知识库管理</h2>
       <p class="notice">新建条目审核通过后进入检索与助手引用；系统种子条目只读。AI 仅整理检索，医疗判断由医护负责。</p>
       <div class="entry-filters" role="group" aria-label="按审核状态筛选">
         @for (f of entryFilters; track f.value) {
